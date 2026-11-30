@@ -44,9 +44,21 @@
         "unit": "px"
       }
     },
+    "14": {
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      }
+    },
     "16": {
       "$value": {
         "value": 16,
+        "unit": "px"
+      }
+    },
+    "20": {
+      "$value": {
+        "value": 20,
         "unit": "px"
       }
     },

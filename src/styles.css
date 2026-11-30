@@ -188,6 +188,13 @@ a {
   color: var(--panel-status-error);
   font: var(--panel-status-typography-font);
 }
+/* Field (docs/lld/field.md): the error live region is always in the DOM; empty, it cancels the
+   column gap above it so it takes no room. */
+.field-error:empty {
+  /* raw-ok: -1 negates a spacing token */
+  margin-top: calc(-1 * var(--field-gap));
+}
+
 /* Skeleton (docs/lld/skeleton.md). Hidden for the first `slow` (short waits show nothing), then
    three slow pulses and stop: under 5 s in all (WCAG 2.2.2). Reduced motion makes every duration
    0ms, so the shape shows at once and stays still. */
