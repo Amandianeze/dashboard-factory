@@ -56,3 +56,15 @@ export const SelectAndClear = meta.story({
 export const Preselected = meta.story({
   args: { initial: { region: ['North', 'East'], product: ['Cobalt'] } },
 });
+
+/** While data loads: a disabled select and placeholder chips, at the loaded bar's height. */
+export const Loading = meta.story({
+  render: () => <FilterBar filters={filters} data={{}} state={{}} onChange={() => {}} loading />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('group', { name: 'Filters' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    await expect(canvas.getByRole('combobox')).toBeDisabled();
+  },
+});

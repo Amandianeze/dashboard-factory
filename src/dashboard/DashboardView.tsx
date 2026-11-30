@@ -51,8 +51,14 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
           <p role="status" className="sr-only">
             Loading {spec.title}
           </p>
-          {/* Panels keep their final shape while data loads. The filter bar needs the data for its
-              options, so it still appears (and pushes the rows down) once the data arrives. */}
+          {/* The page keeps its final shape while data loads, so nothing moves when it arrives. */}
+          <FilterBar
+            filters={spec.filters}
+            data={{}}
+            state={filterState}
+            onChange={changeFilters}
+            loading
+          />
           {spec.layout.rows.map((row, r) => (
             <div key={r} className="row" style={{ '--row-h': `${row.height}px` } as CSSProperties}>
               {row.cells.map(({ panel: id, span }) => {

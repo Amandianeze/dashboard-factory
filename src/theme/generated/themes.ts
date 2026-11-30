@@ -401,6 +401,7 @@ export type ResolvedTheme = {
     readonly 'line-height': number;
     readonly 'kpi-width': number;
     readonly 'pulse-opacity': number;
+    readonly 'chip-width': number;
   };
   readonly sparkline: {
     readonly width: number;
@@ -839,6 +840,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       'line-height': 12,
       'kpi-width': 160,
       'pulse-opacity': 0.55,
+      'chip-width': 64,
     },
     sparkline: { width: 96, height: 32, gap: 6 },
     table: {
@@ -1246,6 +1248,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       'line-height': 12,
       'kpi-width': 160,
       'pulse-opacity': 0.55,
+      'chip-width': 64,
     },
     sparkline: { width: 96, height: 32, gap: 6 },
     table: {
@@ -1653,6 +1656,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       'line-height': 12,
       'kpi-width': 160,
       'pulse-opacity': 0.55,
+      'chip-width': 64,
     },
     sparkline: { width: 96, height: 32, gap: 6 },
     table: {

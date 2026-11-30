@@ -200,6 +200,13 @@ a {
       calc(4 * var(--motion-duration-slow)) var(--motion-easing-in-out) var(--motion-duration-slow)
       3;
 }
+.skeleton-chip {
+  font: var(--chip-typography-font);
+  width: var(--skeleton-chip-width);
+  border-radius: var(--chip-radius);
+  /* raw-ok: a chip's box: one line of chip text, both paddings and both borders */
+  height: calc(1lh + 2 * var(--chip-padding-y) + 2 * var(--panel-border-width));
+}
 @keyframes skeleton-wait {
   from,
   to {

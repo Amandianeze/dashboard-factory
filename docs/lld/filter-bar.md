@@ -6,7 +6,7 @@ atomicLevel: organism
 biLevel: pattern
 status: beta
 renderEngine: react
-composes: [filter-chip, select]
+composes: [filter-chip, select, skeleton]
 source: [src/dashboard/FilterBar.tsx]
 package: '@factory/panels'
 registryItem: '@factory/filter-bar'
@@ -54,6 +54,9 @@ group; `select` → native select with an "All" option. Renders nothing when the
 ## States
 
 - Chip states (default, hover, pressed, selected, focus, disabled): see [filter-chip](filter-chip.md).
+- **Loading:** `loading` keeps the bar at its final height while the options load, so the panels
+  below never move: a select filter is a disabled select (only "All"), a multiselect shows its
+  legend and Skeleton `chip` placeholders. The group is `aria-busy`.
 - **Empty options:** a filter whose field has no values renders only its legend. Should hide or say so.
 - **Overflow:** chips wrap; 200 distinct values would produce 200 chips (needs a select or search).
 

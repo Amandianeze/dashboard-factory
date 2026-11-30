@@ -1083,6 +1083,11 @@
           "target": "~/factory/docs/lld/select.props.ts"
         },
         {
+          "path": "docs/lld/skeleton.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/skeleton.props.ts"
+        },
+        {
           "path": "docs/lld/sparkline.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/sparkline.props.ts"
@@ -1101,6 +1106,11 @@
           "path": "src/components/ui/select.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/select.tsx"
+        },
+        {
+          "path": "src/components/ui/skeleton.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/skeleton.tsx"
         },
         {
           "path": "src/dashboard/FilterBar.tsx",
@@ -1924,6 +1934,11 @@
           "target": "~/factory/docs/lld/select.props.ts"
         },
         {
+          "path": "docs/lld/skeleton.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/skeleton.props.ts"
+        },
+        {
           "path": "docs/lld/sparkline.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/sparkline.props.ts"
@@ -1942,6 +1957,11 @@
           "path": "src/components/ui/select.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/select.tsx"
+        },
+        {
+          "path": "src/components/ui/skeleton.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/skeleton.tsx"
         },
         {
           "path": "src/dashboard/FilterBar.tsx",

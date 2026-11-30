@@ -22,6 +22,11 @@
       "$type": "number",
       "$value": 0.55,
       "$description": "Lowest opacity of the loading pulse."
+    },
+    "chip-width": {
+      "$type": "dimension",
+      "$value": "{dimension.64}",
+      "$description": "Width of a placeholder filter chip; its height matches a real chip."
     }
   }
 }

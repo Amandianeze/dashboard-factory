@@ -12,7 +12,10 @@ export const KpiComparison = z
     compareTo: z.object({ field: z.string().min(1) }).strict(),
     /** Names the comparison in the caption and for screen readers: "vs previous close". */
     label: z.string().min(1).default('previous'),
-    show: z.array(z.enum(['delta', 'delta-pct'])).min(1).default(['delta', 'delta-pct']),
+    show: z
+      .array(z.enum(['delta', 'delta-pct']))
+      .min(1)
+      .default(['delta', 'delta-pct']),
     deltaFormat: D3FormatString.default('+,.2f'),
     deltaPctFormat: D3FormatString.default('+.2%'),
     polarity: z.enum(['up-is-good', 'down-is-good', 'neutral']).default('up-is-good'),

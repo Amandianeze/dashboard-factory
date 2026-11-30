@@ -27,6 +27,10 @@ export function Skeleton({ variant, count = 3 }: SkeletonProps) {
           // The last line stops short, like the end of a paragraph.
           <div key={i} className={cn(shape, i === n - 1 && n > 1 ? 'w-2/3' : 'w-full')} />
         ))}
+      {variant === 'chip' &&
+        Array.from({ length: n }, (_, i) => (
+          <div key={i} className="skeleton-shape skeleton-chip" />
+        ))}
       {variant === 'table' &&
         Array.from({ length: n }, (_, i) => (
           <div
@@ -47,4 +51,5 @@ const LAYOUT: Record<SkeletonProps['variant'], string> = {
   kpi: 'flex h-full items-end',
   chart: 'absolute inset-[0]',
   table: 'flex flex-col overflow-hidden',
+  chip: 'flex gap-(--filter-gap)',
 };

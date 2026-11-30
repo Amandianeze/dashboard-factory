@@ -14,6 +14,7 @@ tokens:
   - skeleton.radius
   - skeleton.line-height
   - skeleton.kpi-width
+  - skeleton.chip-width
   - skeleton.pulse-opacity
   - motion.duration.slow
   - motion.easing.in-out
@@ -23,6 +24,11 @@ tokens:
   - table.row.border
   - space.stack.xs
   - border-width.hairline
+  - chip.typography
+  - chip.padding.y
+  - chip.radius
+  - panel.border.width
+  - filter.gap
 props: ./skeleton.props.ts
 dataContract: null
 a11y:
@@ -65,7 +71,8 @@ text:  ▭▭▭▭▭▭▭▭▭       table: ▭▭▭ ▭▭▭▭▭ ▭▭
 
 `SkeletonProps { variant, count? }`. Presets only, so callers never pass raw sizes. The dashboard
 picks the preset from the panel's renderer: `kpi` → `kpi`, `table` → `table` (5 rows), every chart
-engine → `chart`. `text` is for prose and descriptions.
+engine → `chart`. `chip` stands in for a multiselect filter's chips while their options load
+(filter-bar `loading`). `text` is for prose and descriptions.
 
 ## States
 
@@ -73,15 +80,16 @@ Loading only.
 
 ## Token map
 
-| Part           | Property     | Token                                                                         |
-| -------------- | ------------ | ----------------------------------------------------------------------------- |
-| Shape          | background   | `skeleton.bg` (→ `color.bg.pressed`)                                          |
-| Shape          | radius       | `skeleton.radius` (→ `radius.mark`)                                           |
-| Text/table bar | height       | `skeleton.line-height` (→ `dimension.12`)                                     |
-| KPI block      | width/height | `skeleton.kpi-width` (→ `dimension.160`) × one line of `kpi.value.typography` |
-| Table row      | padding      | `table.cell.padding.x/y`, divider `table.row.border`                          |
-| Pulse          | timing       | `motion.duration.slow`, `motion.easing.in-out`                                |
-| Pulse          | low point    | `skeleton.pulse-opacity` (0.55)                                               |
+| Part           | Property     | Token                                                                                                                                                                       |
+| -------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shape          | background   | `skeleton.bg` (→ `color.bg.pressed`)                                                                                                                                        |
+| Shape          | radius       | `skeleton.radius` (→ `radius.mark`)                                                                                                                                         |
+| Text/table bar | height       | `skeleton.line-height` (→ `dimension.12`)                                                                                                                                   |
+| KPI block      | width/height | `skeleton.kpi-width` (→ `dimension.160`) × one line of `kpi.value.typography`                                                                                               |
+| Table row      | padding      | `table.cell.padding.x/y`, divider `table.row.border`                                                                                                                        |
+| Chip           | size         | `skeleton.chip-width` (→ `dimension.64`) × a real chip's height (`chip.typography` line + 2 × `chip.padding.y` + 2 × `panel.border.width`), `chip.radius`, gap `filter.gap` |
+| Pulse          | timing       | `motion.duration.slow`, `motion.easing.in-out`                                                                                                                              |
+| Pulse          | low point    | `skeleton.pulse-opacity` (0.55)                                                                                                                                             |
 
 ## Data binding and formatting
 
@@ -111,7 +119,8 @@ None.
 ## Test plan
 
 - **a11y:** the story checks `aria-busy` on the frame and `aria-hidden` on the shapes; axe on
-  every story. **visual:** one story per preset (`Atoms/Skeleton`).
+  every story. **visual:** one story per preset (`Atoms/Skeleton`). **layout:** panel and filter-bar
+  positions are the same during loading and after it, at 1440, 1024, 760 and 480px.
 
 ## Open questions
 

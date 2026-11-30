@@ -3854,6 +3854,17 @@
           }
         },
         {
+          "name": "skeleton/chip-width",
+          "type": "FLOAT",
+          "description": "Width of a placeholder filter chip; its height matches a real chip.",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "dimension/64"
+            }
+          }
+        },
+        {
           "name": "sparkline/width",
           "type": "FLOAT",
           "description": "Fixed size: a sparkline is word-sized and never changes with density.",

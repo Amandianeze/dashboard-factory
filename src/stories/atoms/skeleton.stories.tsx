@@ -32,3 +32,6 @@ export const Chart = meta.story({
 export const Kpi = meta.story({ args: { variant: 'kpi' } });
 export const Text = meta.story({ args: { variant: 'text', count: 3 } });
 export const Table = meta.story({ args: { variant: 'table', count: 5 } });
+
+/** Filter chips while their options load (filter-bar `loading`); as tall as a real chip. */
+export const Chip = meta.story({ args: { variant: 'chip', count: 3 } });
