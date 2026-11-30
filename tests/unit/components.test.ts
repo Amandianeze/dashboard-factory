@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { listSpecFiles } from '../../scripts/lib/specs';
 import { sortRows } from '../../src/components/panels/data-table';
 import { computeDeltas } from '../../src/components/panels/kpi-value';
+import { decimate, describeTrend, sparklineGeometry } from '../../src/components/panels/sparkline';
 import { deltaTone } from '../../src/components/ui/delta-indicator';
 import { validateDashboard } from '../../src/spec/validate';
 
@@ -112,5 +113,58 @@ describe('spec rules for the new panel options', () => {
     const s = load('revenue-overview');
     s.panels.trend.kind = 'data-table';
     expect(errorsFor(s)).toMatch(/kind "data-table" renders with table, not "vega-lite"/);
+  });
+});
+
+describe('sparkline geometry (sparkline)', () => {
+  it('breaks the path at nulls instead of drawing them as zero', () => {
+    const g = sparklineGeometry([1, 2, null, 3, 4], 100, 20, 2)!;
+    expect(g.line.match(/M/g)).toHaveLength(2);
+    expect(g.last).toEqual({ x: 98, y: 2 });
+  });
+  it('draws a flat series at mid-height', () => {
+    const g = sparklineGeometry([5, 5, 5], 100, 20, 2)!;
+    expect(g.line).toBe('M2,10L50,10L98,10');
+  });
+  it('draws nothing for fewer than two values', () => {
+    expect(sparklineGeometry([7], 100, 20, 2)).toBeNull();
+    expect(sparklineGeometry([null, null, 3], 100, 20, 2)).toBeNull();
+  });
+  it('has no end marker when the series ends in a gap', () => {
+    expect(sparklineGeometry([1, 2, null], 100, 20, 2)!.last).toBeNull();
+  });
+});
+
+describe('sparkline decimation (sparkline)', () => {
+  it('leaves short series alone', () => {
+    const v = [1, 2, 3];
+    expect(decimate(v, 10)).toBe(v);
+  });
+  it("keeps each bucket's low and high in order, and its gaps", () => {
+    expect(decimate([1, 9, 5, null, null, null, 3, 0, 2], 6)).toEqual([1, 9, null, 3, 0]);
+  });
+  it('caps 10,000 points and keeps the extremes', () => {
+    const v = Array.from({ length: 10_000 }, (_, i) => (i === 4321 ? 999 : i % 7));
+    const out = decimate(v, 192);
+    expect(out.length).toBeLessThanOrEqual(192);
+    expect(Math.max(...(out as number[]))).toBe(999);
+  });
+});
+
+describe('sparkline text alternative (sparkline)', () => {
+  const fmt = (n: number) => n.toFixed(0);
+  const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+  it('says direction and change from the first to the last value', () => {
+    expect(describeTrend('Revenue by date', [100, null, 80, 125], fmt, pct)).toBe(
+      'Revenue by date: up from 100 to 125 (25.0%)',
+    );
+    expect(describeTrend('Revenue by date', [100, 90], fmt, pct)).toBe(
+      'Revenue by date: down from 100 to 90 (-10.0%)',
+    );
+  });
+  it('handles flat, zero-based and too-short series', () => {
+    expect(describeTrend('Orders', [4, 6, 4], fmt, pct)).toBe('Orders: flat at 4');
+    expect(describeTrend('Orders', [0, 6], fmt, pct)).toBe('Orders: up from 0 to 6');
+    expect(describeTrend('Orders', [6], fmt, pct)).toBe('Orders: not enough values for a trend');
   });
 });

@@ -82,3 +82,59 @@ export function groupAggregate(
     return out;
   });
 }
+
+/** Sort key for an ordered field value: numbers as numbers, dates as epoch ms, else NaN. */
+function orderKey(v: unknown): number {
+  if (typeof v === 'number') return v;
+  if (v instanceof Date) return v.getTime();
+  const n = Number(v);
+  return Number.isFinite(n) ? n : Date.parse(String(v));
+}
+
+const DAY_MS = 86_400_000;
+
+/** Start (epoch ms) of the whole UTC period holding `t`; weeks start on Sunday and split at 1 Jan. */
+export function periodStart(t: number, unit: 'week' | 'month'): number {
+  const d = new Date(t);
+  const y = d.getUTCFullYear();
+  if (unit === 'month') return Date.UTC(y, d.getUTCMonth(), 1);
+  const day = Date.UTC(y, d.getUTCMonth(), d.getUTCDate());
+  return Math.max(day - d.getUTCDay() * DAY_MS, Date.UTC(y, 0, 1));
+}
+
+/**
+ * A KPI's trend (sparkline): `op` of `field` per distinct value of `x`, in `x` order. Rows with a
+ * missing or unorderable `x` are left out; a group with no finite value is null (a gap, not 0).
+ * With `timeUnit`, `x` is binned into whole UTC periods first, and a first or last period that
+ * covers fewer days than the typical period is dropped as partial.
+ */
+export function trendSeries(
+  rows: Row[],
+  x: string,
+  field: string,
+  op: KpiPanel['aggregate'],
+  timeUnit?: 'week' | 'month',
+): (number | null)[] {
+  const groups = new Map<number, { rows: Row[]; days: Set<number> }>();
+  for (const r of rows) {
+    if (r[x] == null || r[x] === '') continue;
+    const t = orderKey(r[x]);
+    if (Number.isNaN(t)) continue;
+    const k = timeUnit ? periodStart(t, timeUnit) : t;
+    const g = groups.get(k) ?? { rows: [], days: new Set<number>() };
+    g.rows.push(r);
+    g.days.add(Math.floor(t / DAY_MS));
+    groups.set(k, g);
+  }
+  let ordered = [...groups.entries()].sort(([a], [b]) => a - b).map(([, g]) => g);
+  if (timeUnit && ordered.length > 2) {
+    const sizes = ordered.map((g) => g.days.size).sort((a, b) => a - b);
+    const typical = sizes[Math.floor(sizes.length / 2)]!;
+    const full = (g: (typeof ordered)[number]) => g.days.size >= typical;
+    ordered = ordered.filter((g, i) => (i > 0 && i < ordered.length - 1) || full(g));
+  }
+  return ordered.map((g) => {
+    const v = aggregate(g.rows, field, op);
+    return Number.isFinite(v) ? v : null;
+  });
+}

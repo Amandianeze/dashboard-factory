@@ -454,16 +454,34 @@
       "summary": "Placeholder shape shown while data loads.",
       "atomicLevel": "atom",
       "biLevel": null,
-      "status": "proposed",
+      "status": "beta",
       "renderEngine": "react",
       "composes": [],
-      "source": [],
-      "gap": { "priority": "P2", "reason": "Loading is a 'Loading data…' line and panels pop in." },
+      "source": ["src/components/ui/skeleton.tsx"],
       "package": "@factory/ui",
       "registryItem": "@factory/skeleton",
       "figmaNode": null,
-      "tokens": ["color.bg.pressed", "radius.mark", "motion.duration.slow", "motion.easing.in-out"],
-      "newTokens": ["skeleton.bg", "skeleton.radius", "skeleton.line-height"],
+      "tokens": [
+        "skeleton.bg",
+        "skeleton.radius",
+        "skeleton.line-height",
+        "skeleton.kpi-width",
+        "skeleton.chip-width",
+        "skeleton.pulse-opacity",
+        "motion.duration.slow",
+        "motion.easing.in-out",
+        "kpi.value.typography",
+        "table.cell.padding.x",
+        "table.cell.padding.y",
+        "table.row.border",
+        "space.stack.xs",
+        "border-width.hairline",
+        "chip.typography",
+        "chip.padding.y",
+        "chip.radius",
+        "panel.border.width",
+        "filter.gap"
+      ],
       "props": "./skeleton.props.ts",
       "dataContract": null,
       "a11y": {
@@ -485,8 +503,15 @@
       "adr": ["ADR-003"],
       "lld": "docs/lld/skeleton.md",
       "fullLld": true,
-      "story": null,
-      "registry": null
+      "story": {
+        "file": "src/stories/atoms/skeleton.stories.tsx",
+        "title": "Atoms/Skeleton",
+        "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-skeleton--docs"
+      },
+      "registry": {
+        "name": "@factory/skeleton",
+        "url": "https://amandianeze.github.io/dashboard-factory/r/skeleton.json"
+      }
     },
     {
       "id": "sparkline",
@@ -494,23 +519,24 @@
       "summary": "A word-sized trend line with no axes.",
       "atomicLevel": "atom",
       "biLevel": "object",
-      "status": "proposed",
+      "status": "beta",
       "renderEngine": "d3",
       "composes": [],
-      "source": [],
-      "gap": { "priority": "P2", "reason": "The KPI card has no trend slot." },
+      "source": ["src/components/panels/sparkline.tsx"],
       "package": "@factory/panels",
       "registryItem": "@factory/sparkline",
       "figmaNode": null,
       "tokens": [
+        "sparkline.width",
+        "sparkline.height",
+        "sparkline.gap",
         "color.data.categorical.1",
         "color.data.highlight",
         "chart.mark.line-width",
         "chart.mark.point-diameter"
       ],
-      "newTokens": ["sparkline.height", "sparkline.width"],
       "props": "./sparkline.props.ts",
-      "dataContract": null,
+      "dataContract": "docs/lld/sparkline.props.ts#KpiTrend",
       "a11y": {
         "role": "img with aria-label from `label`",
         "keyboard": "n/a",
@@ -527,8 +553,15 @@
       "adr": ["ADR-002"],
       "lld": "docs/lld/sparkline.md",
       "fullLld": true,
-      "story": null,
-      "registry": null
+      "story": {
+        "file": "src/stories/atoms/sparkline.stories.tsx",
+        "title": "Atoms/Sparkline",
+        "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-sparkline--docs"
+      },
+      "registry": {
+        "name": "@factory/sparkline",
+        "url": "https://amandianeze.github.io/dashboard-factory/r/sparkline.json"
+      }
     },
     {
       "id": "tooltip",
@@ -1232,7 +1265,7 @@
       "biLevel": "pattern",
       "status": "beta",
       "renderEngine": "react",
-      "composes": ["filter-chip", "select"],
+      "composes": ["filter-chip", "select", "skeleton"],
       "source": ["src/dashboard/FilterBar.tsx"],
       "package": "@factory/panels",
       "registryItem": "@factory/filter-bar",
@@ -1281,14 +1314,14 @@
       "biLevel": "visual",
       "status": "beta",
       "renderEngine": "react",
-      "composes": ["panel-frame", "formatted-value", "kpi-value"],
+      "composes": ["panel-frame", "formatted-value", "kpi-value", "sparkline"],
       "source": ["src/renderers/KpiCard.tsx"],
       "panel": { "renderers": ["kpi"] },
       "package": "@factory/panels",
       "registryItem": "@factory/kpi-card",
       "figmaNode": null,
-      "tokens": ["kpi.value.typography", "kpi.value.text", "panel.status.text"],
-      "newTokens": ["kpi.label.typography", "kpi.sparkline.height"],
+      "tokens": ["kpi.value.typography", "kpi.value.text", "panel.status.text", "sparkline.gap"],
+      "newTokens": ["kpi.label.typography"],
       "props": "./kpi-card.props.ts",
       "dataContract": "src/spec/schema.ts#KpiPanel",
       "a11y": {
@@ -1418,7 +1451,7 @@
       "biLevel": "page-template",
       "status": "beta",
       "renderEngine": "react",
-      "composes": ["title-band", "filter-bar", "kpi-card", "chart-panel"],
+      "composes": ["title-band", "filter-bar", "kpi-card", "chart-panel", "skeleton"],
       "source": ["src/dashboard/DashboardView.tsx"],
       "package": "@factory/panels",
       "registryItem": "@factory/dashboard-template",

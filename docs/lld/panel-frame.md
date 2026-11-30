@@ -66,12 +66,13 @@ for navigation cards (Gate 3 deprecation 1 → [nav-card](nav-card.md)) or for n
 
 ## Props and variants
 
-`PanelFrameProps { id, title, description?, kind, span, actions?, children }`. Today inlined in
+`PanelFrameProps { id, title, description?, kind, span, busy?, actions?, children }`. Today inlined in
 `DashboardView` (markup) and `PanelErrorBoundary` (failure). No variants.
 
 ## States
 
 - **Default:** surface with a hairline border.
+- **Loading:** `busy` sets `aria-busy="true"`; the body holds a [skeleton](skeleton.md).
 - **Error:** the boundary prints "Panel failed to render: …" in `panel.status.error`
   (→ empty-state `error` with a Retry).
 - **Description:** today `title=` on the h2, mouse-only (Gate 3 deprecation 3 → Tooltip on an ⓘ button).

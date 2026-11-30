@@ -7,6 +7,8 @@ import { ChartPanel } from '../components/panels/chart-panel';
 import { PanelFrame } from '../components/panels/panel-frame';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
+import { Skeleton, type SkeletonProps } from '../components/ui/skeleton';
+import type { PanelSpec } from '../spec/types';
 import { TitleBand } from '../components/ui/title-band';
 import { FilterBar } from './FilterBar';
 
@@ -44,7 +46,40 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
     <main className="dashboard" data-testid={`dashboard-${spec.id}`}>
       <TitleBand title={spec.title} description={spec.description} actions={actions} />
 
-      {datasets.status === 'loading' && <p className="status">Loading data…</p>}
+      {datasets.status === 'loading' && (
+        <>
+          <p role="status" className="sr-only">
+            Loading {spec.title}
+          </p>
+          {/* The page keeps its final shape while data loads, so nothing moves when it arrives. */}
+          <FilterBar
+            filters={spec.filters}
+            data={{}}
+            state={filterState}
+            onChange={changeFilters}
+            loading
+          />
+          {spec.layout.rows.map((row, r) => (
+            <div key={r} className="row" style={{ '--row-h': `${row.height}px` } as CSSProperties}>
+              {row.cells.map(({ panel: id, span }) => {
+                const panel = spec.panels[id]!;
+                return (
+                  <PanelFrame
+                    key={id}
+                    id={id}
+                    title={panel.title}
+                    kind={panel.kind}
+                    span={span}
+                    busy
+                  >
+                    <Skeleton variant={SKELETON[panel.renderer] ?? 'chart'} count={5} />
+                  </PanelFrame>
+                );
+              })}
+            </div>
+          ))}
+        </>
+      )}
       {datasets.status === 'error' && (
         <EmptyState variant="error" title="The data didn't load" description={datasets.error} />
       )}
@@ -111,6 +146,12 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
     </main>
   );
 }
+
+/** Placeholder shape per renderer while data loads; every chart engine takes the whole body. */
+const SKELETON: Partial<Record<PanelSpec['renderer'], SkeletonProps['variant']>> = {
+  kpi: 'kpi',
+  table: 'table',
+};
 
 /** Filter state with every filter that applies to `panelId` cleared. */
 function clearFor(

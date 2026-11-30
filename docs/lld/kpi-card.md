@@ -6,14 +6,14 @@ atomicLevel: organism
 biLevel: visual
 status: beta
 renderEngine: react
-composes: [panel-frame, formatted-value, kpi-value]
+composes: [panel-frame, formatted-value, kpi-value, sparkline]
 source: [src/renderers/KpiCard.tsx]
 panel: { renderers: [kpi] }
 package: '@factory/panels'
 registryItem: '@factory/kpi-card'
 figmaNode: null
-tokens: [kpi.value.typography, kpi.value.text, panel.status.text]
-newTokens: [kpi.label.typography, kpi.sparkline.height]
+tokens: [kpi.value.typography, kpi.value.text, panel.status.text, sparkline.gap]
+newTokens: [kpi.label.typography]
 props: ./kpi-card.props.ts
 dataContract: src/spec/schema.ts#KpiPanel
 a11y:
@@ -39,8 +39,8 @@ adr: [ADR-002, ADR-005]
 
 Shows one number that answers one question ("Revenue this period"). The most reused visual in the
 factory (9 of 14 panels). **Use it** for a single aggregate. **Don't use it** for a comparison
-shown as several tiles (use the `compareTo` addition from [kpi-value](kpi-value.md)), a value
-that needs its trend to be read (add the sparkline slot), or more than one number (use a
+shown as several tiles (use the `compareTo` addition from [kpi-value](kpi-value.md)), a trend
+people need to read values off (the `trend` sparkline shows its shape only; use a chart), or more than one number (use a
 [data-table](data-table.md) or a chart).
 
 ## Anatomy
@@ -53,20 +53,22 @@ that needs its trend to be read (add the sparkline slot), or more than one numbe
 └───────────────────────────────────┘
 ```
 
-① panel-frame heading · ② formatted-value (kpi size), bottom-aligned · ③ delta-indicator and
-④ sparkline: **planned slots** (kpi-value, sparkline), not built.
+① panel-frame heading · ② formatted-value (kpi size), bottom-aligned · ③ delta-indicator
+(`comparison`, via kpi-value) · ④ [sparkline](sparkline.md) (`trend`), at the end of the row; it
+wraps under the value when the cell is too narrow (`sparkline.gap` between them).
 
 ## Props and variants
 
-`KpiCardProps { panel: KpiPanel; rows: Row[] }`. No `cva` variants today. Planned: `compareTo`
-(adds ③ via kpi-value) and `trend` (adds ④). The value is `aggregate(rows, field, aggregate)`.
+`KpiCardProps { panel: KpiPanel; rows: Row[] }`. No `cva` variants. `comparison` adds ③ and
+`trend: { x, timeUnit?, label? }` adds ④. The value is `aggregate(rows, field, aggregate)`; the trend is the
+same aggregate per value of `x` (`trendSeries`).
 
 ## States
 
 - **Default:** formatted value in `kpi.value.*`.
 - **Empty / no finite values:** em dash `—` (aggregate returns NaN). `count` of zero rows shows `0`,
   which is correct. Replace the bare dash with formatted-value's accessible "no data".
-- **Loading:** none of its own; the template shows a page-level line today (→ Skeleton `kpi`).
+- **Loading:** the dashboard shows Skeleton `kpi` in the frame (`busy`) until the data arrives.
 - **Error:** the panel frame's error boundary.
 - **Overflow:** a long value (10⁹ with `$,.0f` = 14 characters) can exceed a 2-column cell. Not handled.
 - Hover, focus, active, disabled: n/a (not interactive).
@@ -83,7 +85,8 @@ that needs its trend to be read (add the sparkline slot), or more than one numbe
 ## Data binding and formatting
 
 Data contract `KpiPanel`: `field`, `aggregate` (sum, mean, min, max, count, distinct), `format`
-(d3-format, default `,.0f`). Filters apply before aggregation. Gate 3 deprecation 9: one-row
+(d3-format, default `,.0f`), `comparison`, `trend` (`x` temporal or quantitative). Filters apply
+before aggregation, so the trend follows them too. Gate 3 deprecation 9: one-row
 datasets use `max` to mean "the value"; a `last` aggregate replaces that.
 
 ## Responsive and density

@@ -1,0 +1,1497 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard Factory — Harness &amp; Software Factory Review</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --background: #0b0e14;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --card: #131822;
+        --secondary: #1b2230;
+        --border: rgba(148, 163, 184, 0.22);
+        --ring: #60a5fa;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --accent: rgba(59, 130, 246, 0.22);
+        --accent-foreground: #f8fafc;
+        --code-background: #1e2636;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --warning-surface: rgba(245, 158, 11, 0.14);
+        --destructive: #f87171;
+        --destructive-surface: rgba(248, 113, 113, 0.14);
+        --info: #38bdf8;
+        --chart-1: #60a5fa;
+        --chart-2: #2dd4bf;
+        --radius: 10px;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html {
+        background-color: var(--background);
+      }
+      body {
+        margin: 0;
+        padding: 24px 18px 40px;
+        background-color: var(--background);
+        font-family:
+          Inter,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: var(--foreground);
+        font-size: 13.5px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        width: 100%;
+        max-width: 1080px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      /* Header meta row (no outer banner card) */
+      .meta-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px 16px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+      }
+      .meta-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--foreground, #f3f4f6);
+      }
+      .meta-sub {
+        font-size: 12px;
+        color: var(--muted-foreground, #9ca3af);
+        font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+      }
+
+      /* Tabs */
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .tab-btn {
+        appearance: none;
+        border: 1px solid var(--border, rgba(148, 163, 184, 0.24));
+        background: var(--card, rgba(255, 255, 255, 0.03));
+        color: var(--muted-foreground, #9ca3af);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: var(--radius, 8px);
+        cursor: pointer;
+        transition:
+          background-color 120ms ease,
+          color 120ms ease,
+          border-color 120ms ease;
+      }
+      .tab-btn:hover {
+        color: var(--foreground, #f3f4f6);
+        border-color: var(--ring, #3b82f6);
+      }
+      .tab-btn[aria-selected='true'] {
+        background: var(--primary, #3b82f6);
+        color: var(--primary-foreground, #ffffff);
+        border-color: var(--primary, #3b82f6);
+      }
+      .tab-panel {
+        display: none;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .tab-panel.active {
+        display: flex;
+      }
+
+      /* Boxes / cards */
+      .box {
+        background: var(--card, rgba(255, 255, 255, 0.04));
+        border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+        border-radius: var(--radius, 10px);
+        padding: 16px;
+      }
+      .box-title {
+        margin: 0 0 8px 0;
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted-foreground, #9ca3af);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      /* Grid helpers */
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+      }
+      @media (max-width: 640px) {
+        .grid-2 {
+          grid-template-columns: 1fr;
+        }
+        .grid-4 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      /* Score hero cards */
+      .score-card {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .score-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .score-label {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--foreground, #f3f4f6);
+      }
+      .score-num {
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+      }
+      .score-denom {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--muted-foreground, #9ca3af);
+      }
+      .grade-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11.5px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid currentColor;
+      }
+      .c-harness {
+        color: var(--chart-1, #60a5fa);
+      }
+      .c-factory {
+        color: var(--chart-2, #f59e0b);
+      }
+      .c-good {
+        color: var(--success, #22c55e);
+      }
+      .c-warn {
+        color: var(--warning, #f59e0b);
+      }
+      .c-bad {
+        color: var(--destructive, #ef4444);
+      }
+      .c-info {
+        color: var(--info, #38bdf8);
+      }
+
+      /* Progress bars */
+      .bar-row {
+        display: grid;
+        grid-template-columns: minmax(120px, 1.3fr) 1fr 44px;
+        align-items: center;
+        gap: 10px;
+        margin: 7px 0;
+      }
+      .bar-name {
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--foreground, #e5e7eb);
+      }
+      .bar-track {
+        height: 8px;
+        border-radius: 999px;
+        background: var(--secondary, rgba(148, 163, 184, 0.18));
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 240ms ease;
+      }
+      .bar-val {
+        text-align: right;
+        font-size: 12.5px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--foreground, #f3f4f6);
+      }
+
+      /* Telemetry tiles */
+      .stat-tile {
+        background: var(--secondary, rgba(148, 163, 184, 0.08));
+        border: 1px solid var(--border, rgba(148, 163, 184, 0.18));
+        border-radius: var(--radius, 8px);
+        padding: 10px 12px;
+      }
+      .stat-val {
+        font-size: 19px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: var(--foreground, #f3f4f6);
+        line-height: 1.15;
+      }
+      .stat-lbl {
+        font-size: 11.5px;
+        color: var(--muted-foreground, #9ca3af);
+        margin-top: 2px;
+      }
+
+      /* Preset pill selector */
+      .preset-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .preset-lbl {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--muted-foreground, #9ca3af);
+        margin-right: 4px;
+      }
+      .chip {
+        appearance: none;
+        border: 1px solid var(--border, rgba(148, 163, 184, 0.26));
+        background: transparent;
+        color: var(--muted-foreground, #9ca3af);
+        font: inherit;
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .chip:hover {
+        color: var(--foreground, #f3f4f6);
+        border-color: var(--ring, #3b82f6);
+      }
+      .chip.active {
+        background: var(--accent, rgba(59, 130, 246, 0.18));
+        color: var(--accent-foreground, var(--foreground, #ffffff));
+        border-color: var(--primary, #3b82f6);
+      }
+
+      /* SVG Chart container (fixed height per html_render rules) */
+      .chart-wrap {
+        width: 100%;
+        height: 244px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .chart-wrap svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+
+      /* Pipeline pills */
+      .gate-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .gate-pill {
+        font-family: var(--font-mono, ui-monospace, monospace);
+        font-size: 11px;
+        padding: 3px 7px;
+        border-radius: 6px;
+        background: var(--code-background, rgba(148, 163, 184, 0.12));
+        border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
+        color: var(--foreground, #e5e7eb);
+      }
+      .gate-pill .n {
+        color: var(--muted-foreground, #9ca3af);
+        margin-right: 4px;
+      }
+
+      /* Expandable dimension & finding items */
+      .item-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .item-card {
+        border: 1px solid var(--border, rgba(148, 163, 184, 0.2));
+        border-radius: var(--radius, 8px);
+        background: var(--card, rgba(255, 255, 255, 0.03));
+        overflow: hidden;
+      }
+      .item-trigger {
+        width: 100%;
+        text-align: left;
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        padding: 11px 14px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .item-trigger:hover {
+        background: var(--secondary, rgba(148, 163, 184, 0.08));
+      }
+      .item-left {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-width: 0;
+      }
+      .item-title {
+        font-weight: 600;
+        font-size: 13px;
+        color: var(--foreground, #f3f4f6);
+      }
+      .item-body {
+        display: none;
+        padding: 0 14px 12px 14px;
+        border-top: 1px solid var(--border, rgba(148, 163, 184, 0.15));
+        font-size: 12.5px;
+        color: var(--muted-foreground, #cbd5e1);
+      }
+      .item-card.open .item-body {
+        display: block;
+        padding-top: 10px;
+      }
+      .chev {
+        font-size: 11px;
+        color: var(--muted-foreground, #9ca3af);
+        transition: transform 140ms ease;
+        flex-shrink: 0;
+      }
+      .item-card.open .chev {
+        transform: rotate(90deg);
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 2px 7px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        white-space: nowrap;
+      }
+      .b-bug {
+        color: var(--destructive, #ef4444);
+        border-color: var(--destructive, #ef4444);
+        background: var(--destructive-surface, rgba(239, 68, 68, 0.12));
+      }
+      .b-gap {
+        color: var(--warning, #f59e0b);
+        border-color: var(--warning, #f59e0b);
+        background: var(--warning-surface, rgba(245, 158, 11, 0.12));
+      }
+      .b-drift {
+        color: var(--info, #38bdf8);
+        border-color: var(--info, #38bdf8);
+        background: rgba(56, 189, 248, 0.12);
+      }
+      .b-strength {
+        color: var(--success, #22c55e);
+        border-color: var(--success, #22c55e);
+        background: rgba(34, 197, 94, 0.12);
+      }
+      .b-cat {
+        color: var(--muted-foreground, #9ca3af);
+        border-color: var(--border, rgba(148, 163, 184, 0.3));
+      }
+
+      code {
+        font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+        font-size: 11.5px;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: var(--code-background, rgba(148, 163, 184, 0.14));
+        color: var(--foreground, #f3f4f6);
+      }
+      .cite {
+        display: inline-block;
+        margin-top: 6px;
+        font-family: var(--font-mono, ui-monospace, monospace);
+        font-size: 11px;
+        color: var(--muted-foreground, #9ca3af);
+      }
+
+      /* Search + filter controls */
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .search-input {
+        flex: 1 1 200px;
+        min-width: 160px;
+        padding: 6px 10px;
+        font: inherit;
+        font-size: 12.5px;
+        color: var(--foreground, #f3f4f6);
+        background: var(--card, rgba(255, 255, 255, 0.04));
+        border: 1px solid var(--border, rgba(148, 163, 184, 0.28));
+        border-radius: var(--radius, 8px);
+        outline: none;
+      }
+      .search-input:focus {
+        border-color: var(--ring, #3b82f6);
+      }
+
+      /* Checklist */
+      .check-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 9px 12px;
+        border: 1px solid var(--border, rgba(148, 163, 184, 0.18));
+        border-radius: var(--radius, 8px);
+        cursor: pointer;
+        background: var(--card, rgba(255, 255, 255, 0.02));
+      }
+      .check-row:hover {
+        border-color: var(--ring, #3b82f6);
+      }
+      .check-row input {
+        margin-top: 3px;
+        accent-color: var(--primary, #3b82f6);
+        cursor: pointer;
+      }
+      .check-row.done .check-title {
+        text-decoration: line-through;
+        opacity: 0.72;
+      }
+      .check-title {
+        font-weight: 600;
+        font-size: 12.5px;
+        color: var(--foreground, #f3f4f6);
+      }
+      .check-desc {
+        font-size: 12px;
+        color: var(--muted-foreground, #9ca3af);
+        margin-top: 2px;
+      }
+      .lift-pill {
+        margin-left: auto;
+        font-size: 11px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: var(--secondary, rgba(148, 163, 184, 0.14));
+        color: var(--success, #22c55e);
+      }
+      .callout {
+        border-left: 3px solid var(--primary, #3b82f6);
+        padding: 8px 12px;
+        background: var(--secondary, rgba(148, 163, 184, 0.08));
+        border-radius: 0 var(--radius, 8px) var(--radius, 8px) 0;
+        font-size: 12.5px;
+        color: var(--foreground, #e5e7eb);
+      }
+      ul.tight {
+        margin: 6px 0 0 18px;
+        padding: 0;
+      }
+      ul.tight li {
+        margin: 3px 0;
+      }
+      .muted {
+        color: var(--muted-foreground, #9ca3af);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="meta-bar">
+        <h1 class="meta-title">Dashboard Factory — Technical Review</h1>
+        <span class="meta-sub"
+          >master @ e315b93 · 18 PRs · 87 commits · WIP noted: p2-skeleton-sparkline</span
+        >
+      </header>
+
+      <nav class="tabs" role="tablist" aria-label="Review sections">
+        <button class="tab-btn" role="tab" aria-selected="true" data-tab="overview">
+          Overview
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="harness">
+          Harness (8.5)
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="factory">
+          Factory (7.0)
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="findings">
+          Findings (14)
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="roadmap">
+          Action Simulator
+        </button>
+      </nav>
+
+      <!-- TAB 1: OVERVIEW -->
+      <section class="tab-panel active" id="tab-overview" role="tabpanel">
+        <div class="callout">
+          <strong>Verdict:</strong> <code>dashboard-factory</code> is an
+          <strong>A-tier agent harness (8.5/10)</strong> and design-system compiler driving what is
+          currently a <strong>B-minus software factory (7.0/10)</strong>. The deterministic
+          verification spine, token math, spec contract, and Power BI importer are unusually
+          disciplined — but live data backends, cross-filtering, dashboard volume, and headless CI
+          generation are not yet built.
+        </div>
+
+        <div class="preset-bar">
+          <span class="preset-lbl">Weighting lens:</span>
+          <button class="chip active" data-preset="balanced">Balanced (Default)</button>
+          <button class="chip" data-preset="production">Production Readiness</button>
+          <button class="chip" data-preset="autonomy">Agent Autonomy</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="box score-card">
+            <div class="score-head">
+              <div>
+                <div class="score-label">As an Agent Harness</div>
+                <div class="muted">Guardrails, verification, context &amp; delegation</div>
+              </div>
+              <span class="grade-pill c-harness" id="harness-grade">A−</span>
+            </div>
+            <div>
+              <span class="score-num c-harness" id="harness-score">8.5</span>
+              <span class="score-denom">/ 10</span>
+            </div>
+            <div id="harness-bars"></div>
+          </div>
+
+          <div class="box score-card">
+            <div class="score-head">
+              <div>
+                <div class="score-label">As a Software Factory</div>
+                <div class="muted">Contracts, supply chain, runtime &amp; throughput</div>
+              </div>
+              <span class="grade-pill c-factory" id="factory-grade">B−</span>
+            </div>
+            <div>
+              <span class="score-num c-factory" id="factory-score">7.0</span>
+              <span class="score-denom">/ 10</span>
+            </div>
+            <div id="factory-bars"></div>
+          </div>
+        </div>
+
+        <div class="box">
+          <div class="box-title">
+            <span>Capability Profile — All 9 Dimensions</span>
+            <span class="muted">Hover bars for exact rubric rationale</span>
+          </div>
+          <div class="chart-wrap" id="comparison-chart"></div>
+        </div>
+
+        <div class="grid-4">
+          <div class="stat-tile">
+            <div class="stat-val">15</div>
+            <div class="stat-lbl">Chained <code>verify</code> gates</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-val">126+ / 93</div>
+            <div class="stat-lbl">Unit tests / Chromium+axe stories</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-val">20 / 34</div>
+            <div class="stat-lbl">Catalog built (beta · 0 stable)</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-val">2 + 4</div>
+            <div class="stat-lbl">Live specs + PBI golden fixtures</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: HARNESS AUDIT -->
+      <section class="tab-panel" id="tab-harness" role="tabpanel">
+        <div class="box">
+          <div class="box-title">
+            <span>15-Gate Deterministic Verification Spine (<code>npm run verify</code>)</span>
+            <span class="badge b-strength">9.5 / 10</span>
+          </div>
+          <div class="muted">
+            Every merge and Stop hook runs mechanical checks instead of relying on model judgment.
+          </div>
+          <div class="gate-grid" id="verify-gates"></div>
+        </div>
+
+        <div class="item-list" id="harness-details"></div>
+      </section>
+
+      <!-- TAB 3: SOFTWARE FACTORY AUDIT -->
+      <section class="tab-panel" id="tab-factory" role="tabpanel">
+        <div class="box">
+          <div class="box-title">
+            <span>Factory Pipeline Maturity: Brief / PBIP → Production Dashboard</span>
+            <span class="muted">Click any stage below to inspect evidence</span>
+          </div>
+          <div class="chart-wrap" style="height: 170px" id="pipeline-chart"></div>
+        </div>
+
+        <div class="item-list" id="factory-details"></div>
+      </section>
+
+      <!-- TAB 4: FINDINGS EXPLORER -->
+      <section class="tab-panel" id="tab-findings" role="tabpanel">
+        <div class="controls">
+          <input
+            type="search"
+            class="search-input"
+            id="finding-search"
+            placeholder="Filter by keyword, file path, or rule (e.g. post-edit, Zod, DAX)..."
+          />
+          <div class="preset-bar" id="sev-filters">
+            <button class="chip active" data-sev="all">All</button>
+            <button class="chip" data-sev="bug">Bug / High</button>
+            <button class="chip" data-sev="gap">Gap / Med</button>
+            <button class="chip" data-sev="drift">Drift / Low</button>
+            <button class="chip" data-sev="strength">Strength</button>
+          </div>
+          <div class="preset-bar" id="cat-filters">
+            <button class="chip active" data-cat="all">Both</button>
+            <button class="chip" data-cat="harness">Harness</button>
+            <button class="chip" data-cat="factory">Factory</button>
+          </div>
+        </div>
+        <div class="muted" id="finding-count"></div>
+        <div class="item-list" id="findings-list"></div>
+      </section>
+
+      <!-- TAB 5: ACTION SIMULATOR -->
+      <section class="tab-panel" id="tab-roadmap" role="tabpanel">
+        <div class="grid-2">
+          <div class="box">
+            <div class="box-title">
+              <span>Projected Harness Score</span><span class="muted" id="proj-h-delta">+0.0</span>
+            </div>
+            <span class="score-num c-harness" id="proj-h">8.5</span
+            ><span class="score-denom"> / 10</span>
+            <div class="bar-track" style="margin-top: 8px">
+              <div
+                class="bar-fill"
+                id="proj-h-bar"
+                style="width: 85%; background: var(--chart-1, #60a5fa)"
+              ></div>
+            </div>
+          </div>
+          <div class="box">
+            <div class="box-title">
+              <span>Projected Factory Score</span><span class="muted" id="proj-f-delta">+0.0</span>
+            </div>
+            <span class="score-num c-factory" id="proj-f">7.0</span
+            ><span class="score-denom"> / 10</span>
+            <div class="bar-track" style="margin-top: 8px">
+              <div
+                class="bar-fill"
+                id="proj-f-bar"
+                style="width: 70%; background: var(--chart-2, #f59e0b)"
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="preset-bar">
+          <span class="preset-lbl">Quick select:</span>
+          <button class="chip" id="chk-quick">Quick Wins Only</button>
+          <button class="chip" id="chk-p7">+ Phase 7</button>
+          <button class="chip" id="chk-all">Full Roadmap</button>
+          <button class="chip" id="chk-none">Reset</button>
+        </div>
+
+        <div class="item-list" id="action-list"></div>
+      </section>
+    </div>
+
+    <script>
+      const HARNESS_DIMS = [
+        {
+          id: 'verify',
+          name: 'Verification Spine',
+          score: 9.5,
+          weights: { balanced: 0.3, production: 0.35, autonomy: 0.3 },
+          summary:
+            '15 chained deterministic gates in npm run verify + pinned Linux Playwright CI container.',
+          bullets: [
+            'TypeScript 6 strict, ESLint (--max-warnings=0), and TS compiler-API lint:no-raw-values (verified raw-ok: token escapes).',
+            'Mathematical token validator checks WCAG AA/HC contrast, Machado 2009 CVD + CIEDE2000 separability, tier purity, and orphan primitives.',
+            'All 93 Storybook stories run in headless Chromium with play functions and axe-core in error mode.',
+            'CI installs Inter and runs exact per-panel Linux screenshot diffs before publishing Storybook + @factory registry to Pages.',
+          ],
+          cite: 'package.json:41 · .github/workflows/ci.yml · scripts/tokens/validate.ts · scripts/inventory/code-inventory.ts',
+        },
+        {
+          id: 'guardrails',
+          name: 'Hooks & Guardrails',
+          score: 8.3,
+          weights: { balanced: 0.25, production: 0.25, autonomy: 0.3 },
+          summary:
+            'PreToolUse write guards, PostToolUse auto-fix/check, and Stop verification — with 3 concrete bugs/gaps.',
+          bullets: [
+            "Strength: guard-paths.mjs protects 12 generated paths, names exact regeneration commands, and enforces PR-only taste/* edits on DESIGN.md Do's & Don'ts.",
+            'Bug: post-edit.mjs:15 still matches components/d3/catalog instead of charts.ts (renamed in Phase 4), skipping schema regeneration on D3 edits.',
+            'Gap: stop-verify.mjs watches only src/dashboards/scripts/tests/public — edits solely to tokens/, docs/lld/, DESIGN.md, or package.json bypass Stop verify.',
+            'Gap: SubagentStop triggers full verify even for read-only reviewers; settings.json allows Bash(git push:*) despite harness-maintenance skill saying it is denied.',
+          ],
+          cite: '.claude/hooks/post-edit.mjs:15 · .claude/hooks/stop-verify.mjs:11-20 · .claude/settings.json:14',
+        },
+        {
+          id: 'context',
+          name: 'Context, Skills & MCP',
+          score: 8.6,
+          weights: { balanced: 0.25, production: 0.2, autonomy: 0.25 },
+          summary:
+            'Concise 122-line CLAUDE.md, machine-readable catalog.json, 21 modular skills, and 4 MCP servers.',
+          bullets: [
+            'CLAUDE.md stays lean and delegates deep guidance to 21 skills (including self-documenting harness-maintenance/SKILL.md).',
+            'Four well-chosen MCP servers: Playwright (visual inspection), Context7 (live library docs), shadcn (@factory lookup), Storybook (/mcp).',
+            'Minor doc drift: CLAUDE.md still describes Gate 0/1 design system as "in progress" and omits import:powerbi and /import-template; DESIGN.md Components prose lacks 7 Phase 5 components.',
+          ],
+          cite: 'CLAUDE.md:117-122 · .mcp.json · catalog.json · .claude/skills/harness-maintenance/SKILL.md',
+        },
+        {
+          id: 'agents',
+          name: 'Subagents & Commands',
+          score: 7.3,
+          weights: { balanced: 0.2, production: 0.2, autonomy: 0.15 },
+          summary:
+            'Clear 4-agent separation of duties, but agent prompts lag behind Phase 3–6 changes.',
+          bullets: [
+            'spec-author.md and add-panel.md omit the table renderer (kind: data-table) and do not instruct agents to check catalog.json or set panel kind.',
+            'chart-builder.md omits required chartData (Gate 5a) and LLD/Storybook/registry gates (Phase 5), and still tells builders to put role="img" on <svg>.',
+            'design-reviewer.md does not reference DESIGN.md, dark/HC themes, mobile (390px), or the Table fallback.',
+            'new-dashboard.md instructs running --update-snapshots without noting the macOS vs Linux Docker baseline requirement.',
+          ],
+          cite: '.claude/agents/spec-author.md · chart-builder.md · design-reviewer.md · .claude/commands/new-dashboard.md',
+        },
+      ];
+
+      const FACTORY_DIMS = [
+        {
+          id: 'contract',
+          name: 'Spec Contract & Codegen',
+          score: 9.2,
+          weights: { balanced: 0.25, production: 0.2, autonomy: 0.25 },
+          summary:
+            'Strict YAML + Zod contract with deep cross-refs, multi-engine compilation, and zero-drift codegen.',
+          bullets: [
+            'src/spec/schema.ts validates exact panel placement, field declarations, Vega-Lite transform-derived fields, Flint semantics/warnings, and catalog-derived panel kinds.',
+            'Single PanelRenderer dispatches across kpi, table, vega-lite, flint, d3, and plotly with PanelErrorBoundary isolation and automatic chart text summaries + Table toggle.',
+            'Bidirectional/checked codegen keeps tokens, CSS, VL/Flint/Plotly themes, Figma JSON, DESIGN.md front matter, catalog.json, taxonomy tables, and @factory registry in lockstep.',
+          ],
+          cite: 'src/spec/schema.ts · scripts/lib/specs.ts · src/renderers/PanelRenderer.tsx',
+        },
+        {
+          id: 'ds',
+          name: 'Design System Supply Chain',
+          score: 8.8,
+          weights: { balanced: 0.2, production: 0.15, autonomy: 0.2 },
+          summary:
+            'Tokenized 3-theme × 2-density system, Tailwind v4 utilities-only enforcement, Storybook + Pages registry.',
+          bullets: [
+            'Disabling Tailwind default theme prevents off-token classes (p-3, text-sm) from compiling; unit test tailwind-classes.test.ts guards against empty utilities.',
+            '20/34 catalog items shipped as beta with LLDs, typed props files, stories, and installable @factory registry items (verified in fresh Vite + TS7 builds).',
+            'Remaining gaps: 14 proposed items (6 P2 with LLDs — skeleton & sparkline currently WIP on a branch — plus 8 P3 chrome/CRUD stubs), placeholder brand tokens, no useHostTheme() pack yet.',
+          ],
+          cite: 'docs/taxonomy.md:63-160 · docs/lld/gate-5.md · DESIGN.md:502-515',
+        },
+        {
+          id: 'ingest',
+          name: 'Ingestion (Power BI Importer)',
+          score: 7.8,
+          weights: { balanced: 0.15, production: 0.15, autonomy: 0.15 },
+          summary:
+            '3,519 LOC pure-TS PBIR v2.0.0 + TMDL importer with honest reports, .pbix converter, and 4 golden tests.',
+          bullets: [
+            'Maps visuals, formats, slicers, and pixel coordinates into 12-col LayoutRows; joins exported CSVs along TMDL star-schema relationships or generates seeded synthetic rows.',
+            'High engineering honesty: never silently fakes complex DAX (time intelligence, CALCULATE, calculation groups) — logs every approximated/skipped item in Markdown reports.',
+            'Limits: single-page per invocation, no direct PBIR-Legacy parser without pre-conversion, and golden fixtures live only in tests/fixtures (not yet stress-tested in full e2e app renders).',
+          ],
+          cite: 'scripts/powerbi/ · docs/powerbi-importer/lld.md · tests/unit/powerbi-golden.test.ts',
+        },
+        {
+          id: 'runtime',
+          name: 'Data Layer & Runtime Readiness',
+          score: 4.8,
+          weights: { balanced: 0.2, production: 0.3, autonomy: 0.15 },
+          summary:
+            'Static JSON fixtures only; no live semantic/API layer, no cross-panel filtering, and a Zod 3 audit advisory.',
+          bullets: [
+            'source: api exists in schema.ts and fetch() in useDatasets.ts, but there is no backend, semantic layer, auth, caching, query pushdown, or contract test suite.',
+            'Only top-level select/multiselect filters work today — no brush/click cross-filtering, no drill-through, no URL-persisted filter state, and no cap on high-cardinality filter chips.',
+            'Period-over-period KPI comparisons wait on the semantic layer; single-row KPIs still use max/min workarounds (no last aggregate); Zod 3.25 carries a known high-severity audit advisory.',
+          ],
+          cite: 'src/data/useDatasets.ts · src/dashboard/DashboardView.tsx · docs/lld/gate-5.md:120-122',
+        },
+        {
+          id: 'throughput',
+          name: 'Throughput & Unattended Automation',
+          score: 4.0,
+          weights: { balanced: 0.2, production: 0.2, autonomy: 0.25 },
+          summary:
+            'Only 2 committed dashboards, 0 stable catalog items, and no headless brief-to-PR CI loop yet.',
+          bullets: [
+            'Factory throughput is largely unproven at scale: only 2 dashboards ship in dashboards/ (revenue-overview, sp500-today); 0/34 catalog items are promoted from beta to stable.',
+            'Phase 4 headless factory runs (claude -p in CI from committed briefs opening PRs) are not implemented yet.',
+            'No telemetry logs agent validation failure rates (Vega-Lite vs Flint error comparison promised in ADR-002) or generation latency/cost.',
+            'macOS vs Linux Playwright baseline split requires Docker or CI artifact downloads to accept visual changes, adding friction to autonomous runs.',
+          ],
+          cite: 'CLAUDE.md:117-122 · docs/adr/ADR-002-chart-authoring-layer.md:56 · dashboards/',
+        },
+      ];
+
+      const VERIFY_GATES = [
+        'typecheck',
+        'lint',
+        'lint:no-raw-values',
+        'tokens:validate',
+        'tokens:build --check',
+        'design:check',
+        'design:lint',
+        'design:diff',
+        'lld:check',
+        'catalog:build --check',
+        'registry:build --check',
+        'spec:schema --check',
+        'spec:validate',
+        'test (unit)',
+        'test:stories (Chromium+axe)',
+      ];
+
+      const FINDINGS = [
+        {
+          sev: 'bug',
+          cat: 'harness',
+          title: 'post-edit.mjs regex targets deleted d3/catalog path',
+          detail:
+            'Line 15 checks /^src\\/(spec|components\\/d3\\/catalog)/. Because catalog.ts was renamed to charts.ts in Phase 4, editing D3 chart contracts silently skips automatic spec:schema regeneration and spec:validate.',
+          fix: 'Update regex to /^src\\/(spec|components\\/d3\\/charts)/ and add a docs/lld/ branch to run lld:check.',
+          cite: '.claude/hooks/post-edit.mjs:15',
+        },
+        {
+          sev: 'bug',
+          cat: 'harness',
+          title: 'stop-verify.mjs ignores tokens/, docs/lld/, DESIGN.md & package.json',
+          detail:
+            'Git dirty check only inspects src, dashboards, scripts, tests, and public. A turn that only modifies design tokens, LLDs, or DESIGN.md exits 0 and skips npm run verify entirely.',
+          fix: 'Expand git status paths in stop-verify.mjs to include tokens, docs/lld, DESIGN.md, and package.json.',
+          cite: '.claude/hooks/stop-verify.mjs:11-20',
+        },
+        {
+          sev: 'bug',
+          cat: 'factory',
+          title: 'No live data backend or semantic layer (fixtures only)',
+          detail:
+            'All dashboards load flat static JSON from public/data/. Complex DAX measures from Power BI imports and period-over-period KPI comparisons cannot execute until a semantic API layer exists.',
+          fix: 'Implement Phase 3 semantic layer + typed API adapter, contract tests for source: api, and MCP metric catalog.',
+          cite: 'src/data/useDatasets.ts · docs/powerbi-importer/lld.md:35-37',
+        },
+        {
+          sev: 'gap',
+          cat: 'factory',
+          title: 'Unattended factory loop (Phase 4) & ADR-002 telemetry missing',
+          detail:
+            'No headless claude -p workflow exists to turn committed briefs into PRs, and no metrics track Vega-Lite vs Flint authoring error rates across generated dashboards.',
+          fix: 'Add a CI brief-to-PR workflow and log per-renderer validation error counts during factory runs.',
+          cite: 'CLAUDE.md:122 · docs/adr/ADR-002-chart-authoring-layer.md:56',
+        },
+        {
+          sev: 'gap',
+          cat: 'factory',
+          title: 'No cross-panel brush/click filtering or host theme adapter',
+          detail:
+            'Interactivity is limited to top-bar select/multiselect controls; clicking a bar or brushing a time range cannot filter sibling panels. Embedding hosts also lack useHostTheme() / theme pack.',
+          fix: 'Deliver Phase 7: useHostTheme() pack + Vega/Plotly selection signals wired into DashboardView filter state.',
+          cite: 'DESIGN.md:514 · src/dashboard/DashboardView.tsx',
+        },
+        {
+          sev: 'gap',
+          cat: 'harness',
+          title: 'SubagentStop runs heavy verify on read-only subagents',
+          detail:
+            'Running npm run verify (including 93 Chromium stories) on SubagentStop blocks read-only verifier and design-reviewer agents if working tree is dirty.',
+          fix: 'Scope SubagentStop verify to mutating subagents (spec-author, chart-builder) or check agent_name in payload.',
+          cite: '.claude/settings.json:47 · .claude/skills/harness-maintenance/SKILL.md:37',
+        },
+        {
+          sev: 'gap',
+          cat: 'factory',
+          title: 'Only 2 committed dashboards & 0 stable catalog components',
+          detail:
+            'Factory reliability is only proven on revenue-overview and sp500-today. All 20 built components remain beta; 14 catalog items remain proposed (skeleton & sparkline actively WIP).',
+          fix: 'Generate 3–5 diverse real dashboards (including imported Power BI pages) and promote battle-tested components to stable.',
+          cite: 'dashboards/ · docs/taxonomy.md:63',
+        },
+        {
+          sev: 'gap',
+          cat: 'factory',
+          title: 'Zod 3.25 audit advisory & high-cardinality FilterBar limit',
+          detail:
+            'npm audit flags Zod < 4.6.6 (memory exhaustion on oversized inputs; low risk for committed YAML today, high risk once untrusted API/UI inputs arrive). FilterBar renders unbounded chips.',
+          fix: 'Plan Zod 4 migration and auto-switch FilterBar multiselect to searchable select above ~12 distinct values.',
+          cite: 'docs/lld/gate-5.md:120-122 · docs/lld/gate-4.md:72',
+        },
+        {
+          sev: 'drift',
+          cat: 'harness',
+          title: 'Subagent prompts lag behind Phase 3–6 capabilities',
+          detail:
+            'spec-author.md and add-panel.md omit table renderer & kind; chart-builder.md omits chartData + LLD/story/registry gates; design-reviewer.md omits DESIGN.md, dark/HC themes, and Table fallback.',
+          fix: 'Refresh all 4 agent prompts and /new-dashboard + /add-panel commands, and add a harness consistency check.',
+          cite: '.claude/agents/*.md · .claude/commands/*.md',
+        },
+        {
+          sev: 'drift',
+          cat: 'harness',
+          title: 'settings.json allows Bash(git push:*) contradicting skill policy',
+          detail:
+            'harness-maintenance/SKILL.md states deny keeps git push off, but settings.json explicitly allowlists Bash(git push:*), which even permits force pushes.',
+          fix: 'Restrict git push permissions or align settings.json and harness-maintenance/SKILL.md.',
+          cite: '.claude/settings.json:14 · .claude/skills/harness-maintenance/SKILL.md:59',
+        },
+        {
+          sev: 'drift',
+          cat: 'harness',
+          title: 'CLAUDE.md roadmap & DESIGN.md Components prose slightly stale',
+          detail:
+            'CLAUDE.md still marks Gate 0/1 design system work as in-progress and omits import:powerbi. DESIGN.md Components section does not list the 7 components added in Phase 5.',
+          fix: 'Update CLAUDE.md commands/roadmap and add prose entries for the 7 Phase 5 components in DESIGN.md.',
+          cite: 'CLAUDE.md:117-122 · docs/lld/gate-5.md:123',
+        },
+        {
+          sev: 'strength',
+          cat: 'harness',
+          title: 'Best-in-class mechanical verification (15 gates + AST raw-value lint)',
+          detail:
+            'Instead of hoping agents obey prose rules, contrast ratios, CVD separability, Tailwind utility validity, LLD schemas, DESIGN.md drift, and Chromium axe checks are enforced mechanically.',
+          fix: 'Preserve this standard as new Phase 3/4 capabilities arrive.',
+          cite: 'package.json:41 · scripts/tokens/validate.ts · scripts/inventory/code-inventory.ts',
+        },
+        {
+          sev: 'strength',
+          cat: 'factory',
+          title: 'Universal chart accessibility (text summary + Table toggle)',
+          detail:
+            'Every Vega-Lite, Flint, D3, and Plotly panel automatically gets a screen-reader range summary and an interactive Table view of plotted data with zero per-spec boilerplate.',
+          fix: 'Keep chartData mandatory for any future chart engine or D3 component.',
+          cite: 'docs/lld/gate-5a.md · src/components/panels/chart-panel.tsx',
+        },
+        {
+          sev: 'strength',
+          cat: 'factory',
+          title: 'Honest, deterministic Power BI (.pbip/.pbix) migration pipeline',
+          detail:
+            'Converts PBIR v2.0.0 + TMDL models into validated specs with zero silent DAX faking, transparent Markdown import reports, and 4 byte-exact golden regression fixtures.',
+          fix: 'Add an e2e browser smoke test for at least one imported fixture and wire complex DAX to Phase 3 semantic layer.',
+          cite: 'scripts/powerbi/ · tests/unit/powerbi-golden.test.ts',
+        },
+      ];
+
+      const ACTIONS = [
+        {
+          id: 'a1',
+          group: 'Quick Win (<1h)',
+          title: 'Fix post-edit.mjs (charts.ts) & stop-verify.mjs watch paths',
+          desc: 'Restore D3 schema auto-regen and ensure tokens/, docs/lld/, DESIGN.md trigger Stop verify.',
+          hLift: 0.35,
+          fLift: 0.05,
+        },
+        {
+          id: 'a2',
+          group: 'Quick Win (<1h)',
+          title: 'Sync all 4 subagent prompts, commands & CLAUDE.md',
+          desc: 'Add table renderer, kind, chartData, DESIGN.md review rubric, Docker baseline note, and import:powerbi.',
+          hLift: 0.4,
+          fLift: 0.1,
+        },
+        {
+          id: 'a3',
+          group: 'Quick Win (<1h)',
+          title: 'Scope SubagentStop & tighten git push permissions',
+          desc: 'Skip redundant verify on read-only reviewers and disallow force-push in settings.json.',
+          hLift: 0.15,
+          fLift: 0.0,
+        },
+        {
+          id: 'a4',
+          group: 'Phase 7',
+          title: 'Ship useHostTheme() & theme pack + cross-panel brush-to-filter',
+          desc: 'Enable embedded host theming (Fabric/portals) and interactive cross-panel selection filtering.',
+          hLift: 0.0,
+          fLift: 0.55,
+        },
+        {
+          id: 'a5',
+          group: 'Phase 7',
+          title:
+            'Finish P2 catalog gaps (skeleton, sparkline, icon, input, label, field) & last aggregate',
+          desc: 'Retire the final 2 deprecation rows and complete the core BI/form component primitives.',
+          hLift: 0.05,
+          fLift: 0.35,
+        },
+        {
+          id: 'a6',
+          group: 'Phase 7',
+          title: 'Generate 3–5 real dashboards & log ADR-002 VL-vs-Flint error telemetry',
+          desc: 'Prove multi-dashboard throughput, promote stable components, and gather real engine error data.',
+          hLift: 0.15,
+          fLift: 0.45,
+        },
+        {
+          id: 'a7',
+          group: 'Factory Phase 3',
+          title: 'Build semantic layer, source: api contract tests & MCP metric catalog',
+          desc: 'Unlock live data, period-over-period comparisons, and complex DAX evaluation from Power BI imports.',
+          hLift: 0.1,
+          fLift: 0.7,
+        },
+        {
+          id: 'a8',
+          group: 'Factory Phase 4',
+          title: 'Launch headless brief-to-PR CI runner (claude -p) + Zod 4 upgrade',
+          desc: 'Close the autonomous factory loop from committed brief to screenshot-verified PR.',
+          hLift: 0.15,
+          fLift: 0.55,
+        },
+      ];
+
+      let currentPreset = 'balanced';
+      let filterSev = 'all';
+      let filterCat = 'all';
+      let filterQuery = '';
+      const checkedActions = new Set();
+
+      function calcWeighted(dims, preset) {
+        const sum = dims.reduce((acc, d) => acc + d.score * d.weights[preset], 0);
+        return Math.round(sum * 10) / 10;
+      }
+      function toGrade(n) {
+        if (n >= 9.3) return 'A+';
+        if (n >= 8.8) return 'A';
+        if (n >= 8.3) return 'A−';
+        if (n >= 7.8) return 'B+';
+        if (n >= 7.3) return 'B';
+        if (n >= 6.8) return 'B−';
+        if (n >= 6.0) return 'C+';
+        return 'C';
+      }
+      function barColor(score) {
+        if (score >= 8.5) return 'var(--success, #22c55e)';
+        if (score >= 7.0) return 'var(--chart-1, #60a5fa)';
+        if (score >= 5.5) return 'var(--warning, #f59e0b)';
+        return 'var(--destructive, #ef4444)';
+      }
+
+      function renderOverview() {
+        const hScore = calcWeighted(HARNESS_DIMS, currentPreset);
+        const fScore = calcWeighted(FACTORY_DIMS, currentPreset);
+        document.getElementById('harness-score').textContent = hScore.toFixed(1);
+        document.getElementById('harness-grade').textContent = toGrade(hScore);
+        document.getElementById('factory-score').textContent = fScore.toFixed(1);
+        document.getElementById('factory-grade').textContent = toGrade(fScore);
+
+        const renderBars = (elId, dims, accent) => {
+          document.getElementById(elId).innerHTML = dims
+            .map(
+              (d) => `
+      <div class="bar-row" title="${d.summary}">
+        <span class="bar-name">${d.name} <span class="muted">(${Math.round(d.weights[currentPreset] * 100)}%)</span></span>
+        <div class="bar-track"><div class="bar-fill" style="width:${d.score * 10}%;background:${accent};"></div></div>
+        <span class="bar-val">${d.score.toFixed(1)}</span>
+      </div>
+    `,
+            )
+            .join('');
+        };
+        renderBars('harness-bars', HARNESS_DIMS, 'var(--chart-1, #60a5fa)');
+        renderBars('factory-bars', FACTORY_DIMS, 'var(--chart-2, #f59e0b)');
+        renderComparisonSVG();
+      }
+
+      function renderComparisonSVG() {
+        const all = [
+          ...HARNESS_DIMS.map((d) => ({
+            ...d,
+            group: 'Harness',
+            color: 'var(--chart-1, #60a5fa)',
+          })),
+          ...FACTORY_DIMS.map((d) => ({
+            ...d,
+            group: 'Factory',
+            color: 'var(--chart-2, #f59e0b)',
+          })),
+        ];
+        const W = 680,
+          H = 236,
+          padL = 200,
+          padR = 42,
+          padT = 22,
+          padB = 24;
+        const plotW = W - padL - padR;
+        const rowH = (H - padT - padB) / all.length;
+
+        let grid = '';
+        for (let v = 0; v <= 10; v += 2) {
+          const x = padL + (v / 10) * plotW;
+          grid += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" stroke="var(--border, rgba(148,163,184,0.22))" stroke-dasharray="${v === 0 ? '' : '3 3'}" />`;
+          grid += `<text x="${x}" y="${H - 8}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground, #9ca3af)">${v}</text>`;
+        }
+
+        let rows = '';
+        all.forEach((d, i) => {
+          const y = padT + i * rowH + 3;
+          const bh = Math.max(8, rowH - 7);
+          const bw = (d.score / 10) * plotW;
+          const label = d.name.replace(
+            'Throughput & Unattended Automation',
+            'Throughput & Automation',
+          );
+          const sep =
+            i === HARNESS_DIMS.length
+              ? `<line x1="6" y1="${padT + i * rowH - 1}" x2="${W - 8}" y2="${padT + i * rowH - 1}" stroke="var(--border, rgba(148,163,184,0.35))" />`
+              : '';
+          rows += `${sep}
+      <g>
+        <title>${d.group} · ${d.name}: ${d.score}/10 — ${d.summary}</title>
+        <text x="${padL - 10}" y="${y + bh - 2}" text-anchor="end" font-size="11.5" fill="var(--foreground, #e5e7eb)">${label}</text>
+        <rect x="${padL}" y="${y}" width="${plotW}" height="${bh}" rx="3" fill="var(--secondary, rgba(148,163,184,0.12))" />
+        <rect x="${padL}" y="${y}" width="${bw}" height="${bh}" rx="3" fill="${d.color}" />
+        <text x="${padL + bw + 6}" y="${y + bh - 2}" font-size="11" font-weight="700" fill="var(--foreground, #f3f4f6)">${d.score.toFixed(1)}</text>
+      </g>`;
+        });
+
+        const legend = `
+    <g transform="translate(${padL}, 11)">
+      <rect x="0" y="-8" width="10" height="8" rx="2" fill="var(--chart-1, #60a5fa)" />
+      <text x="15" y="-1" font-size="10.5" font-weight="600" fill="var(--muted-foreground, #9ca3af)">Agent Harness</text>
+      <rect x="108" y="-8" width="10" height="8" rx="2" fill="var(--chart-2, #f59e0b)" />
+      <text x="123" y="-1" font-size="10.5" font-weight="600" fill="var(--muted-foreground, #9ca3af)">Software Factory</text>
+    </g>`;
+
+        document.getElementById('comparison-chart').innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Horizontal bar chart comparing 4 Harness dimensions and 5 Software Factory dimensions out of 10">
+      ${grid}${rows}${legend}
+    </svg>`;
+      }
+
+      function renderPipelineSVG() {
+        const stages = [
+          {
+            label: '1. Ingest / Brief',
+            sub: 'YAML + PBIP/TMDL',
+            pct: 78,
+            color: 'var(--chart-1, #60a5fa)',
+          },
+          {
+            label: '2. Spec Contract',
+            sub: 'Zod + Cross-refs',
+            pct: 92,
+            color: 'var(--success, #22c55e)',
+          },
+          {
+            label: '3. Design & Build',
+            sub: '20/34 DS + 6 Engines',
+            pct: 88,
+            color: 'var(--success, #22c55e)',
+          },
+          {
+            label: '4. Live Data & UX',
+            sub: 'Fixtures · No Brush',
+            pct: 48,
+            color: 'var(--warning, #f59e0b)',
+          },
+          {
+            label: '5. Auto Factory',
+            sub: 'Manual · 2 Specs',
+            pct: 40,
+            color: 'var(--destructive, #ef4444)',
+          },
+        ];
+        const W = 680,
+          H = 160,
+          gap = 12;
+        const cw = (W - gap * (stages.length - 1)) / stages.length;
+
+        const nodes = stages
+          .map((s, i) => {
+            const x = i * (cw + gap);
+            const fillH = Math.round((s.pct / 100) * 76);
+            const arrow =
+              i < stages.length - 1
+                ? `<polygon points="${x + cw + 2},62 ${x + cw + gap - 2},67 ${x + cw + 2},72" fill="var(--muted-foreground, #9ca3af)" />`
+                : '';
+            return `
+      <g>
+        <rect x="${x}" y="12" width="${cw}" height="136" rx="8" fill="var(--secondary, rgba(148,163,184,0.09))" stroke="var(--border, rgba(148,163,184,0.24))" />
+        <text x="${x + cw / 2}" y="31" text-anchor="middle" font-size="11" font-weight="700" fill="var(--foreground, #f3f4f6)">${s.label}</text>
+        <text x="${x + cw / 2}" y="45" text-anchor="middle" font-size="9.8" fill="var(--muted-foreground, #9ca3af)">${s.sub}</text>
+        <rect x="${x + cw / 2 - 14}" y="56" width="28" height="76" rx="4" fill="var(--code-background, rgba(148,163,184,0.16))" />
+        <rect x="${x + cw / 2 - 14}" y="${56 + (76 - fillH)}" width="28" height="${fillH}" rx="4" fill="${s.color}" />
+        <text x="${x + cw / 2}" y="143" text-anchor="middle" font-size="11" font-weight="700" fill="${s.color}">${s.pct}%</text>
+      </g>${arrow}`;
+          })
+          .join('');
+
+        document.getElementById('pipeline-chart').innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Five-stage software factory pipeline maturity chart">
+      ${nodes}
+    </svg>`;
+      }
+
+      function renderDimCards(elId, dims) {
+        document.getElementById(elId).innerHTML = dims
+          .map(
+            (d, i) => `
+    <div class="item-card ${i === 0 ? 'open' : ''}">
+      <button class="item-trigger" aria-expanded="${i === 0}">
+        <div class="item-left">
+          <span class="chev">▶</span>
+          <span class="item-title">${d.name}</span>
+          <span class="badge ${d.score >= 8.5 ? 'b-strength' : d.score >= 7 ? 'b-drift' : 'b-gap'}">${d.score.toFixed(1)} / 10</span>
+        </div>
+        <span class="muted">${Math.round(d.weights.balanced * 100)}% wt</span>
+      </button>
+      <div class="item-body">
+        <div>${d.summary}</div>
+        <ul class="tight">${d.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>
+        <span class="cite">Evidence: ${d.cite}</span>
+      </div>
+    </div>
+  `,
+          )
+          .join('');
+      }
+
+      function renderFindings() {
+        const q = filterQuery.trim().toLowerCase();
+        const visible = FINDINGS.filter((f) => {
+          if (filterSev !== 'all' && f.sev !== filterSev) return false;
+          if (filterCat !== 'all' && f.cat !== filterCat) return false;
+          if (q && !`${f.title} ${f.detail} ${f.fix} ${f.cite}`.toLowerCase().includes(q))
+            return false;
+          return true;
+        });
+        document.getElementById('finding-count').textContent =
+          `Showing ${visible.length} of ${FINDINGS.length} findings`;
+        const sevLabel = {
+          bug: 'Bug / High',
+          gap: 'Gap / Med',
+          drift: 'Drift / Low',
+          strength: 'Strength',
+        };
+        const sevCls = { bug: 'b-bug', gap: 'b-gap', drift: 'b-drift', strength: 'b-strength' };
+        document.getElementById('findings-list').innerHTML =
+          visible
+            .map(
+              (f, i) => `
+    <div class="item-card ${i < 2 ? 'open' : ''}">
+      <button class="item-trigger" aria-expanded="${i < 2}">
+        <div class="item-left">
+          <span class="chev">▶</span>
+          <span class="badge ${sevCls[f.sev]}">${sevLabel[f.sev]}</span>
+          <span class="badge b-cat">${f.cat}</span>
+          <span class="item-title">${f.title}</span>
+        </div>
+      </button>
+      <div class="item-body">
+        <div>${f.detail}</div>
+        <div style="margin-top:6px;"><strong>Recommended action:</strong> ${f.fix}</div>
+        <span class="cite">Location: ${f.cite}</span>
+      </div>
+    </div>
+  `,
+            )
+            .join('') || '<div class="muted">No findings match the current filter.</div>';
+      }
+
+      function renderActions() {
+        document.getElementById('action-list').innerHTML = ACTIONS.map((a) => {
+          const done = checkedActions.has(a.id);
+          const lifts = [];
+          if (a.hLift) lifts.push(`H +${a.hLift.toFixed(2)}`);
+          if (a.fLift) lifts.push(`F +${a.fLift.toFixed(2)}`);
+          return `
+      <label class="check-row ${done ? 'done' : ''}">
+        <input type="checkbox" data-act="${a.id}" ${done ? 'checked' : ''} />
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="badge b-cat">${a.group}</span>
+            <span class="check-title">${a.title}</span>
+          </div>
+          <div class="check-desc">${a.desc}</div>
+        </div>
+        <span class="lift-pill">${lifts.join(' · ')}</span>
+      </label>
+    `;
+        }).join('');
+
+        let h = 8.5,
+          f = 7.0;
+        ACTIONS.forEach((a) => {
+          if (checkedActions.has(a.id)) {
+            h += a.hLift;
+            f += a.fLift;
+          }
+        });
+        h = Math.min(9.9, Math.round(h * 10) / 10);
+        f = Math.min(9.8, Math.round(f * 10) / 10);
+        const dh = Math.round((h - 8.5) * 10) / 10;
+        const df = Math.round((f - 7.0) * 10) / 10;
+        document.getElementById('proj-h').textContent = h.toFixed(1);
+        document.getElementById('proj-f').textContent = f.toFixed(1);
+        document.getElementById('proj-h-delta').textContent =
+          dh > 0 ? `+${dh.toFixed(1)} projected` : '+0.0';
+        document.getElementById('proj-f-delta').textContent =
+          df > 0 ? `+${df.toFixed(1)} projected` : '+0.0';
+        document.getElementById('proj-h-bar').style.width = `${h * 10}%`;
+        document.getElementById('proj-f-bar').style.width = `${f * 10}%`;
+      }
+
+      /* Wire events */
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document
+            .querySelectorAll('.tab-btn')
+            .forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
+          document
+            .querySelectorAll('.tab-panel')
+            .forEach((p) => p.classList.toggle('active', p.id === `tab-${btn.dataset.tab}`));
+        });
+      });
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentPreset = btn.dataset.preset;
+          document
+            .querySelectorAll('[data-preset]')
+            .forEach((b) => b.classList.toggle('active', b === btn));
+          renderOverview();
+        });
+      });
+
+      document.addEventListener('click', (e) => {
+        const trigger = e.target.closest('.item-trigger');
+        if (trigger) {
+          const card = trigger.closest('.item-card');
+          const open = card.classList.toggle('open');
+          trigger.setAttribute('aria-expanded', String(open));
+        }
+      });
+
+      document.querySelectorAll('#sev-filters .chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          filterSev = btn.dataset.sev;
+          document
+            .querySelectorAll('#sev-filters .chip')
+            .forEach((b) => b.classList.toggle('active', b === btn));
+          renderFindings();
+        });
+      });
+
+      document.querySelectorAll('#cat-filters .chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          filterCat = btn.dataset.cat;
+          document
+            .querySelectorAll('#cat-filters .chip')
+            .forEach((b) => b.classList.toggle('active', b === btn));
+          renderFindings();
+        });
+      });
+
+      document.getElementById('finding-search').addEventListener('input', (e) => {
+        filterQuery = e.target.value;
+        renderFindings();
+      });
+
+      document.getElementById('action-list').addEventListener('change', (e) => {
+        const id = e.target.dataset?.act;
+        if (!id) return;
+        if (e.target.checked) checkedActions.add(id);
+        else checkedActions.delete(id);
+        renderActions();
+      });
+
+      document.getElementById('chk-quick').addEventListener('click', () => {
+        checkedActions.clear();
+        ['a1', 'a2', 'a3'].forEach((id) => checkedActions.add(id));
+        renderActions();
+      });
+      document.getElementById('chk-p7').addEventListener('click', () => {
+        checkedActions.clear();
+        ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'].forEach((id) => checkedActions.add(id));
+        renderActions();
+      });
+      document.getElementById('chk-all').addEventListener('click', () => {
+        ACTIONS.forEach((a) => checkedActions.add(a.id));
+        renderActions();
+      });
+      document.getElementById('chk-none').addEventListener('click', () => {
+        checkedActions.clear();
+        renderActions();
+      });
+
+      /* Initial render */
+      document.getElementById('verify-gates').innerHTML = VERIFY_GATES.map(
+        (g, i) => `<span class="gate-pill"><span class="n">${i + 1}.</span>${g}</span>`,
+      ).join('');
+      renderOverview();
+      renderPipelineSVG();
+      renderDimCards('harness-details', HARNESS_DIMS);
+      renderDimCards('factory-details', FACTORY_DIMS);
+      renderFindings();
+      renderActions();
+    </script>
+  </body>
+</html>

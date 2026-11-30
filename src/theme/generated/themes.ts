@@ -395,6 +395,19 @@ export type ResolvedTheme = {
       readonly error: string;
     };
   };
+  readonly skeleton: {
+    readonly bg: string;
+    readonly radius: number;
+    readonly 'line-height': number;
+    readonly 'kpi-width': number;
+    readonly 'pulse-opacity': number;
+    readonly 'chip-width': number;
+  };
+  readonly sparkline: {
+    readonly width: number;
+    readonly height: number;
+    readonly gap: number;
+  };
   readonly table: {
     readonly bg: string;
     readonly text: string;
@@ -821,6 +834,15 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
         error: '#b42318',
       },
     },
+    skeleton: {
+      bg: '#e4e4e0',
+      radius: 2,
+      'line-height': 12,
+      'kpi-width': 160,
+      'pulse-opacity': 0.55,
+      'chip-width': 64,
+    },
+    sparkline: { width: 96, height: 32, gap: 6 },
     table: {
       bg: '#ffffff',
       text: '#1d1d1b',
@@ -1220,6 +1242,15 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
         error: '#f97066',
       },
     },
+    skeleton: {
+      bg: '#3c3c37',
+      radius: 2,
+      'line-height': 12,
+      'kpi-width': 160,
+      'pulse-opacity': 0.55,
+      'chip-width': 64,
+    },
+    sparkline: { width: 96, height: 32, gap: 6 },
     table: {
       bg: '#242422',
       text: '#ededea',
@@ -1619,6 +1650,15 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
         error: '#ac1912',
       },
     },
+    skeleton: {
+      bg: '#b7b6b0',
+      radius: 2,
+      'line-height': 12,
+      'kpi-width': 160,
+      'pulse-opacity': 0.55,
+      'chip-width': 64,
+    },
+    sparkline: { width: 96, height: 32, gap: 6 },
     table: {
       bg: '#ffffff',
       text: '#000000',

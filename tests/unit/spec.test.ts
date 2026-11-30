@@ -27,6 +27,16 @@ describe('every dashboard spec in /dashboards', () => {
 });
 
 describe('cross-reference validation', () => {
+  it('rejects a KPI trend on an undeclared or unordered field', () => {
+    const s = example();
+    s.panels.revenue_total.trend = { x: 'week' };
+    expect(errorsFor(s).join('\n')).toMatch(/field "week" is not declared/);
+    s.panels.revenue_total.trend = { x: 'region' };
+    expect(errorsFor(s).join('\n')).toMatch(/trend x "region" must be temporal or quantitative/);
+    s.panels.revenue_total.trend = { x: 'orders', timeUnit: 'week' };
+    expect(errorsFor(s).join('\n')).toMatch(/timeUnit "week" needs a temporal x/);
+  });
+
   it('rejects a layout cell pointing at an unknown panel', () => {
     const s = example();
     s.layout.rows[0].cells.push({ panel: 'ghost', span: 1 });

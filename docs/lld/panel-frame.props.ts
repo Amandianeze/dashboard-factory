@@ -16,6 +16,8 @@ export interface PanelFrameProps {
   kind: PanelKind;
   /** Columns out of 12 in the dashboard row. */
   span: number;
+  /** Content is still loading: sets aria-busy so screen readers wait for it (Skeleton). */
+  busy?: boolean;
   /** Controls at the end of the header, e.g. the chart panel's Table toggle. */
   actions?: ReactNode;
   /** The panel body; wrapped in an error boundary that renders EmptyState `error`. */

@@ -10,4 +10,9 @@ export interface FilterBarProps {
   /** Selected values per filter id; an empty or missing list means "all". */
   state: FilterState;
   onChange: (next: FilterState) => void;
+  /**
+   * Data is still loading: keep the bar's final height (a disabled select, placeholder chips) so
+   * the panels below don't move when the options arrive.
+   */
+  loading?: boolean;
 }

@@ -2,17 +2,35 @@ import type { FilterBarProps } from '../../docs/lld/filter-bar.props';
 import { FilterChip } from '../components/panels/filter-chip';
 import { Button } from '../components/ui/button';
 import { Select } from '../components/ui/select';
+import { Skeleton } from '../components/ui/skeleton';
 import { distinctValues } from '../data/transforms';
 
 export type { FilterBarProps };
 
-export function FilterBar({ filters, data, state, onChange }: FilterBarProps) {
+export function FilterBar({ filters, data, state, onChange, loading }: FilterBarProps) {
   if (!filters.length) return null;
   const set = (id: string, values: string[]) => onChange({ ...state, [id]: values });
 
   return (
-    <div className="filter-bar" role="group" aria-label="Filters">
+    <div className="filter-bar" role="group" aria-label="Filters" aria-busy={loading || undefined}>
       {filters.map((f) => {
+        if (loading)
+          // Same height as the loaded control, so nothing below moves when the options arrive.
+          return f.type === 'select' ? (
+            <Select
+              key={f.id}
+              label={f.label}
+              options={[]}
+              value={null}
+              onChange={() => {}}
+              disabled
+            />
+          ) : (
+            <fieldset key={f.id} className="filter">
+              <legend>{f.label}</legend>
+              <Skeleton variant="chip" />
+            </fieldset>
+          );
         const options = distinctValues(data[f.dataset] ?? [], f.field);
         const selected = state[f.id] ?? [];
         if (f.type === 'select')

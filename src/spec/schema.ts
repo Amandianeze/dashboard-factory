@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { D3FormatString } from './d3Format';
 import { TablePanel as TablePanelFields } from '../../docs/lld/data-table.props';
 import { KpiComparison } from '../../docs/lld/kpi-value.props';
+import { KpiTrend } from '../../docs/lld/sparkline.props';
 import { PANEL_KINDS, type PanelKind as PanelKindId } from './generated/panel-kinds';
 
 export const ID_PATTERN = /^[a-z][a-z0-9_-]*$/;
@@ -108,6 +109,8 @@ export const KpiPanel = z
     format: D3FormatString.default(',.0f'),
     /** Period comparison (kpi-value): delta and delta % against the same aggregate of another field. */
     comparison: KpiComparison.optional(),
+    /** Sparkline (sparkline): the same aggregate per value of `trend.x`, in order. */
+    trend: KpiTrend.optional(),
   })
   .strict();
 
@@ -329,6 +332,20 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
             issue(
               ['panels', id, 'comparison'],
               `a comparison needs sum, mean, min or max, not ${p.aggregate}`,
+            );
+        }
+        if (p.trend) {
+          const x = p.trend.x;
+          need(['trend', 'x'], x);
+          if (has(x) && !['temporal', 'quantitative'].includes(ds.fields[x]!))
+            issue(
+              ['panels', id, 'trend', 'x'],
+              `trend x "${x}" must be temporal or quantitative, so its order means something`,
+            );
+          if (p.trend.timeUnit && has(x) && ds.fields[x] !== 'temporal')
+            issue(
+              ['panels', id, 'trend', 'timeUnit'],
+              `timeUnit "${p.trend.timeUnit}" needs a temporal x, not ${ds.fields[x]}`,
             );
         }
         break;
