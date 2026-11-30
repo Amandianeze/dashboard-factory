@@ -1,0 +1,32 @@
+{
+  "field": {
+    "gap": {
+      "$type": "dimension",
+      "$value": "{space.stack.xs}"
+    },
+    "help": {
+      "text": {
+        "$type": "color",
+        "$value": "{color.text.muted}"
+      },
+      "typography": {
+        "$type": "typography",
+        "$value": "{typography.caption}"
+      }
+    },
+    "error": {
+      "text": {
+        "$type": "color",
+        "$value": "{color.text.danger}"
+      },
+      "typography": {
+        "$type": "typography",
+        "$value": "{typography.caption}"
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": "{space.inline.xs}"
+      }
+    }
+  }
+}

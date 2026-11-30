@@ -467,10 +467,24 @@
           }
         },
         {
+          "name": "dimension/14",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": 14
+          }
+        },
+        {
           "name": "dimension/16",
           "type": "FLOAT",
           "valuesByMode": {
             "Value": 16
+          }
+        },
+        {
+          "name": "dimension/20",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": 20
           }
         },
         {
@@ -2331,6 +2345,17 @@
           }
         },
         {
+          "name": "radius/control",
+          "type": "FLOAT",
+          "description": "Text inputs and other boxed form controls.",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "dimension/6"
+            }
+          }
+        },
+        {
           "name": "radius/panel",
           "type": "FLOAT",
           "valuesByMode": {
@@ -3533,6 +3558,247 @@
           }
         },
         {
+          "name": "field/gap",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "space/stack/xs"
+            }
+          }
+        },
+        {
+          "name": "field/help/text",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/text/muted"
+            }
+          }
+        },
+        {
+          "name": "field/error/text",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/text/danger"
+            }
+          }
+        },
+        {
+          "name": "field/error/gap",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "space/inline/xs"
+            }
+          }
+        },
+        {
+          "name": "icon/size/sm",
+          "type": "FLOAT",
+          "description": "Beside caption text (12px).",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "dimension/14"
+            }
+          }
+        },
+        {
+          "name": "icon/size/md",
+          "type": "FLOAT",
+          "description": "Beside body text (13px).",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "dimension/16"
+            }
+          }
+        },
+        {
+          "name": "icon/size/lg",
+          "type": "FLOAT",
+          "description": "Beside heading text (15px).",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "dimension/20"
+            }
+          }
+        },
+        {
+          "name": "icon/stroke-width",
+          "type": "FLOAT",
+          "description": "Lucide's default stroke, in its 24-unit viewBox.",
+          "valuesByMode": {
+            "Value": 2
+          }
+        },
+        {
+          "name": "input/bg",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/bg/surface"
+            }
+          }
+        },
+        {
+          "name": "input/text",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/text/primary"
+            }
+          }
+        },
+        {
+          "name": "input/placeholder/text",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/text/muted"
+            }
+          }
+        },
+        {
+          "name": "input/border/default",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/border/control"
+            }
+          }
+        },
+        {
+          "name": "input/border/hover",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/text/muted"
+            }
+          }
+        },
+        {
+          "name": "input/border/invalid",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/status/danger"
+            }
+          }
+        },
+        {
+          "name": "input/disabled/bg",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/bg/canvas"
+            }
+          }
+        },
+        {
+          "name": "input/disabled/text",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/text/muted"
+            }
+          }
+        },
+        {
+          "name": "input/disabled/border",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/border/subtle"
+            }
+          }
+        },
+        {
+          "name": "input/focus/ring",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/focus/ring"
+            }
+          }
+        },
+        {
+          "name": "input/focus/width",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "dimension/2"
+            }
+          }
+        },
+        {
+          "name": "input/focus/offset",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "dimension/1"
+            }
+          }
+        },
+        {
+          "name": "input/radius",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "radius/control"
+            }
+          }
+        },
+        {
+          "name": "input/border-width",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "border-width/hairline"
+            }
+          }
+        },
+        {
+          "name": "input/padding/x",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "space/inset/control-x"
+            }
+          }
+        },
+        {
+          "name": "input/padding/y",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "space/inset/control-y"
+            }
+          }
+        },
+        {
           "name": "kpi/value/text",
           "type": "COLOR",
           "valuesByMode": {
@@ -3574,6 +3840,46 @@
         },
         {
           "name": "kpi/comparison/text",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/text/muted"
+            }
+          }
+        },
+        {
+          "name": "label/text",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/text/primary"
+            }
+          }
+        },
+        {
+          "name": "label/required/text",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/text/muted"
+            }
+          }
+        },
+        {
+          "name": "label/gap",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "space/inline/xs"
+            }
+          }
+        },
+        {
+          "name": "label/disabled/text",
           "type": "COLOR",
           "valuesByMode": {
             "Value": {

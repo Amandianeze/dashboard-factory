@@ -234,19 +234,14 @@
       "summary": "One glyph from the icon set.",
       "atomicLevel": "atom",
       "biLevel": "object",
-      "status": "proposed",
+      "status": "beta",
       "renderEngine": "react",
       "composes": [],
-      "source": [],
-      "gap": {
-        "priority": "P2",
-        "reason": "No icon set (ADR-003 picks one). Badge, EmptyState, Button and the delta indicator need it."
-      },
+      "source": ["src/components/ui/icon.tsx"],
       "package": "@factory/ui",
       "registryItem": "@factory/icon",
       "figmaNode": null,
-      "tokens": ["typography.caption", "typography.body", "typography.heading"],
-      "newTokens": ["icon.size.sm", "icon.size.md", "icon.size.lg", "icon.stroke-width"],
+      "tokens": ["icon.size.sm", "icon.size.md", "icon.size.lg", "icon.stroke-width"],
       "props": "./icon.props.ts",
       "dataContract": null,
       "a11y": {
@@ -265,8 +260,15 @@
       "adr": ["ADR-003"],
       "lld": "docs/lld/icon.md",
       "fullLld": true,
-      "story": null,
-      "registry": null
+      "story": {
+        "file": "src/stories/atoms/icon.stories.tsx",
+        "title": "Atoms/Icon",
+        "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-icon--docs"
+      },
+      "registry": {
+        "name": "@factory/icon",
+        "url": "https://amandianeze.github.io/dashboard-factory/r/icon.json"
+      }
     },
     {
       "id": "input",
@@ -274,38 +276,32 @@
       "summary": "Single-line text entry.",
       "atomicLevel": "atom",
       "biLevel": null,
-      "status": "proposed",
+      "status": "beta",
       "renderEngine": "react",
       "composes": [],
-      "source": [],
-      "gap": {
-        "priority": "P2",
-        "reason": "No text input. Field, SearchBox and every CRUD form need one."
-      },
+      "source": ["src/components/ui/input.tsx"],
       "package": "@factory/ui",
       "registryItem": "@factory/input",
       "figmaNode": null,
       "tokens": [
-        "color.bg.surface",
-        "color.text.primary",
-        "color.text.muted",
-        "color.border.control",
-        "color.status.danger",
-        "color.focus.ring",
-        "typography.body",
-        "space.inset.control-x",
-        "space.inset.control-y"
-      ],
-      "newTokens": [
         "input.bg",
         "input.text",
-        "input.placeholder",
-        "input.border",
+        "input.placeholder.text",
+        "input.border.default",
+        "input.border.hover",
         "input.border.invalid",
+        "input.border-width",
         "input.radius",
         "input.padding.x",
         "input.padding.y",
-        "input.disabled.bg"
+        "input.typography",
+        "input.typography-touch",
+        "input.focus.ring",
+        "input.focus.width",
+        "input.focus.offset",
+        "input.disabled.bg",
+        "input.disabled.text",
+        "input.disabled.border"
       ],
       "props": "./input.props.ts",
       "dataContract": null,
@@ -325,8 +321,15 @@
       "adr": ["ADR-003"],
       "lld": "docs/lld/input.md",
       "fullLld": true,
-      "story": null,
-      "registry": null
+      "story": {
+        "file": "src/stories/atoms/input.stories.tsx",
+        "title": "Atoms/Input",
+        "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-input--docs"
+      },
+      "registry": {
+        "name": "@factory/input",
+        "url": "https://amandianeze.github.io/dashboard-factory/r/input.json"
+      }
     },
     {
       "id": "label",
@@ -334,19 +337,21 @@
       "summary": "Text that names a control.",
       "atomicLevel": "atom",
       "biLevel": null,
-      "status": "proposed",
+      "status": "beta",
       "renderEngine": "react",
       "composes": [],
-      "source": [],
-      "gap": {
-        "priority": "P2",
-        "reason": "Filters use fieldset legends and inline text; forms need a Label atom."
-      },
+      "source": ["src/components/ui/label.tsx"],
       "package": "@factory/ui",
       "registryItem": "@factory/label",
       "figmaNode": null,
-      "tokens": ["typography.label", "color.text.primary", "color.text.muted"],
-      "newTokens": ["label.typography", "label.text", "label.required.text"],
+      "tokens": [
+        "label.text",
+        "label.typography",
+        "label.required.text",
+        "label.required.typography",
+        "label.disabled.text",
+        "label.gap"
+      ],
       "props": "./label.props.ts",
       "dataContract": null,
       "a11y": {
@@ -365,8 +370,15 @@
       "adr": ["ADR-003"],
       "lld": "docs/lld/label.md",
       "fullLld": true,
-      "story": null,
-      "registry": null
+      "story": {
+        "file": "src/stories/atoms/label.stories.tsx",
+        "title": "Atoms/Label",
+        "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-label--docs"
+      },
+      "registry": {
+        "name": "@factory/label",
+        "url": "https://amandianeze.github.io/dashboard-factory/r/label.json"
+      }
     },
     {
       "id": "select",
@@ -746,19 +758,21 @@
       "summary": "Label, control, help text and error message as one unit.",
       "atomicLevel": "molecule",
       "biLevel": null,
-      "status": "proposed",
+      "status": "beta",
       "renderEngine": "react",
-      "composes": ["label", "input"],
-      "source": [],
-      "gap": {
-        "priority": "P2",
-        "reason": "CRUD and settings forms need label + input + help + error."
-      },
+      "composes": ["label", "input", "icon"],
+      "source": ["src/components/ui/field.tsx"],
       "package": "@factory/ui",
       "registryItem": "@factory/field",
       "figmaNode": null,
-      "tokens": ["typography.caption", "color.text.muted", "color.text.danger", "space.stack.xs"],
-      "newTokens": ["field.gap", "field.help.text", "field.error.text"],
+      "tokens": [
+        "field.gap",
+        "field.help.text",
+        "field.help.typography",
+        "field.error.text",
+        "field.error.typography",
+        "field.error.gap"
+      ],
       "props": "./field.props.ts",
       "dataContract": null,
       "a11y": {
@@ -778,8 +792,15 @@
       "adr": ["ADR-003"],
       "lld": "docs/lld/field.md",
       "fullLld": true,
-      "story": null,
-      "registry": null
+      "story": {
+        "file": "src/stories/molecules/field.stories.tsx",
+        "title": "Molecules/Field",
+        "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/molecules-field--docs"
+      },
+      "registry": {
+        "name": "@factory/field",
+        "url": "https://amandianeze.github.io/dashboard-factory/r/field.json"
+      }
     },
     {
       "id": "filter-chip",

@@ -82,6 +82,10 @@
     "mark": {
       "$value": "{dimension.2}"
     },
+    "control": {
+      "$value": "{dimension.6}",
+      "$description": "Text inputs and other boxed form controls."
+    },
     "panel": {
       "$value": "{dimension.10}"
     },

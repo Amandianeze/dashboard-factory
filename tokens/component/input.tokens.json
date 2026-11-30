@@ -1,0 +1,84 @@
+{
+  "input": {
+    "bg": {
+      "$type": "color",
+      "$value": "{color.bg.surface}"
+    },
+    "text": {
+      "$type": "color",
+      "$value": "{color.text.primary}"
+    },
+    "placeholder": {
+      "text": {
+        "$type": "color",
+        "$value": "{color.text.muted}"
+      }
+    },
+    "border": {
+      "$type": "color",
+      "default": {
+        "$value": "{color.border.control}"
+      },
+      "hover": {
+        "$value": "{color.text.muted}"
+      },
+      "invalid": {
+        "$value": "{color.status.danger}"
+      }
+    },
+    "disabled": {
+      "bg": {
+        "$type": "color",
+        "$value": "{color.bg.canvas}"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "{color.text.muted}"
+      },
+      "border": {
+        "$type": "color",
+        "$value": "{color.border.subtle}"
+      }
+    },
+    "focus": {
+      "ring": {
+        "$type": "color",
+        "$value": "{color.focus.ring}"
+      },
+      "width": {
+        "$type": "dimension",
+        "$value": "{dimension.2}"
+      },
+      "offset": {
+        "$type": "dimension",
+        "$value": "{dimension.1}"
+      }
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.control}"
+    },
+    "border-width": {
+      "$type": "dimension",
+      "$value": "{border-width.hairline}"
+    },
+    "padding": {
+      "$type": "dimension",
+      "x": {
+        "$value": "{space.inset.control-x}"
+      },
+      "y": {
+        "$value": "{space.inset.control-y}"
+      }
+    },
+    "typography": {
+      "$type": "typography",
+      "$value": "{typography.body}"
+    },
+    "typography-touch": {
+      "$type": "typography",
+      "$value": "{typography.body-large}",
+      "$description": "On coarse pointers: 16px stops iOS zooming into the field."
+    }
+  }
+}

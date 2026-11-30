@@ -1032,6 +1032,54 @@
       }
     },
     {
+      "name": "field",
+      "type": "registry:ui",
+      "title": "Field",
+      "description": "Label, control, help text and error message as one unit.",
+      "dependencies": ["clsx@2.1.1", "lucide-react@1.77.0", "tailwind-merge@3.7.1"],
+      "devDependencies": [],
+      "registryDependencies": ["@factory/theme"],
+      "files": [
+        {
+          "path": "docs/lld/field.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/field.props.ts"
+        },
+        {
+          "path": "docs/lld/icon.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/icon.props.ts"
+        },
+        {
+          "path": "docs/lld/label.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/label.props.ts"
+        },
+        {
+          "path": "src/components/ui/field.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/field.tsx"
+        },
+        {
+          "path": "src/components/ui/icon.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/icon.tsx"
+        },
+        {
+          "path": "src/components/ui/label.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/label.tsx"
+        },
+        { "path": "src/lib/cn.ts", "type": "registry:file", "target": "~/factory/src/lib/cn.ts" }
+      ],
+      "meta": {
+        "atomicLevel": "molecule",
+        "biLevel": null,
+        "status": "beta",
+        "lld": "docs/lld/field.md"
+      }
+    },
+    {
       "name": "filter-bar",
       "type": "registry:block",
       "title": "Filter bar",
@@ -1292,6 +1340,62 @@
       }
     },
     {
+      "name": "icon",
+      "type": "registry:ui",
+      "title": "Icon",
+      "description": "One glyph from the icon set.",
+      "dependencies": ["clsx@2.1.1", "tailwind-merge@3.7.1"],
+      "devDependencies": ["react@19.3.1"],
+      "registryDependencies": ["@factory/theme"],
+      "files": [
+        {
+          "path": "docs/lld/icon.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/icon.props.ts"
+        },
+        {
+          "path": "src/components/ui/icon.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/icon.tsx"
+        },
+        { "path": "src/lib/cn.ts", "type": "registry:file", "target": "~/factory/src/lib/cn.ts" }
+      ],
+      "meta": {
+        "atomicLevel": "atom",
+        "biLevel": "object",
+        "status": "beta",
+        "lld": "docs/lld/icon.md"
+      }
+    },
+    {
+      "name": "input",
+      "type": "registry:ui",
+      "title": "Input",
+      "description": "Single-line text entry.",
+      "dependencies": ["@base-ui/react@1.9.0", "clsx@2.1.1", "tailwind-merge@3.7.1"],
+      "devDependencies": ["react@19.3.1"],
+      "registryDependencies": ["@factory/theme"],
+      "files": [
+        {
+          "path": "docs/lld/input.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/input.props.ts"
+        },
+        {
+          "path": "src/components/ui/input.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/input.tsx"
+        },
+        { "path": "src/lib/cn.ts", "type": "registry:file", "target": "~/factory/src/lib/cn.ts" }
+      ],
+      "meta": {
+        "atomicLevel": "atom",
+        "biLevel": null,
+        "status": "beta",
+        "lld": "docs/lld/input.md"
+      }
+    },
+    {
       "name": "kpi-card",
       "type": "registry:block",
       "title": "KPI card",
@@ -1455,6 +1559,34 @@
         "biLevel": "pattern",
         "status": "beta",
         "lld": "docs/lld/kpi-value.md"
+      }
+    },
+    {
+      "name": "label",
+      "type": "registry:ui",
+      "title": "Label",
+      "description": "Text that names a control.",
+      "dependencies": ["clsx@2.1.1", "tailwind-merge@3.7.1"],
+      "devDependencies": ["react@19.3.1"],
+      "registryDependencies": ["@factory/theme"],
+      "files": [
+        {
+          "path": "docs/lld/label.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/label.props.ts"
+        },
+        {
+          "path": "src/components/ui/label.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/label.tsx"
+        },
+        { "path": "src/lib/cn.ts", "type": "registry:file", "target": "~/factory/src/lib/cn.ts" }
+      ],
+      "meta": {
+        "atomicLevel": "atom",
+        "biLevel": null,
+        "status": "beta",
+        "lld": "docs/lld/label.md"
       }
     },
     {

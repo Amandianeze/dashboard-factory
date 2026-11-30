@@ -4,16 +4,16 @@ name: Icon
 summary: One glyph from the icon set.
 atomicLevel: atom
 biLevel: object
-status: proposed
+status: beta
 renderEngine: react
-gap:
-  priority: P2
-  reason: 'No icon set (ADR-003 picks one). Badge, EmptyState, Button and the delta indicator need it.'
 package: '@factory/ui'
 registryItem: '@factory/icon'
 figmaNode: null
-tokens: [typography.caption, typography.body, typography.heading]
-newTokens: [icon.size.sm, icon.size.md, icon.size.lg, icon.stroke-width]
+tokens:
+  - icon.size.sm
+  - icon.size.md
+  - icon.size.lg
+  - icon.stroke-width
 props: ./icon.props.ts
 dataContract: null
 a11y:
@@ -30,6 +30,7 @@ references:
   - 'https://lucide.dev/guide/packages/lucide-react'
   - 'https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html'
 adr: [ADR-003]
+source: [src/components/ui/icon.tsx]
 ---
 
 # Icon
@@ -48,8 +49,9 @@ components.
 
 ## Props and variants
 
-`IconProps { icon, size?, label? }`. `size`: sm · md · lg, matched to caption, body and heading
-line heights.
+`IconProps { icon, size?, label? }`. `size`: sm · md · lg, for caption (12px), body (13px) and
+heading (15px) text: 14, 16 and 20px. Pass the Lucide component itself
+(`<Icon icon={CircleAlert} size="sm" />`).
 
 ## States
 
@@ -57,8 +59,14 @@ Default only.
 
 ## Token map
 
-New `icon.size.{sm,md,lg}` (from the type scale) and `icon.stroke-width`. Colour is
-`currentColor`, so it follows the surrounding text token.
+| Part   | Property | Token                                                                                  |
+| ------ | -------- | -------------------------------------------------------------------------------------- |
+| Glyph  | size     | `icon.size.sm/md/lg` (→ new primitives `dimension.14`, `dimension.16`, `dimension.20`) |
+| Stroke | width    | `icon.stroke-width` (2, Lucide's default, in its 24-unit viewBox)                      |
+| Glyph  | colour   | `currentColor`: the text token around it                                               |
+
+Size and stroke are CSS, so they override Lucide's `width`, `height` and `stroke-width`
+attributes.
 
 ## Data binding and formatting
 
@@ -83,7 +91,8 @@ None.
 
 ## Test plan
 
-- **unit:** aria attributes for both modes. **visual:** sizes alongside text.
+- **a11y:** stories check `aria-hidden` (decorative) and `role="img"` with a name (labelled).
+  **visual:** `SizesWithText` puts each size beside the text style it matches.
 
 ## Open questions
 

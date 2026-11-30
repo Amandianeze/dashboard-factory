@@ -44,6 +44,7 @@ export type ResolvedTheme = {
   };
   readonly radius: {
     readonly mark: number;
+    readonly control: number;
     readonly panel: number;
     readonly pill: number;
   };
@@ -328,6 +329,56 @@ export type ResolvedTheme = {
     };
     readonly gap: number;
   };
+  readonly field: {
+    readonly gap: number;
+    readonly help: {
+      readonly text: string;
+      readonly typography: Typography;
+    };
+    readonly error: {
+      readonly text: string;
+      readonly typography: Typography;
+      readonly gap: number;
+    };
+  };
+  readonly icon: {
+    readonly size: {
+      readonly sm: number;
+      readonly md: number;
+      readonly lg: number;
+    };
+    readonly 'stroke-width': number;
+  };
+  readonly input: {
+    readonly bg: string;
+    readonly text: string;
+    readonly placeholder: {
+      readonly text: string;
+    };
+    readonly border: {
+      readonly default: string;
+      readonly hover: string;
+      readonly invalid: string;
+    };
+    readonly disabled: {
+      readonly bg: string;
+      readonly text: string;
+      readonly border: string;
+    };
+    readonly focus: {
+      readonly ring: string;
+      readonly width: number;
+      readonly offset: number;
+    };
+    readonly radius: number;
+    readonly 'border-width': number;
+    readonly padding: {
+      readonly x: number;
+      readonly y: number;
+    };
+    readonly typography: Typography;
+    readonly 'typography-touch': Typography;
+  };
   readonly kpi: {
     readonly value: {
       readonly typography: Typography;
@@ -345,6 +396,18 @@ export type ResolvedTheme = {
     readonly comparison: {
       readonly text: string;
       readonly typography: Typography;
+    };
+  };
+  readonly label: {
+    readonly text: string;
+    readonly typography: Typography;
+    readonly required: {
+      readonly text: string;
+      readonly typography: Typography;
+    };
+    readonly gap: number;
+    readonly disabled: {
+      readonly text: string;
     };
   };
   readonly 'nav-card': {
@@ -547,7 +610,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
         lineHeight: 1.3,
       },
     },
-    radius: { mark: 2, panel: 10, pill: 999 },
+    radius: { mark: 2, control: 6, panel: 10, pill: 999 },
     'border-width': { hairline: 1 },
     layout: {
       grid: { columns: 12 },
@@ -750,6 +813,56 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       icon: { color: '#6b6b66' },
       gap: 6,
     },
+    field: {
+      gap: 6,
+      help: {
+        text: '#6b6b66',
+        typography: {
+          fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+          fontSize: 12,
+          fontWeight: 400,
+          letterSpacing: 0,
+          lineHeight: 1.35,
+        },
+      },
+      error: {
+        text: '#b42318',
+        typography: {
+          fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+          fontSize: 12,
+          fontWeight: 400,
+          letterSpacing: 0,
+          lineHeight: 1.35,
+        },
+        gap: 4,
+      },
+    },
+    icon: { size: { sm: 14, md: 16, lg: 20 }, 'stroke-width': 2 },
+    input: {
+      bg: '#ffffff',
+      text: '#1d1d1b',
+      placeholder: { text: '#6b6b66' },
+      border: { default: '#8b8b85', hover: '#6b6b66', invalid: '#b42318' },
+      disabled: { bg: '#f7f7f5', text: '#6b6b66', border: '#e4e4e0' },
+      focus: { ring: '#2f5bea', width: 2, offset: 1 },
+      radius: 6,
+      'border-width': 1,
+      padding: { x: 12, y: 4 },
+      typography: {
+        fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontSize: 13,
+        fontWeight: 400,
+        letterSpacing: 0,
+        lineHeight: 1.4,
+      },
+      'typography-touch': {
+        fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontSize: 16,
+        fontWeight: 400,
+        letterSpacing: 0,
+        lineHeight: 1.25,
+      },
+    },
     kpi: {
       value: {
         typography: {
@@ -772,6 +885,28 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
           lineHeight: 1.35,
         },
       },
+    },
+    label: {
+      text: '#1d1d1b',
+      typography: {
+        fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontSize: 13,
+        fontWeight: 500,
+        letterSpacing: 0,
+        lineHeight: 1.4,
+      },
+      required: {
+        text: '#6b6b66',
+        typography: {
+          fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+          fontSize: 13,
+          fontWeight: 400,
+          letterSpacing: 0,
+          lineHeight: 1.4,
+        },
+      },
+      gap: 4,
+      disabled: { text: '#6b6b66' },
     },
     'nav-card': {
       bg: '#ffffff',
@@ -955,7 +1090,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
         lineHeight: 1.3,
       },
     },
-    radius: { mark: 2, panel: 10, pill: 999 },
+    radius: { mark: 2, control: 6, panel: 10, pill: 999 },
     'border-width': { hairline: 1 },
     layout: {
       grid: { columns: 12 },
@@ -1158,6 +1293,56 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       icon: { color: '#a3a39d' },
       gap: 6,
     },
+    field: {
+      gap: 6,
+      help: {
+        text: '#a3a39d',
+        typography: {
+          fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+          fontSize: 12,
+          fontWeight: 400,
+          letterSpacing: 0,
+          lineHeight: 1.35,
+        },
+      },
+      error: {
+        text: '#f97066',
+        typography: {
+          fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+          fontSize: 12,
+          fontWeight: 400,
+          letterSpacing: 0,
+          lineHeight: 1.35,
+        },
+        gap: 4,
+      },
+    },
+    icon: { size: { sm: 14, md: 16, lg: 20 }, 'stroke-width': 2 },
+    input: {
+      bg: '#242422',
+      text: '#ededea',
+      placeholder: { text: '#a3a39d' },
+      border: { default: '#787873', hover: '#a3a39d', invalid: '#f97066' },
+      disabled: { bg: '#171716', text: '#a3a39d', border: '#3c3c37' },
+      focus: { ring: '#4c6cff', width: 2, offset: 1 },
+      radius: 6,
+      'border-width': 1,
+      padding: { x: 12, y: 4 },
+      typography: {
+        fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontSize: 13,
+        fontWeight: 400,
+        letterSpacing: 0,
+        lineHeight: 1.4,
+      },
+      'typography-touch': {
+        fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontSize: 16,
+        fontWeight: 400,
+        letterSpacing: 0,
+        lineHeight: 1.25,
+      },
+    },
     kpi: {
       value: {
         typography: {
@@ -1180,6 +1365,28 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
           lineHeight: 1.35,
         },
       },
+    },
+    label: {
+      text: '#ededea',
+      typography: {
+        fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontSize: 13,
+        fontWeight: 500,
+        letterSpacing: 0,
+        lineHeight: 1.4,
+      },
+      required: {
+        text: '#a3a39d',
+        typography: {
+          fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+          fontSize: 13,
+          fontWeight: 400,
+          letterSpacing: 0,
+          lineHeight: 1.4,
+        },
+      },
+      gap: 4,
+      disabled: { text: '#a3a39d' },
     },
     'nav-card': {
       bg: '#242422',
@@ -1363,7 +1570,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
         lineHeight: 1.3,
       },
     },
-    radius: { mark: 2, panel: 10, pill: 999 },
+    radius: { mark: 2, control: 6, panel: 10, pill: 999 },
     'border-width': { hairline: 1 },
     layout: {
       grid: { columns: 12 },
@@ -1566,6 +1773,56 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       icon: { color: '#474742' },
       gap: 6,
     },
+    field: {
+      gap: 6,
+      help: {
+        text: '#474742',
+        typography: {
+          fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+          fontSize: 12,
+          fontWeight: 400,
+          letterSpacing: 0,
+          lineHeight: 1.35,
+        },
+      },
+      error: {
+        text: '#ac1912',
+        typography: {
+          fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+          fontSize: 12,
+          fontWeight: 400,
+          letterSpacing: 0,
+          lineHeight: 1.35,
+        },
+        gap: 4,
+      },
+    },
+    icon: { size: { sm: 14, md: 16, lg: 20 }, 'stroke-width': 2 },
+    input: {
+      bg: '#ffffff',
+      text: '#000000',
+      placeholder: { text: '#474742' },
+      border: { default: '#000000', hover: '#474742', invalid: '#ac1912' },
+      disabled: { bg: '#ffffff', text: '#474742', border: '#6b6b66' },
+      focus: { ring: '#000000', width: 2, offset: 1 },
+      radius: 6,
+      'border-width': 1,
+      padding: { x: 12, y: 4 },
+      typography: {
+        fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontSize: 13,
+        fontWeight: 400,
+        letterSpacing: 0,
+        lineHeight: 1.4,
+      },
+      'typography-touch': {
+        fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontSize: 16,
+        fontWeight: 400,
+        letterSpacing: 0,
+        lineHeight: 1.25,
+      },
+    },
     kpi: {
       value: {
         typography: {
@@ -1588,6 +1845,28 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
           lineHeight: 1.35,
         },
       },
+    },
+    label: {
+      text: '#000000',
+      typography: {
+        fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontSize: 13,
+        fontWeight: 500,
+        letterSpacing: 0,
+        lineHeight: 1.4,
+      },
+      required: {
+        text: '#474742',
+        typography: {
+          fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+          fontSize: 13,
+          fontWeight: 400,
+          letterSpacing: 0,
+          lineHeight: 1.4,
+        },
+      },
+      gap: 4,
+      disabled: { text: '#474742' },
     },
     'nav-card': {
       bg: '#ffffff',

@@ -6,6 +6,7 @@ import { sortRows } from '../../src/components/panels/data-table';
 import { computeDeltas } from '../../src/components/panels/kpi-value';
 import { decimate, describeTrend, sparklineGeometry } from '../../src/components/panels/sparkline';
 import { deltaTone } from '../../src/components/ui/delta-indicator';
+import { fieldIds } from '../../src/components/ui/field';
 import { validateDashboard } from '../../src/spec/validate';
 
 describe('KPI comparison maths (kpi-value)', () => {
@@ -166,5 +167,23 @@ describe('sparkline text alternative (sparkline)', () => {
     expect(describeTrend('Orders', [4, 6, 4], fmt, pct)).toBe('Orders: flat at 4');
     expect(describeTrend('Orders', [0, 6], fmt, pct)).toBe('Orders: up from 0 to 6');
     expect(describeTrend('Orders', [6], fmt, pct)).toBe('Orders: not enough values for a trend');
+  });
+});
+
+describe('field wiring (field)', () => {
+  it('describes the control by its own description, then help, then error', () => {
+    expect(fieldIds('email', { help: 'Hint', error: 'Bad', describedBy: 'note' })).toEqual({
+      help: 'email-help',
+      error: 'email-error',
+      describedBy: 'note email-help email-error',
+    });
+  });
+  it('leaves out parts that are not there, and the error id stays for the live region', () => {
+    expect(fieldIds('email', {})).toEqual({
+      help: undefined,
+      error: 'email-error',
+      describedBy: undefined,
+    });
+    expect(fieldIds('email', { error: 'Bad' }).describedBy).toBe('email-error');
   });
 });

@@ -134,6 +134,9 @@ export function validate(
       check(`color.status.${s}`, 'color.bg.surface', RULES.nonText);
     for (const s of ['positive', 'negative']) check(`color.data.${s}`, 'color.bg.surface', textMin);
     check('color.data.reference-line', 'color.bg.surface', RULES.nonText);
+    // Input borders identify the control (WCAG 1.4.11), and an invalid border must stand out too.
+    for (const b of ['default', 'hover', 'invalid'])
+      check(`input.border.${b}`, 'input.bg', RULES.nonText);
 
     // Component pairs: every *.text against its sibling bg, else the surface it sits on.
     for (const t of set.tokens.values()) {

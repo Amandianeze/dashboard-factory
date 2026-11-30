@@ -1,0 +1,24 @@
+{
+  "icon": {
+    "size": {
+      "$type": "dimension",
+      "sm": {
+        "$value": "{dimension.14}",
+        "$description": "Beside caption text (12px)."
+      },
+      "md": {
+        "$value": "{dimension.16}",
+        "$description": "Beside body text (13px)."
+      },
+      "lg": {
+        "$value": "{dimension.20}",
+        "$description": "Beside heading text (15px)."
+      }
+    },
+    "stroke-width": {
+      "$type": "number",
+      "$value": 2,
+      "$description": "Lucide's default stroke, in its 24-unit viewBox."
+    }
+  }
+}
