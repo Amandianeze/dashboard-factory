@@ -356,6 +356,30 @@
                       "compareTo"
                     ],
                     "additionalProperties": false
+                  },
+                  "trend": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "timeUnit": {
+                        "type": "string",
+                        "enum": [
+                          "week",
+                          "month"
+                        ]
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "x"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [

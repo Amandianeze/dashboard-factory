@@ -1,0 +1,27 @@
+{
+  "skeleton": {
+    "bg": {
+      "$type": "color",
+      "$value": "{color.bg.pressed}"
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.mark}"
+    },
+    "line-height": {
+      "$type": "dimension",
+      "$value": "{dimension.12}",
+      "$description": "Height of one text or table-cell bar."
+    },
+    "kpi-width": {
+      "$type": "dimension",
+      "$value": "{dimension.160}",
+      "$description": "Width of the KPI value placeholder; its height is one line of the KPI font."
+    },
+    "pulse-opacity": {
+      "$type": "number",
+      "$value": 0.55,
+      "$description": "Lowest opacity of the loading pulse."
+    }
+  }
+}

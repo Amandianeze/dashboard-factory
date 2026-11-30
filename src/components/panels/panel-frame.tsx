@@ -16,6 +16,7 @@ export function PanelFrame({
   description,
   kind,
   span,
+  busy,
   actions,
   children,
 }: PanelFrameProps) {
@@ -26,6 +27,7 @@ export function PanelFrame({
       data-testid={`panel-${id}`}
       data-kind={kind}
       aria-labelledby={`panel-${id}-title`}
+      aria-busy={busy || undefined}
     >
       <div className="panel-head">
         <h2 id={`panel-${id}-title`}>{title}</h2>

@@ -1,0 +1,16 @@
+{
+  "sparkline": {
+    "$type": "dimension",
+    "width": {
+      "$value": "{dimension.96}",
+      "$description": "Fixed size: a sparkline is word-sized and never changes with density."
+    },
+    "height": {
+      "$value": "{dimension.32}"
+    },
+    "gap": {
+      "$value": "{space.inline.sm}",
+      "$description": "Space between the KPI value and its sparkline."
+    }
+  }
+}

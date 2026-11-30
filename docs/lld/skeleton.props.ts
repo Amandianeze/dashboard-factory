@@ -1,4 +1,4 @@
-/** Skeleton (docs/lld/skeleton.md). Proposed. */
+/** Skeleton (docs/lld/skeleton.md). src/components/ui/skeleton.tsx imports and re-exports this. */
 export interface SkeletonProps {
   /**
    * Shape preset sized from tokens, so callers never pass raw lengths:

@@ -7,7 +7,12 @@ const input = await readInput();
 // from post-edit checks, and /verify reports them explicitly.
 if (input.stop_hook_active) process.exit(0);
 
-// Skip when nothing changed (pure conversation turns).
+// Read-only subagents cannot fix failures; let them report findings without running verify twice.
+const READ_ONLY_AGENTS = new Set(['verifier', 'design-reviewer']);
+const agentName = input.agent_type ?? input.agent_name;
+if (agentName && READ_ONLY_AGENTS.has(agentName)) process.exit(0);
+
+// Skip when nothing verifiable changed (pure conversation turns).
 const status = run('git', [
   'status',
   '--porcelain',
@@ -17,6 +22,10 @@ const status = run('git', [
   'scripts',
   'tests',
   'public',
+  'tokens',
+  'docs/lld',
+  'DESIGN.md',
+  'package.json',
 ]);
 if (status.ok && status.output === '') process.exit(0);
 

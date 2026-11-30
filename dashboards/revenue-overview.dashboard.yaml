@@ -56,6 +56,10 @@ panels:
     field: revenue
     aggregate: sum
     format: '$,.0f'
+    trend:
+      x: date
+      timeUnit: week
+      label: Weekly revenue
 
   orders_total:
     title: Orders
@@ -64,6 +68,10 @@ panels:
     renderer: kpi
     field: orders
     aggregate: sum
+    trend:
+      x: date
+      timeUnit: week
+      label: Weekly orders
 
   products_active:
     title: Products sold

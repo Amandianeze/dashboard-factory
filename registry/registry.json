@@ -181,6 +181,11 @@
           "target": "~/factory/docs/lld/panel-frame.props.ts"
         },
         {
+          "path": "docs/lld/sparkline.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/sparkline.props.ts"
+        },
+        {
           "path": "docs/lld/tooltip.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/tooltip.props.ts"
@@ -219,6 +224,11 @@
           "path": "src/components/panels/panel-frame.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/panels/panel-frame.tsx"
+        },
+        {
+          "path": "src/components/panels/sparkline.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/panels/sparkline.tsx"
         },
         {
           "path": "src/components/ui/badge.tsx",
@@ -464,6 +474,16 @@
           "target": "~/factory/docs/lld/select.props.ts"
         },
         {
+          "path": "docs/lld/skeleton.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/skeleton.props.ts"
+        },
+        {
+          "path": "docs/lld/sparkline.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/sparkline.props.ts"
+        },
+        {
           "path": "docs/lld/title-band.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/title-band.props.ts"
@@ -514,6 +534,11 @@
           "target": "~/factory/src/components/panels/panel-frame.tsx"
         },
         {
+          "path": "src/components/panels/sparkline.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/panels/sparkline.tsx"
+        },
+        {
           "path": "src/components/ui/badge.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/badge.tsx"
@@ -542,6 +567,11 @@
           "path": "src/components/ui/select.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/select.tsx"
+        },
+        {
+          "path": "src/components/ui/skeleton.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/skeleton.tsx"
         },
         {
           "path": "src/components/ui/title-band.tsx",
@@ -752,6 +782,11 @@
           "target": "~/factory/docs/lld/kpi-value.props.ts"
         },
         {
+          "path": "docs/lld/sparkline.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/sparkline.props.ts"
+        },
+        {
           "path": "src/components/d3/RankedBars.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/d3/RankedBars.tsx"
@@ -775,6 +810,11 @@
           "path": "src/components/panels/kpi-value.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/panels/kpi-value.tsx"
+        },
+        {
+          "path": "src/components/panels/sparkline.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/panels/sparkline.tsx"
         },
         {
           "path": "src/components/ui/badge.tsx",
@@ -1043,6 +1083,11 @@
           "target": "~/factory/docs/lld/select.props.ts"
         },
         {
+          "path": "docs/lld/sparkline.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/sparkline.props.ts"
+        },
+        {
           "path": "src/components/panels/filter-chip.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/panels/filter-chip.tsx"
@@ -1163,9 +1208,19 @@
           "target": "~/factory/docs/lld/kpi-value.props.ts"
         },
         {
+          "path": "docs/lld/sparkline.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/sparkline.props.ts"
+        },
+        {
           "path": "src/components/panels/kpi-value.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/panels/kpi-value.tsx"
+        },
+        {
+          "path": "src/components/panels/sparkline.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/panels/sparkline.tsx"
         },
         {
           "path": "src/components/ui/delta-indicator.tsx",
@@ -1207,6 +1262,16 @@
           "path": "src/spec/types.ts",
           "type": "registry:file",
           "target": "~/factory/src/spec/types.ts"
+        },
+        {
+          "path": "src/theme/ThemeProvider.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/theme/ThemeProvider.tsx"
+        },
+        {
+          "path": "src/theme/generated/themes.ts",
+          "type": "registry:file",
+          "target": "~/factory/src/theme/generated/themes.ts"
         }
       ],
       "meta": {
@@ -1256,9 +1321,19 @@
           "target": "~/factory/docs/lld/kpi-value.props.ts"
         },
         {
+          "path": "docs/lld/sparkline.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/sparkline.props.ts"
+        },
+        {
           "path": "src/components/panels/kpi-value.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/panels/kpi-value.tsx"
+        },
+        {
+          "path": "src/components/panels/sparkline.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/panels/sparkline.tsx"
         },
         {
           "path": "src/components/ui/delta-indicator.tsx",
@@ -1300,6 +1375,16 @@
           "path": "src/spec/types.ts",
           "type": "registry:file",
           "target": "~/factory/src/spec/types.ts"
+        },
+        {
+          "path": "src/theme/ThemeProvider.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/theme/ThemeProvider.tsx"
+        },
+        {
+          "path": "src/theme/generated/themes.ts",
+          "type": "registry:file",
+          "target": "~/factory/src/theme/generated/themes.ts"
         }
       ],
       "meta": {
@@ -1481,6 +1566,11 @@
           "target": "~/factory/docs/lld/panel-frame.props.ts"
         },
         {
+          "path": "docs/lld/sparkline.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/sparkline.props.ts"
+        },
+        {
           "path": "docs/lld/tooltip.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/tooltip.props.ts"
@@ -1514,6 +1604,11 @@
           "path": "src/components/panels/panel-frame.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/panels/panel-frame.tsx"
+        },
+        {
+          "path": "src/components/panels/sparkline.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/panels/sparkline.tsx"
         },
         {
           "path": "src/components/ui/badge.tsx",
@@ -1704,6 +1799,11 @@
           "target": "~/factory/docs/lld/ranked-bars.props.ts"
         },
         {
+          "path": "docs/lld/sparkline.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/sparkline.props.ts"
+        },
+        {
           "path": "src/components/d3/RankedBars.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/d3/RankedBars.tsx"
@@ -1824,6 +1924,11 @@
           "target": "~/factory/docs/lld/select.props.ts"
         },
         {
+          "path": "docs/lld/sparkline.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/sparkline.props.ts"
+        },
+        {
           "path": "src/components/panels/filter-chip.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/panels/filter-chip.tsx"
@@ -1875,6 +1980,71 @@
         "biLevel": null,
         "status": "beta",
         "lld": "docs/lld/select.md"
+      }
+    },
+    {
+      "name": "skeleton",
+      "type": "registry:ui",
+      "title": "Skeleton",
+      "description": "Placeholder shape shown while data loads.",
+      "dependencies": ["clsx@2.1.1", "tailwind-merge@3.7.1"],
+      "devDependencies": [],
+      "registryDependencies": ["@factory/theme"],
+      "files": [
+        {
+          "path": "docs/lld/skeleton.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/skeleton.props.ts"
+        },
+        {
+          "path": "src/components/ui/skeleton.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/skeleton.tsx"
+        },
+        { "path": "src/lib/cn.ts", "type": "registry:file", "target": "~/factory/src/lib/cn.ts" }
+      ],
+      "meta": {
+        "atomicLevel": "atom",
+        "biLevel": null,
+        "status": "beta",
+        "lld": "docs/lld/skeleton.md"
+      }
+    },
+    {
+      "name": "sparkline",
+      "type": "registry:ui",
+      "title": "Sparkline",
+      "description": "A word-sized trend line with no axes.",
+      "dependencies": ["d3@7.9.0", "zod@3.25.76"],
+      "devDependencies": ["@types/d3@7.4.3"],
+      "registryDependencies": ["@factory/theme"],
+      "files": [
+        {
+          "path": "docs/lld/sparkline.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/sparkline.props.ts"
+        },
+        {
+          "path": "src/components/panels/sparkline.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/panels/sparkline.tsx"
+        },
+        {
+          "path": "src/theme/ThemeProvider.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/theme/ThemeProvider.tsx"
+        },
+        {
+          "path": "src/theme/generated/themes.ts",
+          "type": "registry:file",
+          "target": "~/factory/src/theme/generated/themes.ts"
+        }
+      ],
+      "meta": {
+        "atomicLevel": "atom",
+        "biLevel": "object",
+        "status": "beta",
+        "lld": "docs/lld/sparkline.md"
       }
     },
     {

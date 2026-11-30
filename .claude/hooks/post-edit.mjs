@@ -12,7 +12,8 @@ if (path.startsWith('..') || path.startsWith('node_modules/')) process.exit(0);
 const problems = [];
 const isCode = /\.(ts|tsx|js|mjs)$/.test(path);
 const isSpec = /^dashboards\/.+\.dashboard\.ya?ml$/.test(path);
-const isSchemaSource = /^src\/(spec|components\/d3\/catalog)/.test(path);
+const isSchemaSource = /^src\/(spec|components\/d3\/charts)/.test(path);
+const isLld = /^docs\/lld\/(?!_|gate-).+\.(md|props\.ts)$/.test(path);
 
 if (/\.(ts|tsx|js|mjs|json|css|md|ya?ml|html)$/.test(path))
   run('npx', ['prettier', '--write', path]);
@@ -50,6 +51,11 @@ if (path === 'DESIGN.md') {
   if (!l.ok) problems.push(`DESIGN.md lint:\n${tail(l.output)}`);
   const c = run('npm', ['run', '-s', 'design:check']);
   if (!c.ok) problems.push(`DESIGN.md check:\n${tail(c.output)}`);
+}
+
+if (isLld) {
+  const lld = run('npm', ['run', '-s', 'lld:check']);
+  if (!lld.ok) problems.push(`LLD check (${path}):\n${tail(lld.output)}`);
 }
 
 if (problems.length)

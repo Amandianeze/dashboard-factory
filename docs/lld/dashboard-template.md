@@ -6,7 +6,7 @@ atomicLevel: template
 biLevel: page-template
 status: beta
 renderEngine: react
-composes: [title-band, filter-bar, kpi-card, chart-panel]
+composes: [title-band, filter-bar, kpi-card, chart-panel, skeleton]
 source: [src/dashboard/DashboardView.tsx]
 package: '@factory/panels'
 registryItem: '@factory/dashboard-template'
@@ -68,7 +68,8 @@ to the title band; an embedding host leaves them out. No variants.
 
 ## States
 
-- **Loading:** "Loading data…" line (`.status`; Gate 3 deprecation 6 → Skeleton per panel).
+- **Loading:** the full layout of busy panel frames, each with the Skeleton preset for its
+  renderer, and one polite status ("Loading Revenue overview"). Gate 3 deprecation 6 is retired.
 - **Error:** dataset load failure as a red line with `role="alert"` (→ empty-state `error`).
 - **Empty dashboard:** impossible; the schema needs at least one row.
 

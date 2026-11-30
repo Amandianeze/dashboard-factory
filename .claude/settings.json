@@ -14,7 +14,13 @@
       "Bash(git push:*)",
       "Bash(git log:*)"
     ],
-    "deny": ["Read(./.env)", "Read(./.env.*)", "Bash(npm publish:*)"]
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(npm publish:*)"
+    ]
   },
   "hooks": {
     "PreToolUse": [
@@ -53,6 +59,7 @@
     ],
     "SubagentStop": [
       {
+        "matcher": "spec-author|chart-builder",
         "hooks": [
           {
             "type": "command",

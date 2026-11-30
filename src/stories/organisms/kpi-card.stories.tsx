@@ -4,7 +4,7 @@ import { KpiComparison } from '../../../docs/lld/kpi-value.props';
 import { PanelFrame } from '../../components/panels/panel-frame';
 import { KpiCard } from '../../renderers/KpiCard';
 import type { KpiPanel } from '../../spec/types';
-import { salesRows, sessionRow } from '../fixtures';
+import { NarrowCell, salesRows, sessionRow } from '../fixtures';
 
 const revenue: KpiPanel = {
   title: 'Revenue',
@@ -51,6 +51,22 @@ export const WithComparison = meta.story({
       }),
     },
   },
+});
+
+/** Trend slot: the same aggregate per date, as a sparkline beside the value. */
+export const WithTrend = meta.story({
+  args: { panel: { ...revenue, trend: { x: 'date', label: 'Weekly revenue' } } },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole('img', { name: /^Weekly revenue: (up|down) from/ }),
+    ).toBeVisible();
+  },
+});
+
+/** break-ui: trend in a narrow cell wraps under the value instead of squeezing it. */
+export const WithTrendNarrow = meta.story({
+  args: { panel: { ...revenue, trend: { x: 'date' } }, rows: salesRows },
+  decorators: [(Story) => <NarrowCell>{Story()}</NarrowCell>],
 });
 
 /** Empty or filtered to nothing: a dash read as "no data". */

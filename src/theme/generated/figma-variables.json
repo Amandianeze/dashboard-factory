@@ -3804,6 +3804,88 @@
           }
         },
         {
+          "name": "skeleton/bg",
+          "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/bg/pressed"
+            }
+          }
+        },
+        {
+          "name": "skeleton/radius",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "radius/mark"
+            }
+          }
+        },
+        {
+          "name": "skeleton/line-height",
+          "type": "FLOAT",
+          "description": "Height of one text or table-cell bar.",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "dimension/12"
+            }
+          }
+        },
+        {
+          "name": "skeleton/kpi-width",
+          "type": "FLOAT",
+          "description": "Width of the KPI value placeholder; its height is one line of the KPI font.",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "dimension/160"
+            }
+          }
+        },
+        {
+          "name": "skeleton/pulse-opacity",
+          "type": "FLOAT",
+          "description": "Lowest opacity of the loading pulse.",
+          "valuesByMode": {
+            "Value": 0.55
+          }
+        },
+        {
+          "name": "sparkline/width",
+          "type": "FLOAT",
+          "description": "Fixed size: a sparkline is word-sized and never changes with density.",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "dimension/96"
+            }
+          }
+        },
+        {
+          "name": "sparkline/height",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "dimension/32"
+            }
+          }
+        },
+        {
+          "name": "sparkline/gap",
+          "type": "FLOAT",
+          "description": "Space between the KPI value and its sparkline.",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "space/inline/sm"
+            }
+          }
+        },
+        {
           "name": "table/bg",
           "type": "COLOR",
           "valuesByMode": {
