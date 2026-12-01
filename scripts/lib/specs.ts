@@ -12,6 +12,10 @@ import { parseDashboardYaml } from '../../src/spec/validate';
 export const ROOT = resolve(import.meta.dirname, '..', '..');
 export const DASHBOARD_DIR = join(ROOT, 'dashboards');
 export const FIXTURE_DIR = join(ROOT, 'public', 'data');
+/** Printed by spec:validate when schema errors stopped it before the compile checks (§4.2 of
+ * docs/factory/phase-4.md reads it: those panels are not yet known to compile). */
+export const COMPILE_SKIPPED =
+  '(fix these first: fixture and Vega-Lite/Flint compile checks did not run)';
 /** A typical half-width layout cell; Flint's layout warnings depend on the size it is given. */
 const FLINT_CHECK_SIZE = { width: 560, height: 300 };
 

@@ -38,6 +38,8 @@ Known properties to preserve or consciously change:
   matcher in `.claude/settings.json` and an explicit skip list in `stop-verify.mjs` for read-only
   agents (`verifier`, `design-reviewer`).
 - `post-edit` runs whole-project `tsc` per edit; keep an eye on its cost as the repo grows.
+- `post-edit` also appends one JSON line per spec validation to the file in `FACTORY_TELEMETRY`
+  when that is set (factory runs only, `docs/factory/phase-4.md` §4.2). It never blocks on it.
 - `stop-verify` watches `src`, `dashboards`, `scripts`, `tests`, `public`, `tokens`, `docs/lld`,
   `DESIGN.md`, and `package.json`; edits only to `.claude/` or other docs do not trigger verify.
 

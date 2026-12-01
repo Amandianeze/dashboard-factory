@@ -6,29 +6,31 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 
 ## Commands
 
-| Command                                   | What it does                                                                   |
-| ----------------------------------------- | ------------------------------------------------------------------------------ |
-| `npm run dev`                             | Vite dev server (index lists every dashboard; `#/d/<id>` opens one)            |
-| `npm run verify`                          | typecheck, lint, no-raw-values, tokens, specs, unit tests ("done")             |
-| `npm run spec:validate [-- file]`         | Schema, cross-refs, catalog props, fixture fields, VL + Flint checks           |
-| `npm run test:e2e`                        | Builds, renders every dashboard in Chromium, per-panel screenshots             |
-| `npm run new:dashboard -- <id> "<Title>"` | Scaffold a new spec (always use this; never start from a blank)                |
-| `npm run import:powerbi -- <pbip>`        | Convert a Power BI `.pbip` (PBIR v2 + TMDL) page into a spec + import report   |
-| `npm run spec:schema`                     | Regenerate `dashboards/dashboard.schema.json` after schema changes             |
-| `npm run catalog:build [-- --check]`      | LLD front matter → `catalog.json`, panel `kind` enum, taxonomy tables          |
-| `npm run lld:check`                       | LLD front matter (tokens, files, ADRs) and template sections, all items        |
-| `npm run registry:build [-- --check]`     | Catalog → `registry/registry.json` → `shadcn build` → `public/r/` (`@factory`) |
-| `npm run storybook` / `storybook:build`   | Storybook 10 on :6006 (MCP at `/mcp`) / static build in `storybook-static/`    |
-| `npm run test:stories`                    | Every story as a browser test: renders, play function, axe (in `verify`)       |
-| `npm run data:fixtures`                   | Regenerate deterministic fixture data in `public/data/`                        |
-| `npm run data:profile`                    | Check every fixture row against declared field types; stats                    |
-| `npm run panel:render -- <dash> <panel>`  | Render one panel in Chromium: screenshot, console, compiled VL spec            |
-| `npm run tokens:build [-- --check]`       | DTCG `tokens/` → `src/theme/generated/` (CSS vars, themes, engines)            |
-| `npm run tokens:validate`                 | Contrast, CVD separability, ramps, references; writes contrast matrix          |
-| `npm run lint:no-raw-values`              | Fail on colours/lengths outside `src/theme/` (`raw-ok:` to justify)            |
-| `npm run design:build` / `design:check`   | DESIGN.md front matter from tokens / fresh + DTCG round-trip                   |
-| `npm run design:lint` / `design:diff`     | @google/design.md lint + section order / regressions vs `master`               |
-| `npm run design:taste -- "Do …"`          | Add a reviewed rule to Do's and Don'ts on a taste/* branch, for a PR           |
+| Command                                    | What it does                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `npm run dev`                              | Vite dev server (index lists every dashboard; `#/d/<id>` opens one)                         |
+| `npm run verify`                           | typecheck, lint, no-raw-values, tokens, specs, unit tests ("done")                          |
+| `npm run spec:validate [-- file]`          | Schema, cross-refs, catalog props, fixture fields, VL + Flint checks                        |
+| `npm run test:e2e`                         | Builds, renders every dashboard in Chromium, per-panel screenshots                          |
+| `npm run new:dashboard -- <id> "<Title>"`  | Scaffold a new spec (always use this; never start from a blank)                             |
+| `npm run import:powerbi -- <pbip>`         | Convert a Power BI `.pbip` (PBIR v2 + TMDL) page into a spec + import report                |
+| `npm run factory:run -- <brief>`           | Headless `/new-dashboard` run of `briefs/<id>.brief.md`, graded; evidence → `factory-runs/` |
+| `npm run factory:check` / `factory:report` | Validate briefs (in `verify`) / per-renderer validation table from runs                     |
+| `npm run spec:schema`                      | Regenerate `dashboards/dashboard.schema.json` after schema changes                          |
+| `npm run catalog:build [-- --check]`       | LLD front matter → `catalog.json`, panel `kind` enum, taxonomy tables                       |
+| `npm run lld:check`                        | LLD front matter (tokens, files, ADRs) and template sections, all items                     |
+| `npm run registry:build [-- --check]`      | Catalog → `registry/registry.json` → `shadcn build` → `public/r/` (`@factory`)              |
+| `npm run storybook` / `storybook:build`    | Storybook 10 on :6006 (MCP at `/mcp`) / static build in `storybook-static/`                 |
+| `npm run test:stories`                     | Every story as a browser test: renders, play function, axe (in `verify`)                    |
+| `npm run data:fixtures`                    | Regenerate deterministic fixture data in `public/data/`                                     |
+| `npm run data:profile`                     | Check every fixture row against declared field types; stats                                 |
+| `npm run panel:render -- <dash> <panel>`   | Render one panel in Chromium: screenshot, console, compiled VL spec                         |
+| `npm run tokens:build [-- --check]`        | DTCG `tokens/` → `src/theme/generated/` (CSS vars, themes, engines)                         |
+| `npm run tokens:validate`                  | Contrast, CVD separability, ramps, references; writes contrast matrix                       |
+| `npm run lint:no-raw-values`               | Fail on colours/lengths outside `src/theme/` (`raw-ok:` to justify)                         |
+| `npm run design:build` / `design:check`    | DESIGN.md front matter from tokens / fresh + DTCG round-trip                                |
+| `npm run design:lint` / `design:diff`      | @google/design.md lint + section order / regressions vs `master`                            |
+| `npm run design:taste -- "Do …"`           | Add a reviewed rule to Do's and Don'ts on a taste/* branch, for a PR                        |
 
 ## Architecture
 
@@ -53,6 +55,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
     src/theme/ThemeProvider.tsx   ← active theme/density (?theme=dark|hc, system preference)
     src/data/transforms.ts        ← pure filter/aggregate helpers (unit-tested)
     scripts/                      ← deterministic codegen + validation (no model judgment)
+    briefs/<id>.brief.md          ← factory requests; scripts/factory/ runs and grades them headlessly
 
 ## Choosing a renderer (in this order)
 
@@ -125,4 +128,5 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   point (click-to-pick) selections. (Phases 0–6, Gate 5a chart text alternatives, the Power BI
   importer, the P2 catalog gaps, and brush → filter v1 (`docs/interactions/lld.md`) are complete.)
 - Factory Phase 3: semantic layer + typed API; `source: api` datasets; metric catalog exposed over MCP.
-- Factory Phase 4: headless factory runs (`claude -p`) in CI from committed briefs.
+- Factory Phase 4 (in progress, `docs/factory/phase-4.md`): briefs, `factory:run` and telemetry
+  are built; the `factory.yml` dispatch workflow is next.
