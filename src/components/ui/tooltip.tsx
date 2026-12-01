@@ -2,7 +2,7 @@
  * Tooltip (docs/lld/tooltip.md). Base UI Tooltip: opens on hover after a delay and on keyboard
  * focus at once, closes on Escape, stays open while hovered (WCAG 1.4.13). Fades with motion
  * tokens; no fade under prefers-reduced-motion. Inside a TooltipGroup, once one tooltip has opened
- * its neighbours open at once and without the fade, so scanning a row of ⓘ icons doesn't wait.
+ * its neighbours open at once and without the fade, so scanning a row of info icons doesn't wait.
  * The popup stays mounted (hidden while closed) so the trigger's aria-describedby always resolves:
  * a screen reader announces the description on focus, before or without the tooltip showing.
  */

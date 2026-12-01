@@ -3,15 +3,22 @@
  * sign × polarity, and screen readers get words ("up 0.36%"), not glyphs.
  */
 import { format as d3Format } from 'd3';
+import { ArrowDown, ArrowRight, ArrowUp } from 'lucide-react';
 import { useMemo } from 'react';
 import type { DeltaIndicatorProps } from '../../../docs/lld/delta-indicator.props';
 import { cn } from '../../lib/cn';
+import { Icon, type IconProps } from './icon';
 import { isPresent } from './formatted-value';
 
 export type { DeltaIndicatorProps };
 
 type Direction = 'up' | 'down' | 'flat';
-const GLYPH: Record<Direction, string> = { up: '▲', down: '▼', flat: '●' };
+// Flat points right: no change, not a missing value (that is the em dash).
+const GLYPH: Record<Direction, IconProps['icon']> = {
+  up: ArrowUp,
+  down: ArrowDown,
+  flat: ArrowRight,
+};
 const TONE = {
   good: 'text-(color:--kpi-delta-positive-text)',
   bad: 'text-(color:--kpi-delta-negative-text)',
@@ -47,7 +54,11 @@ export function DeltaIndicator({
   const spoken = direction === 'flat' ? `unchanged` : `${direction} ${magnitude}`;
   return (
     <span className={cn(base, TONE[deltaTone(value, polarity)])}>
-      <span aria-hidden>{GLYPH[direction]}</span>
+      {/* Centred on the text, but out of baseline alignment: an svg's baseline is its bottom edge,
+          which would lift the numbers off the KPI value's baseline. */}
+      <span className="inline-flex self-center">
+        <Icon icon={GLYPH[direction]} />
+      </span>
       <span aria-hidden>{fmt(value)}</span>
       <span className="sr-only">
         {spoken}

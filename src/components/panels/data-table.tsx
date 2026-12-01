@@ -3,6 +3,7 @@
  * sortable-table example (a button in each th, aria-sort on the sorted one), numbers in tabular
  * numerals aligned to the end, and a "Show all" step after `limit` rows.
  */
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { DataTableProps, TableColumn, TableSort } from '../../../docs/lld/data-table.props';
 import type { Row } from '../../data/transforms';
@@ -11,6 +12,7 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { FormattedValue } from '../ui/formatted-value';
+import { Icon } from '../ui/icon';
 
 export type { DataTableProps };
 
@@ -138,8 +140,11 @@ export function DataTable({
                       )}
                     >
                       {col.label ?? col.field}
-                      <span aria-hidden className="text-(color:--table-sort-icon)">
-                        {active ? (sort.order === 'asc' ? '▲' : '▼') : '↕'}
+                      <span className="inline-flex text-(color:--table-sort-icon)">
+                        <Icon
+                          icon={active ? (sort.order === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown}
+                          size="sm"
+                        />
                       </span>
                     </button>
                   </th>

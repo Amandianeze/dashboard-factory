@@ -79,8 +79,10 @@ a {
 .panel-head > button {
   /* raw-ok: -1 negates a spacing token */
   margin-block: calc(-1 * var(--space-stack-xs));
-  /* raw-ok: as wide as the button is tall (one line, both paddings and borders), WCAG 2.5.8 */
+  /* raw-ok: a square one line of text tall (both paddings and borders), WCAG 2.5.8 */
   min-width: calc(1lh + 2 * var(--space-stack-2xs) + 2 * var(--border-width-hairline));
+  /* raw-ok: same square; the icon alone is shorter than a line */
+  min-height: calc(1lh + 2 * var(--space-stack-2xs) + 2 * var(--border-width-hairline));
 }
 .panel h2 {
   margin: 0;
