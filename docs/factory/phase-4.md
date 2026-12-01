@@ -1,0 +1,242 @@
+# Factory Phase 4: headless runs from committed briefs — Design
+
+**Status:** Accepted (2026-12-01; decisions recorded in §10).
+**References:**
+[`/new-dashboard`](../../.claude/commands/new-dashboard.md) ·
+[Hooks](../../.claude/settings.json) ·
+[CI](../../.github/workflows/ci.yml) ·
+[ADR-002: Chart authoring layer](../adr/ADR-002-chart-authoring-layer.md) (the error-rate question) ·
+[Claude Code headless mode](https://code.claude.com/docs/en/headless)
+
+---
+
+## 1. Purpose and scope
+
+The factory today runs only when someone drives Claude Code by hand. Phase 4 runs it unattended:
+a brief committed to the repo goes through the same pipeline as `/new-dashboard` (spec-author →
+chart-builder if needed → verify → e2e → verifier → design-reviewer), headless, in CI. Each run
+leaves evidence: did it pass, what did it build, what did it cost, and where did it stumble.
+
+Two things come out of that:
+
+- **A regression test for the harness.** A change to `.claude/` (agents, skills, hooks, CLAUDE.md)
+  can be checked against the same briefs before it merges, instead of on the next real request.
+- **The data ADR-002 is waiting for.** "Agent error rate: not measured" — each run records
+  spec-validation failures per renderer, so the default-engine decision can be revisited with
+  numbers.
+
+### In scope (v1)
+
+- `briefs/<id>.brief.md`: committed briefs with a small front matter (§2) and three to start.
+- `npm run factory:run -- <brief>`: one headless run of one brief, local or CI (§3).
+- Telemetry: a JSON record per run, plus validation events captured from the existing hook (§4).
+- `.github/workflows/factory.yml`: runs briefs in the CI container and uploads the evidence (§5).
+
+### Non-goals (v1)
+
+- **New datasets.** Briefs use the committed fixtures (`sales_daily`, `sp500_intraday`,
+  `sp500_session`). A brief that needs new data is a different test (the `datasets-and-fixtures`
+  path) and comes later.
+- **Merging what a run builds.** A run's dashboard is evidence, not a deliverable; publishing one
+  is a normal human-reviewed PR (§10.2).
+- **Grading taste.** The design-reviewer's findings are recorded, not scored. A rubric-graded eval
+  is a later step once there is a baseline.
+- **Factory Phase 3** (semantic layer, `source: api`). Briefs read fixtures only.
+
+---
+
+## 2. Briefs
+
+```markdown
+---
+id: regional-margin # becomes dashboards/<id>.dashboard.yaml; must not exist yet
+title: Regional margin review
+data: [sales_daily.json] # committed fixtures the brief may use
+expect: # optional, checked after the run (§3.3)
+  renderers: [vega-lite, flint] # at least one panel of each
+  minPanels: 4
+---
+
+Who it is for, what decision it supports, and the questions it answers — written the way a person
+would ask, not as a spec.
+```
+
+Three briefs to start, chosen to spread the renderers ADR-002 compares:
+
+| Brief             | Data          | Exercises                                                     |
+| ----------------- | ------------- | ------------------------------------------------------------- |
+| `regional-margin` | `sales_daily` | KPIs with comparison, Vega-Lite trend, a table                |
+| `product-mix`     | `sales_daily` | Flint forms (waterfall or bump), heatmap, a brush interaction |
+| `market-session`  | `sp500_*`     | Intraday line, candlestick (Flint), KPIs from a one-row set   |
+
+A brief's `id` must not collide with a committed dashboard. `npm run factory:check` validates the
+front matter (it joins `verify`).
+
+---
+
+## 3. A run
+
+### 3.1 Invocation
+
+`scripts/factory/run-brief.ts` builds the prompt from the brief and calls the CLI once:
+
+```bash
+claude -p "/new-dashboard $(cat brief body)" \
+  --model claude-opus-5-5 \
+  --output-format stream-json --verbose \
+  --json-schema '<RunReport schema>' \
+  --permission-mode acceptEdits --permission-prompts none \
+  --allowedTools "<the project allow list + Agent, Skill>" \
+  --max-turns 200 --max-budget-usd 5
+```
+
+- **Not `--bare`.** The run must load the project's hooks, agents, skills and CLAUDE.md: the
+  harness is what's under test. (Bare mode skips all of them.)
+- **Permissions:** `acceptEdits` plus the project's existing allow list (`npm run:*`, `npx tsc`,
+  …). Nothing can prompt (`--permission-prompts none`); anything outside the list is denied and
+  shows up in `permission_denials`. The agent never gets a push credential (§6).
+- **Stop gate:** the existing `Stop` and `SubagentStop` hooks block finishing while `npm run
+verify` fails, unchanged.
+- **Structured end:** `--json-schema` makes the final answer a `RunReport`: spec path, panels with
+  renderer and kind, D3 components added, review findings applied and deferred. The command's
+  step 6 summary already lists these.
+
+### 3.2 Where it runs
+
+In the CI image (`mcr.microsoft.com/playwright:v1.64.1-noble` with Inter), so `test:e2e` and its
+screenshots are the Linux ones and a new dashboard's baselines are generated where they are
+compared. Locally, `factory:run` works the same on macOS (darwin screenshots, as today).
+
+### 3.3 Grading
+
+The run passes when all hold, checked by the runner after Claude exits, not by Claude:
+
+1. The CLI exited 0 and the final `result` has `subtype: "success"`.
+2. `dashboards/<id>.dashboard.yaml` exists and `npm run verify` passes.
+3. `npx playwright test -g "<id> renders every panel" --update-snapshots` passes: every panel draws,
+   no console errors (baselines are written, so this checks rendering, not pixels).
+4. `chart-alternatives` passes for the new dashboard (summary and table view per chart).
+5. The brief's `expect` holds against the final spec.
+
+Anything else (a design-review blocker left open, a permission denial) is recorded, not failed.
+
+---
+
+## 4. Telemetry
+
+### 4.1 What is recorded
+
+`factory-runs/<run-id>/` (CI artifact; not committed):
+
+| File                  | Contents                                                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------------- |
+| `run.json`            | brief, model, Claude Code version, git SHA, pass/fail per §3.3 check, turns, cost, duration, `RunReport` |
+| `validation.jsonl`    | one line per spec validation during the run (§4.2)                                                       |
+| `transcript.jsonl`    | the `stream-json` output                                                                                 |
+| the spec, screenshots | `dashboards/<id>.dashboard.yaml` and the panel PNGs                                                      |
+
+### 4.2 Validation events (the ADR-002 number)
+
+`post-edit.mjs` already validates a spec after every edit. When `FACTORY_TELEMETRY` names a file,
+it also appends `{ ts, file, ok, complete, panels, errors[] }` there: `panels` maps each panel to
+its renderer as the file stood, and `complete` is false when schema errors stopped validation
+before the fixture and compile checks. Nothing else changes in the hook. Errors are keyed
+`panels.<id>.…`. Per panel **and renderer** (rewriting a panel in another engine starts a new
+outcome), counting only validations that tell — the panel has an error of its own, or the
+compile checks ran — the summariser reports per renderer:
+
+- **valid first time:** the share of panels whose first telling validation had no errors;
+- **validations to valid:** until the panel first had no errors; **never valid**; and **invalid
+  at end** (never valid, or broken again later);
+- **error kinds:** the message with quoted names replaced by `…`, up to its next colon
+  (`Vega-Lite compile failed`, `Flint warning (dropped-encoding)`,
+  `field … is not declared in dataset …`), so the same mistake on different fields counts once.
+
+`npm run factory:report` aggregates every `run.json` + `validation.jsonl` it is given into one table
+per renderer, for the ADR-002 revisit.
+
+---
+
+## 5. CI workflow
+
+`.github/workflows/factory.yml`:
+
+- **Triggers** (§10.3): `workflow_dispatch` with inputs `briefs` (default: all) and `open_pr`
+  (default: false).
+- **Job per brief** (matrix), in the CI container, `timeout-minutes: 45`, `concurrency` per brief.
+- **Secret:** `ANTHROPIC_API_KEY`, passed only to the `factory:run` step. Not available to fork PRs.
+- **Steps:** checkout, Inter, `npm ci`, install the pinned `@anthropic-ai/claude-code`, `factory:run`,
+  upload `factory-runs/`, write a job summary (pass/fail, turns, cost, per-renderer validity).
+- **`open_pr: true`:** after a passing run, a separate step (not the agent) commits the spec and
+  baselines to `factory/<brief>-<run>` and opens a **draft** PR with `run.json` in the body.
+
+---
+
+## 6. Security
+
+- Briefs are repository files, so only people with write access can change what a run is asked to
+  do. The workflow has no trigger that reads text from issues, comments or fork PRs.
+- The agent's shell has the project allow list only. The project allows `git push` for people,
+  so the run adds `--disallowedTools "Bash(git push:*)"`, and the checkout keeps no credentials
+  (`persist-credentials: false`), so a push would fail anyway. The API key is in the environment
+  of that one step. The PR in `open_pr` mode is made by the workflow with `GITHUB_TOKEN` after the
+  agent has exited.
+- `permission_denials` in `run.json` show anything the agent tried outside the list.
+
+---
+
+## 7. Cost
+
+Unknown until measured: that is part of what v1 is for. Each run is capped by `--max-budget-usd`
+and `--max-turns`, and `run.json` records `total_cost_usd` (a client-side estimate). Runs are
+manual (§10.3), so spend happens only when someone starts one. The first dispatch of the three
+briefs sets the baseline; the cap is tuned from it.
+
+---
+
+## 8. Testing
+
+- **Unit:** brief front-matter parsing, prompt building, `RunReport` schema, grading of a fixture
+  run directory, the validation-event summariser and `factory:report` — all without calling the
+  API, against a recorded run in `tests/fixtures/factory/`.
+- **Hook:** `post-edit.mjs` writes an event only when `FACTORY_TELEMETRY` is set (sample payloads,
+  as the `harness-maintenance` skill describes).
+- **End to end:** one real dispatch of one brief before merging PR 2; its `run.json` goes in the PR.
+
+---
+
+## 9. Delivery
+
+1. **Briefs and runner:** `briefs/`, `factory:check`, `run-brief.ts`, grading, the hook's telemetry
+   line, `factory:report`, unit tests with a recorded run. Runs locally; no API call in `verify`.
+2. **CI:** `factory.yml`, the job summary, `open_pr` mode, one real dispatch as evidence.
+3. **ADR-002 revisit**, after enough runs to say something (§10.4).
+
+---
+
+**As built (PR 1):**
+
+- Grading runs its commands with `CI=1`, so Playwright never reuses a local preview server built
+  before the run's dashboard existed. `gitDirty` in `run.json` is taken before the run starts.
+
+- The "id is free" check runs only before a run (`checkBrief(…, { beforeRun: true })`), not in
+  `factory:check`: during a run the agent creates that dashboard, and `verify` must still pass.
+- `--allowedTools "Agent,Skill"` is added to the project allow list so subagents and skills never
+  wait on a prompt; `--disallowedTools "Bash(git push:*)"` overrides the project's allow rule.
+- `spec:validate` prints "(fix these first: fixture and Vega-Lite/Flint compile checks did not
+  run)" when schema errors stop it early. The hook reads it to set `complete: false`; without it,
+  a panel whose compile error was hidden behind another panel's schema error counted as valid.
+
+## 10. Gate decisions
+
+Confirmed by the user on 2026-12-01, all as recommended:
+
+1. **Runner: the `claude` CLI in our own workflow**, not `anthropics/claude-code-action`. The
+   action is built for `@claude` mentions and PR comments; we need the `stream-json` transcript,
+   `--json-schema` output and the Playwright container our baselines come from.
+2. **What a run produces: evidence only, with an opt-in draft PR** (`open_pr`), opened by the
+   workflow after the agent exits.
+3. **Triggers: manual dispatch only in v1.** Runs on PRs that touch `.claude/` come later, behind
+   a label, once a run's cost is known.
+4. **Budget: `--max-budget-usd 5` per brief**, model `claude-opus-5-5`, and an ADR-002 revisit
+   after about 10 runs per brief set.

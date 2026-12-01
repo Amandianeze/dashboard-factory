@@ -19,6 +19,9 @@
     "storybook:build": "storybook build -o storybook-static --quiet",
     "test:e2e": "playwright test",
     "spec:validate": "tsx scripts/validate-specs.ts",
+    "factory:check": "tsx scripts/factory/check-briefs.ts",
+    "factory:run": "tsx scripts/factory/run-brief.ts",
+    "factory:report": "tsx scripts/factory/report.ts",
     "spec:schema": "tsx scripts/export-schema.ts",
     "new:dashboard": "tsx scripts/new-dashboard.ts",
     "import:powerbi": "tsx scripts/powerbi/cli.ts",
@@ -38,7 +41,7 @@
     "catalog:build": "tsx scripts/catalog/build.ts",
     "lld:check": "tsx scripts/lld/check.ts",
     "registry:build": "tsx scripts/registry/build.ts",
-    "verify": "npm run typecheck && npm run lint && npm run lint:no-raw-values && npm run tokens:validate -- --quiet && npm run tokens:build -- --check && npm run design:check && npm run design:lint && npm run design:diff && npm run lld:check && npm run catalog:build -- --check && npm run registry:build -- --check && npm run spec:schema -- --check && npm run spec:validate && npm run test && npm run test:stories"
+    "verify": "npm run typecheck && npm run lint && npm run lint:no-raw-values && npm run tokens:validate -- --quiet && npm run tokens:build -- --check && npm run design:check && npm run design:lint && npm run design:diff && npm run lld:check && npm run catalog:build -- --check && npm run registry:build -- --check && npm run spec:schema -- --check && npm run spec:validate && npm run factory:check && npm run test && npm run test:stories"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

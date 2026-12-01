@@ -11,3 +11,6 @@ tests/e2e/*-snapshots/*-darwin.png
 .DS_Store
 storybook-static/
 public/r/
+
+# Factory run evidence (docs/factory/phase-4.md §4); CI uploads it as an artifact.
+factory-runs/

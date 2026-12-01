@@ -1,6 +1,7 @@
 // PostToolUse (Edit|MultiEdit|Write): format, lint, typecheck and validate specs right after each
 // edit, so mistakes surface while Claude still has the context to fix them.
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { parse as parseYaml } from 'yaml';
 import { block, readInput, rel, run, tail } from './lib.mjs';
 
 const input = await readInput();
@@ -33,6 +34,7 @@ if (isSchemaSource) {
 } else if (isSpec) {
   const v = run('npm', ['run', '-s', 'spec:validate', '--', path]);
   if (!v.ok) problems.push(`Spec validation:\n${tail(v.output)}`);
+  if (process.env.FACTORY_TELEMETRY) recordValidation(path, file, v);
 }
 
 if (/^tokens\//.test(path) || /^scripts\/tokens\//.test(path)) {
@@ -62,3 +64,33 @@ if (problems.length)
   block(
     `Checks failed after editing ${path}. Fix these before continuing:\n\n${problems.join('\n\n')}`,
   );
+
+/**
+ * Factory runs (docs/factory/phase-4.md §4.2) set FACTORY_TELEMETRY to a JSONL file: one line per
+ * spec validation, with each panel's renderer as the file stood, for the per-renderer error rate.
+ */
+function recordValidation(path, file, v) {
+  let panels;
+  try {
+    const doc = parseYaml(readFileSync(file, 'utf8'));
+    panels = Object.fromEntries(
+      Object.entries(doc?.panels ?? {}).map(([id, p]) => [id, String(p?.renderer ?? 'unknown')]),
+    );
+  } catch {
+    // Unparseable YAML: the event still records the failure, with no panels.
+  }
+  const errors = v.ok
+    ? []
+    : v.output
+        .split('\n')
+        .filter((l) => /^ {4}\S/.test(l))
+        .map((l) => l.trim());
+  // spec:validate stops at schema errors before compiling panels (scripts/lib/specs.ts).
+  const complete = !v.output.includes('compile checks did not run');
+  const event = { ts: new Date().toISOString(), file: path, ok: v.ok, complete, panels, errors };
+  try {
+    appendFileSync(process.env.FACTORY_TELEMETRY, JSON.stringify(event) + '\n');
+  } catch {
+    // Telemetry never blocks an edit.
+  }
+}

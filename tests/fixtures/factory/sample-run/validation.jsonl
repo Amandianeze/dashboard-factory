@@ -1,0 +1,6 @@
+{"ts":"2026-12-01T10:00:00Z","file":"dashboards/product-mix.dashboard.yaml","ok":false,"complete":false,"errors":["(root): YAML parse error"]}
+{"ts":"2026-12-01T10:01:00Z","file":"dashboards/product-mix.dashboard.yaml","ok":false,"complete":false,"panels":{"share":"vega-lite","rank":"flint"},"errors":["panels.share.spec: field \"margin\" is not declared in dataset \"sales\""]}
+{"ts":"2026-12-01T10:02:00Z","file":"dashboards/product-mix.dashboard.yaml","ok":false,"complete":true,"panels":{"share":"vega-lite","rank":"flint"},"errors":["panels.rank.chart: Flint warning (dropped-encoding): color was dropped"]}
+{"ts":"2026-12-01T10:03:00Z","file":"dashboards/product-mix.dashboard.yaml","ok":true,"complete":true,"panels":{"share":"vega-lite","rank":"vega-lite","total":"kpi"},"errors":[]}
+{"ts":"2026-12-01T10:04:00Z","file":"dashboards/product-mix.dashboard.yaml","ok":false,"panels":{"share":"vega-lite","rank":"vega-lite","total":"kpi"},"errors":["panels.share.spec: Vega-Lite compile failed: Invalid field type"]}
+not json
