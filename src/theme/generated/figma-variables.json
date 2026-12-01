@@ -1753,6 +1753,24 @@
           }
         },
         {
+          "name": "color/data/neutral",
+          "type": "COLOR",
+          "valuesByMode": {
+            "light": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/neutral/400"
+            },
+            "dark": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/neutral/500"
+            },
+            "hc": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/neutral/550"
+            }
+          }
+        },
+        {
           "name": "color/text/danger",
           "type": "COLOR",
           "valuesByMode": {
@@ -2289,24 +2307,6 @@
             "hc": {
               "type": "VARIABLE_ALIAS",
               "name": "palette/diverging/blue-orange/light/+4"
-            }
-          }
-        },
-        {
-          "name": "color/data/neutral",
-          "type": "COLOR",
-          "valuesByMode": {
-            "light": {
-              "type": "VARIABLE_ALIAS",
-              "name": "color/neutral/400"
-            },
-            "dark": {
-              "type": "VARIABLE_ALIAS",
-              "name": "color/neutral/500"
-            },
-            "hc": {
-              "type": "VARIABLE_ALIAS",
-              "name": "color/neutral/550"
             }
           }
         },
@@ -3073,6 +3073,35 @@
         {
           "name": "chart/baseline",
           "type": "COLOR",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/data/reference-line"
+            }
+          }
+        },
+        {
+          "name": "chart/selection/fill",
+          "type": "COLOR",
+          "description": "Brushed range on an interaction source (docs/interactions/lld.md)",
+          "valuesByMode": {
+            "Value": {
+              "type": "VARIABLE_ALIAS",
+              "name": "color/data/neutral"
+            }
+          }
+        },
+        {
+          "name": "chart/selection/fill-opacity",
+          "type": "FLOAT",
+          "valuesByMode": {
+            "Value": 0.15
+          }
+        },
+        {
+          "name": "chart/selection/stroke",
+          "type": "COLOR",
+          "description": "Brush edge; 3:1 on the panel surface (WCAG 1.4.11)",
           "valuesByMode": {
             "Value": {
               "type": "VARIABLE_ALIAS",

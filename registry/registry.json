@@ -128,7 +128,12 @@
         "vega-embed@7.3.0",
         "zod@3.25.76"
       ],
-      "devDependencies": ["@types/d3@7.4.3", "@types/plotly.js@3.0.15", "vega-lite@6.5.0"],
+      "devDependencies": [
+        "@types/d3@7.4.3",
+        "@types/plotly.js@3.0.15",
+        "vega-lite@6.5.0",
+        "vega@6.4.0"
+      ],
       "registryDependencies": ["@factory/theme"],
       "files": [
         {
@@ -412,7 +417,12 @@
         "vega-embed@7.3.0",
         "zod@3.25.76"
       ],
-      "devDependencies": ["@types/d3@7.4.3", "@types/plotly.js@3.0.15", "vega-lite@6.5.0"],
+      "devDependencies": [
+        "@types/d3@7.4.3",
+        "@types/plotly.js@3.0.15",
+        "vega-lite@6.5.0",
+        "vega@6.4.0"
+      ],
       "registryDependencies": ["@factory/theme"],
       "files": [
         {
@@ -761,7 +771,12 @@
         "vega-embed@7.3.0",
         "zod@3.25.76"
       ],
-      "devDependencies": ["@types/d3@7.4.3", "@types/plotly.js@3.0.15", "vega-lite@6.5.0"],
+      "devDependencies": [
+        "@types/d3@7.4.3",
+        "@types/plotly.js@3.0.15",
+        "vega-lite@6.5.0",
+        "vega@6.4.0"
+      ],
       "registryDependencies": ["@factory/theme"],
       "files": [
         {
@@ -773,6 +788,11 @@
           "path": "docs/lld/button.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/button.props.ts"
+        },
+        {
+          "path": "docs/lld/chart-panel.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/chart-panel.props.ts"
         },
         {
           "path": "docs/lld/data-table.props.ts",
@@ -1751,7 +1771,12 @@
         "vega-embed@7.3.0",
         "zod@3.25.76"
       ],
-      "devDependencies": ["@types/d3@7.4.3", "@types/plotly.js@3.0.15", "vega-lite@6.5.0"],
+      "devDependencies": [
+        "@types/d3@7.4.3",
+        "@types/plotly.js@3.0.15",
+        "vega-lite@6.5.0",
+        "vega@6.4.0"
+      ],
       "registryDependencies": ["@factory/theme"],
       "files": [
         {
@@ -1763,6 +1788,11 @@
           "path": "docs/lld/button.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/button.props.ts"
+        },
+        {
+          "path": "docs/lld/chart-panel.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/chart-panel.props.ts"
         },
         {
           "path": "docs/lld/data-table.props.ts",

@@ -32,6 +32,22 @@
       "$type": "color",
       "$value": "{color.data.reference-line}"
     },
+    "selection": {
+      "fill": {
+        "$type": "color",
+        "$value": "{color.data.neutral}",
+        "$description": "Brushed range on an interaction source (docs/interactions/lld.md)"
+      },
+      "fill-opacity": {
+        "$type": "number",
+        "$value": 0.15
+      },
+      "stroke": {
+        "$type": "color",
+        "$value": "{color.data.reference-line}",
+        "$description": "Brush edge; 3:1 on the panel surface (WCAG 1.4.11)"
+      }
+    },
     "mark": {
       "bar-radius": {
         "$type": "dimension",

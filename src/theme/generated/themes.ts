@@ -101,6 +101,7 @@ export type ResolvedTheme = {
       readonly axis: string;
       readonly gridline: string;
       readonly 'reference-line': string;
+      readonly neutral: string;
       readonly positive: string;
       readonly negative: string;
       readonly categorical: {
@@ -141,7 +142,6 @@ export type ResolvedTheme = {
           readonly '+4': string;
         };
       };
-      readonly neutral: string;
       readonly highlight: string;
     };
   };
@@ -232,6 +232,11 @@ export type ResolvedTheme = {
     };
     readonly grid: string;
     readonly baseline: string;
+    readonly selection: {
+      readonly fill: string;
+      readonly 'fill-opacity': number;
+      readonly stroke: string;
+    };
     readonly mark: {
       readonly 'bar-radius': number;
       readonly 'line-width': number;
@@ -642,6 +647,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
         axis: '#e4e4e0',
         gridline: '#ececea',
         'reference-line': '#6b6b66',
+        neutral: '#8b8b85',
         positive: '#056306',
         negative: '#ce2e75',
         categorical: {
@@ -682,7 +688,6 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
             '+4': '#762710',
           },
         },
-        neutral: '#8b8b85',
         highlight: '#2f5bea',
       },
     },
@@ -745,6 +750,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       axis: { domain: '#e4e4e0', 'title-weight': 500 },
       grid: '#ececea',
       baseline: '#6b6b66',
+      selection: { fill: '#8b8b85', 'fill-opacity': 0.15, stroke: '#6b6b66' },
       mark: { 'bar-radius': 2, 'line-width': 2, 'point-diameter': 6, 'point-opacity': 0.7 },
       legend: { 'gradient-length': 160 },
       padding: 4,
@@ -1122,6 +1128,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
         axis: '#3c3c37',
         gridline: '#33332f',
         'reference-line': '#a3a39d',
+        neutral: '#73736e',
         positive: '#26efc9',
         negative: '#e76e44',
         categorical: {
@@ -1162,7 +1169,6 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
             '+4': '#f1ccbc',
           },
         },
-        neutral: '#73736e',
         highlight: '#4c6cff',
       },
     },
@@ -1225,6 +1231,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       axis: { domain: '#3c3c37', 'title-weight': 500 },
       grid: '#33332f',
       baseline: '#a3a39d',
+      selection: { fill: '#73736e', 'fill-opacity': 0.15, stroke: '#a3a39d' },
       mark: { 'bar-radius': 2, 'line-width': 2, 'point-diameter': 6, 'point-opacity': 0.7 },
       legend: { 'gradient-length': 160 },
       padding: 4,
@@ -1602,6 +1609,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
         axis: '#1d1d1b',
         gridline: '#b7b6b0',
         'reference-line': '#1d1d1b',
+        neutral: '#6b6b66',
         positive: '#056306',
         negative: '#a3175a',
         categorical: {
@@ -1642,7 +1650,6 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
             '+4': '#762710',
           },
         },
-        neutral: '#6b6b66',
         highlight: '#1f3ea6',
       },
     },
@@ -1705,6 +1712,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       axis: { domain: '#1d1d1b', 'title-weight': 500 },
       grid: '#b7b6b0',
       baseline: '#1d1d1b',
+      selection: { fill: '#6b6b66', 'fill-opacity': 0.15, stroke: '#1d1d1b' },
       mark: { 'bar-radius': 2, 'line-width': 2, 'point-diameter': 6, 'point-opacity': 0.7 },
       legend: { 'gradient-length': 160 },
       padding: 4,

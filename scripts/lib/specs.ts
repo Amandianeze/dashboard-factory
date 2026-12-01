@@ -68,7 +68,9 @@ export function checkSpecFile(
   for (const [id, panel] of Object.entries(spec.panels)) {
     if (panel.renderer === 'vega-lite') {
       try {
-        compile(buildVegaLiteSpec(panel, (data[panel.dataset] ?? []).slice(0, 50)));
+        // Compiled as it runs: with the brush the runtime adds when it is an interaction source.
+        const brush = spec.interactions.find((x) => x.source === id)?.id;
+        compile(buildVegaLiteSpec(panel, (data[panel.dataset] ?? []).slice(0, 50), 'light', brush));
       } catch (e) {
         errors.push(`panels.${id}.spec: Vega-Lite compile failed: ${(e as Error).message}`);
       }

@@ -13,6 +13,8 @@ source:
   - src/renderers/vegaChartData.ts
   - src/renderers/PanelRenderer.tsx
   - src/renderers/VegaLiteChart.tsx
+  - src/renderers/VegaView.tsx
+  - src/renderers/vegaLiteSpec.ts
   - src/renderers/FlintChart.tsx
   - src/renderers/D3Chart.tsx
   - src/renderers/PlotlyChart.tsx
@@ -28,6 +30,9 @@ tokens:
     chart.padding,
     color.data.categorical.1,
     panel.status.text,
+    chart.selection.fill,
+    chart.selection.fill-opacity,
+    chart.selection.stroke,
   ]
 newTokens: []
 props: ./chart-panel.props.ts
@@ -74,9 +79,14 @@ ADR-002 picks for its family. **Use it** for any chart. **Don't use it** for a s
 
 ## Props and variants
 
-`ChartPanelProps { id, span, panel, dataset, rows, empty? }`. `panel.renderer` picks the adapter: `VegaLiteChart`,
+`ChartPanelProps { id, span, panel, dataset, rows, brush?, empty? }`. `panel.renderer` picks the adapter: `VegaLiteChart`,
 `FlintChart`, `D3Chart` (by `component` in `src/components/d3/charts.ts`), `PlotlyChart`. No
 visual variants; engine choice is the variant.
+
+`brush` (`PanelBrush { interval, value, onChange }`) is set by the dashboard when the panel is the
+source of an [interval interaction](../interactions/lld.md). Only Vega-Lite panels take it: the
+runtime adds an x interval param (no wheel zoom), draws `value` on every embed, and reports the
+brushed periods once per drag.
 
 ## States
 
@@ -86,6 +96,10 @@ visual variants; engine choice is the variant.
 - **Error:** frame error boundary; Vega compile errors surface there.
 - **Overflow:** legends wrap; heatmap keys sit beside the plot (Gate 2, decision 1).
 - Hover: engine tooltips. They are mouse-only; the table carries the same values for keyboards.
+- **Brushable** (interaction source): a crosshair cursor over the plot; drag along x to select.
+- **Selected:** the brush is drawn over the chosen periods, halfway to the points outside them.
+  It survives re-embeds (other filters, theme switches); Clear, a double-click or a click that
+  selects no point removes it. The chart itself is not filtered by its own brush.
 
 ## Token map
 
@@ -96,6 +110,7 @@ visual variants; engine choice is the variant.
 | Plot inset    | padding      | `chart.padding`, `chart.inset.*`                      |
 | Series        | colour       | `color.data.categorical.1–10` (via the engine themes) |
 | Status text   | colour       | `panel.status.text`                                   |
+| Brush         | fill, edge   | `chart.selection.fill`, `.fill-opacity`, `.stroke`    |
 
 Engines read these through `src/theme/generated/engines.ts`, never directly.
 
@@ -124,6 +139,10 @@ Where the rows come from: Vega-Lite and Flint from the compiled datasets the mar
 (`vegaChartData`), Plotly from its figure (`plotlyChartData`), D3 from the registry's required
 `chartData`, which shares the component's shaping function. If no single drawn dataset has every
 encoded field (concat, repeat), the table shows the panel's source rows and the summary says so.
+
+A brush is a pointer gesture, so the same range has a keyboard route: the filter bar's From/To
+inputs share its state, and a change is announced like any filter. The brush's shapes are hidden
+from assistive technology (`aria: false` on the compiled marks); its edge meets 3:1 on the panel.
 
 Limits: the summary states ranges, not trends or causes; put the point of the chart in
 `description`. Rule lines at a constant (`datum`) are not in the table. Series colours pass the

@@ -5,15 +5,25 @@ import {
   distinctValues,
   filterAnnouncement,
   groupAggregate,
+  brushToInterval,
   intervalExtent,
+  intervalToBrush,
+  nextPeriodStart,
   normalizeInterval,
   periodStart,
+  sameInterval,
   resolveIntervals,
   type IntervalFilter,
   type Row,
   trendSeries,
 } from '../../src/data/transforms';
 import { buildPlotlyFigure } from '../../src/renderers/plotlyFigure';
+import {
+  brushRange,
+  buildVegaLiteSpec,
+  hideBrushMarks,
+  withBrushRange,
+} from '../../src/renderers/vegaLiteSpec';
 import type { FilterSpec, PlotlyPanel } from '../../src/spec/types';
 
 const rows = [
@@ -268,5 +278,103 @@ describe('periodStart', () => {
     expect(periodStart(utc('2026-01-02'), 'week')).toBe(Date.UTC(2026, 0, 1));
     expect(periodStart(utc('2026-04-08'), 'month')).toBe(Date.UTC(2026, 3, 1));
     expect(periodStart(utc('2026-04-08'), 'day')).toBe(Date.UTC(2026, 3, 8));
+  });
+});
+
+describe('brushing (docs/interactions/lld.md §4)', () => {
+  const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+
+  it('finds the next UTC period, ending weeks at 1 January', () => {
+    expect(nextPeriodStart(day('2026-05-06'), 'week')).toBe(day('2026-05-10'));
+    expect(nextPeriodStart(day('2026-12-29'), 'week')).toBe(day('2027-01-01'));
+    expect(nextPeriodStart(day('2027-01-01'), 'week')).toBe(day('2027-01-03'));
+    expect(nextPeriodStart(day('2026-01-31') + 5, 'month')).toBe(day('2026-02-01'));
+    expect(nextPeriodStart(day('2026-05-06') + 9, 'day')).toBe(day('2026-05-07'));
+  });
+
+  it('turns a brushed range into the periods it covers', () => {
+    // 6 May (Wed) to 30 May (Sat): week starts 10, 17 and 24 May lie inside.
+    const brushed = [day('2026-05-06') + 3_600_000, day('2026-05-30')] as const;
+    expect(brushToInterval(brushed, 'week')).toEqual({
+      from: day('2026-05-10'),
+      to: day('2026-05-24'),
+    });
+    // Dragged right to left, and starting exactly on a period start.
+    expect(brushToInterval([day('2026-05-24'), day('2026-05-10')], 'week')).toEqual({
+      from: day('2026-05-10'),
+      to: day('2026-05-24'),
+    });
+    // Between two points: nothing selected.
+    expect(brushToInterval([day('2026-05-11'), day('2026-05-15')], 'week')).toBeUndefined();
+    // No period: the range as brushed.
+    expect(brushToInterval([7, 3])).toEqual({ from: 3, to: 7 });
+    expect(brushToInterval([NaN, 3])).toBeUndefined();
+  });
+
+  it('draws an interval halfway to its neighbours, and round-trips', () => {
+    const v = { from: day('2026-05-10'), to: day('2026-05-17') };
+    const [lo, hi] = intervalToBrush(v, 'week');
+    expect(lo).toBe(day('2026-05-06') + 12 * 3_600_000);
+    expect(hi).toBe(day('2026-05-20') + 12 * 3_600_000);
+    expect(brushToInterval([lo, hi], 'week')).toEqual(v);
+    expect(intervalToBrush({ from: 3, to: 7 })).toEqual([3, 7]);
+  });
+
+  it('compares ranges by value', () => {
+    expect(sameInterval(undefined, undefined)).toBe(true);
+    expect(sameInterval({ from: 1, to: 2 }, { from: 1, to: 2 })).toBe(true);
+    expect(sameInterval({ from: 1, to: 2 }, undefined)).toBe(false);
+    expect(sameInterval({ from: 1, to: 2 }, { from: 1, to: 3 })).toBe(false);
+  });
+
+  it('adds the brush param to a source panel, and draws a range into it', () => {
+    const panel = {
+      title: 'Trend',
+      dataset: 'sales',
+      kind: 'chart-panel',
+      renderer: 'vega-lite',
+      spec: {
+        mark: 'line',
+        encoding: {
+          x: { field: 'date', type: 'temporal' },
+          y: { field: 'v', type: 'quantitative' },
+        },
+      },
+    } as const;
+    const plain = buildVegaLiteSpec(panel, []);
+    expect('params' in plain).toBe(false);
+    const spec = buildVegaLiteSpec(panel, [], 'light', 'weeks');
+    expect((spec as { params: unknown[] }).params).toEqual([
+      { name: 'weeks', select: { type: 'interval', encodings: ['x'], zoom: false } },
+    ]);
+    const drawn = withBrushRange(spec, 'weeks', [1, 2]) as { params: { value: unknown }[] };
+    expect(drawn.params[0]!.value).toEqual({ x: [1, 2] });
+    expect(withBrushRange(spec, 'weeks', undefined)).toBe(spec);
+    expect(withBrushRange(plain, 'weeks', [1, 2])).toBe(plain);
+  });
+
+  it('hides the compiled brush marks from assistive technology', () => {
+    const vg = {
+      marks: [
+        { name: 'weeks_brush_bg', type: 'rect' },
+        { name: 'layer', type: 'group', marks: [{ name: 'weeks_brush', type: 'rect' }] },
+        { name: 'marks', type: 'line' },
+      ],
+    };
+    const out = hideBrushMarks(vg, 'weeks');
+    expect(out.marks).toEqual([
+      { name: 'weeks_brush_bg', type: 'rect', aria: false },
+      { name: 'layer', type: 'group', marks: [{ name: 'weeks_brush', type: 'rect', aria: false }] },
+      { name: 'marks', type: 'line' },
+    ]);
+    expect(vg.marks[0]).not.toHaveProperty('aria');
+  });
+
+  it('reads the range from a selection signal', () => {
+    expect(brushRange({ utcyearweek_date: [new Date(5), new Date(9)] })).toEqual([5, 9]);
+    expect(brushRange({ x: [1, 2] })).toEqual([1, 2]);
+    expect(brushRange({})).toBeUndefined();
+    expect(brushRange(null)).toBeUndefined();
+    expect(brushRange({ x: ['a', 'b'] })).toBeUndefined();
   });
 });

@@ -93,6 +93,7 @@ export const vegaLiteConfig: Record<ThemeName, Config> = {
     bar: { cornerRadiusEnd: 2 },
     point: { size: 28 },
     rule: { color: '#6b6b66' },
+    selection: { interval: { mark: { fill: '#8b8b85', fillOpacity: 0.15, stroke: '#6b6b66' } } },
   },
   dark: {
     background: 'transparent',
@@ -175,6 +176,7 @@ export const vegaLiteConfig: Record<ThemeName, Config> = {
     bar: { cornerRadiusEnd: 2 },
     point: { size: 28 },
     rule: { color: '#a3a39d' },
+    selection: { interval: { mark: { fill: '#73736e', fillOpacity: 0.15, stroke: '#a3a39d' } } },
   },
   hc: {
     background: 'transparent',
@@ -257,6 +259,7 @@ export const vegaLiteConfig: Record<ThemeName, Config> = {
     bar: { cornerRadiusEnd: 2 },
     point: { size: 28 },
     rule: { color: '#1d1d1b' },
+    selection: { interval: { mark: { fill: '#6b6b66', fillOpacity: 0.15, stroke: '#1d1d1b' } } },
   },
 };
 

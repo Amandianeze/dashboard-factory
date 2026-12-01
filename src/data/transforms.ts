@@ -78,6 +78,38 @@ export function normalizeInterval({ from, to }: IntervalValue, unit?: Period): I
   return unit ? { from: periodStart(lo, unit), to: periodStart(hi, unit) } : { from: lo, to: hi };
 }
 
+/** Equal ranges, or both absent. */
+export const sameInterval = (a?: IntervalValue, b?: IntervalValue): boolean =>
+  a === b || (!!a && !!b && a.from === b.from && a.to === b.to);
+
+/**
+ * A brushed range (data units, as the chart's x scale reports it) as the interval it selects:
+ * with a period, From becomes the first period start inside the brush and To the last, so the
+ * bounds name the points the brush covers. Undefined when the brush covers none of them.
+ */
+export function brushToInterval(
+  [a, b]: readonly [number, number],
+  unit?: Period,
+): IntervalValue | undefined {
+  const [lo, hi] = a <= b ? [a, b] : [b, a];
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return undefined;
+  if (!unit) return { from: lo, to: hi };
+  const start = periodStart(lo, unit);
+  const from = start === lo ? lo : nextPeriodStart(start, unit);
+  const to = periodStart(hi, unit);
+  return from <= to ? { from, to } : undefined;
+}
+
+/**
+ * The brush that draws an interval. With a period, it reaches halfway to the points outside the
+ * range, so the selected points sit inside it and their neighbours plainly don't.
+ */
+export function intervalToBrush(v: IntervalValue, unit?: Period): [number, number] {
+  if (!unit) return [v.from, v.to];
+  const before = periodStart(v.from - 1, unit);
+  return [v.from - (v.from - before) / 2, v.to + (nextPeriodStart(v.to, unit) - v.to) / 2];
+}
+
 /** [min, max] of an interval's keys over `rows`; undefined when no row has a value. */
 export function intervalExtent(rows: Row[], f: IntervalFilter): [number, number] | undefined {
   let lo = Infinity;
@@ -219,6 +251,15 @@ export function periodStart(t: number, unit: Period): number {
   const day = Date.UTC(y, d.getUTCMonth(), d.getUTCDate());
   if (unit === 'day') return day;
   return Math.max(day - d.getUTCDay() * DAY_MS, Date.UTC(y, 0, 1));
+}
+
+/** Start of the UTC period after the one holding `t` (a week also ends at 1 Jan). */
+export function nextPeriodStart(t: number, unit: Period): number {
+  const d = new Date(periodStart(t, unit));
+  const y = d.getUTCFullYear();
+  if (unit === 'month') return Date.UTC(y, d.getUTCMonth() + 1, 1);
+  if (unit === 'day') return d.getTime() + DAY_MS;
+  return Math.min(periodStart(d.getTime() + 7 * DAY_MS, 'week'), Date.UTC(y + 1, 0, 1));
 }
 
 /**

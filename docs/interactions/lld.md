@@ -1,6 +1,7 @@
 # Cross-panel interactions (brush → filter) — Low-Level Design (LLD)
 
-**Status:** Accepted (2026-11-30; decisions recorded in §9).
+**Status:** Accepted (2026-11-30; decisions recorded in §9). v1 built: PR 1 (#22) state and
+controls, PR 2 brushing.
 **References:**
 [Dashboard schema](../../src/spec/schema.ts) ·
 [Filter bar LLD](../lld/filter-bar.md) ·
@@ -132,6 +133,21 @@ The runtime adds the selection. Spec authors never write `params`.
   ref, so the brush itself never triggers a re-embed of its own chart.
 - `vegaChartData` (the chart's text alternative) is unchanged; the selection is described by the
   announcement and the filter bar.
+
+**As built (PR 2):**
+
+- The param is `select: { type: 'interval', encodings: ['x'], zoom: false }`: wheel zoom would
+  take the page's scroll whenever the pointer crosses the plot.
+- A brushed range becomes the periods it covers (`brushToInterval`): From is the first period
+  start inside it, To the last. A brush that covers no point clears the interaction and vanishes.
+- A stored range is drawn halfway to the neighbouring points (`intervalToBrush`), so the selected
+  points sit inside the brush and the excluded ones visibly don't; Vega-Lite's own test still
+  excludes those neighbours. A released brush snaps to the same place by setting its pixel
+  signal (`<id>_x`), not by re-embedding, so a later redraw doesn't move it.
+- `VegaLiteChart` remembers the last range the brush reported; a `value` equal to it is already
+  drawn, so only changes from elsewhere (typed bounds, Clear) re-embed the source.
+- The brush marks (`<id>_brush`, `<id>_brush_bg`) are compiled with `aria: false`: Vega gives them
+  an unlabelled `graphics-symbol` role, and the range is already in the From/To inputs.
 
 ### Plotly (deferred, §9.3)
 

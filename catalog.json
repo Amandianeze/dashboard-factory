@@ -1169,6 +1169,8 @@
         "src/renderers/vegaChartData.ts",
         "src/renderers/PanelRenderer.tsx",
         "src/renderers/VegaLiteChart.tsx",
+        "src/renderers/VegaView.tsx",
+        "src/renderers/vegaLiteSpec.ts",
         "src/renderers/FlintChart.tsx",
         "src/renderers/D3Chart.tsx",
         "src/renderers/PlotlyChart.tsx"
@@ -1183,7 +1185,10 @@
         "chart.grid",
         "chart.padding",
         "color.data.categorical.1",
-        "panel.status.text"
+        "panel.status.text",
+        "chart.selection.fill",
+        "chart.selection.fill-opacity",
+        "chart.selection.stroke"
       ],
       "newTokens": [],
       "props": "./chart-panel.props.ts",

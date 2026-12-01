@@ -14,7 +14,7 @@ import { PanelFrame } from './panel-frame';
 
 export type { ChartPanelProps };
 
-export function ChartPanel({ id, span, panel, dataset, rows, empty }: ChartPanelProps) {
+export function ChartPanel({ id, span, panel, dataset, rows, brush, empty }: ChartPanelProps) {
   const [showTable, setShowTable] = useState(false);
   // undefined until the engine draws; null when what it drew can't be read.
   const [drawn, setDrawn] = useState<ChartData | null>();
@@ -58,7 +58,13 @@ export function ChartPanel({ id, span, panel, dataset, rows, empty }: ChartPanel
             aria-describedby={summary ? `panel-${id}-summary` : undefined}
             className={cn('chart-fill', showTable && 'invisible')}
           >
-            <PanelRenderer panel={panel} dataset={dataset} rows={rows} onData={setDrawn} />
+            <PanelRenderer
+              panel={panel}
+              dataset={dataset}
+              rows={rows}
+              onData={setDrawn}
+              brush={brush}
+            />
           </div>
           {summary && (
             <p id={`panel-${id}-summary`} hidden>
