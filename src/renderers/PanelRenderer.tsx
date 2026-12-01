@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import type { PanelBrush } from '../../docs/lld/chart-panel.props';
 import type { OnChartData } from '../data/chartData';
 import type { Row } from '../data/transforms';
 import type { DatasetSpec, PanelSpec } from '../spec/types';
@@ -16,18 +17,21 @@ export function PanelRenderer({
   dataset,
   rows,
   onData,
+  brush,
 }: {
   panel: PanelSpec;
   dataset: DatasetSpec | undefined;
   rows: Row[];
   /** Charts report the rows they drew (chart-panel's table view and summary). */
   onData?: OnChartData;
+  /** The interaction this panel is the source of; only vega-lite panels can be brushed. */
+  brush?: PanelBrush;
 }) {
   switch (panel.renderer) {
     case 'kpi':
       return <KpiCard panel={panel} rows={rows} />;
     case 'vega-lite':
-      return <VegaLiteChart panel={panel} rows={rows} onData={onData} />;
+      return <VegaLiteChart panel={panel} rows={rows} onData={onData} brush={brush} />;
     case 'd3':
       return <D3Chart panel={panel} rows={rows} onData={onData} />;
     case 'plotly':

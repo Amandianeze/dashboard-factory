@@ -107,6 +107,16 @@ export function vegaLiteConfig(t: Lookup, f: Formats): Config {
     // Vega point size is an area in px².
     point: { size: Math.round(Math.PI * (t.num('chart.mark.point-diameter') / 2) ** 2) },
     rule: { color: t.color('chart.baseline') },
+    // The brush the runtime adds to an interaction source (src/renderers/vegaLiteSpec.ts).
+    selection: {
+      interval: {
+        mark: {
+          fill: t.color('chart.selection.fill'),
+          fillOpacity: t.num('chart.selection.fill-opacity'),
+          stroke: t.color('chart.selection.stroke'),
+        },
+      },
+    },
   };
 }
 

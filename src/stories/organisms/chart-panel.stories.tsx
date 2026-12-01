@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import preview from '../../../.storybook/preview';
 import type { ChartPanelSpec } from '../../../docs/lld/chart-panel.props';
 import { ChartPanel } from '../../components/panels/chart-panel';
 import { EmptyState } from '../../components/ui/empty-state';
+import { formatInterval, type IntervalFilter, type IntervalValue } from '../../data/transforms';
 import { PanelCell, salesDataset, salesRows } from '../fixtures';
 
 const base = { dataset: 'sales', kind: 'chart-panel' } as const;
@@ -134,4 +136,63 @@ export const Filtered = meta.story({
       />
     </PanelCell>
   ),
+});
+
+/** The source of an interval interaction (docs/interactions/lld.md): people brush its x axis. */
+const weeks: IntervalFilter = {
+  id: 'weeks',
+  label: 'Weeks',
+  field: 'date',
+  fieldType: 'temporal',
+  unit: 'week',
+  source: 'brushable',
+  dataset: 'sales',
+  appliesTo: [],
+};
+const weekly: ChartPanelSpec = {
+  ...base,
+  title: 'Weekly revenue by region',
+  renderer: 'vega-lite',
+  spec: {
+    mark: 'line',
+    encoding: {
+      x: { field: 'date', timeUnit: 'utcyearweek', type: 'temporal', title: null },
+      y: { field: 'revenue', type: 'quantitative', aggregate: 'sum', title: 'Revenue' },
+      color: { field: 'region', type: 'nominal', title: null },
+    },
+  },
+};
+
+function Brushable({ initial }: { initial?: IntervalValue }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <PanelCell>
+      <ChartPanel
+        id="brushable"
+        span={12}
+        panel={weekly}
+        dataset={salesDataset}
+        rows={salesRows}
+        brush={{ interval: weeks, value, onChange: setValue }}
+      />
+      <output data-testid="range">{value ? formatInterval(value, weeks) : 'All weeks'}</output>
+    </PanelCell>
+  );
+}
+
+/** A range set elsewhere (the filter bar's From/To) is drawn; a click on the plot clears it. */
+export const Brushed = meta.story({
+  render: () => <Brushable initial={{ from: Date.UTC(2026, 0, 4), to: Date.UTC(2026, 0, 11) }} />,
+  play: async ({ canvasElement }) => {
+    await drawn({ canvasElement });
+    const svg = canvasElement.querySelector('svg')!;
+    await expect(getComputedStyle(svg).cursor).toBe('crosshair');
+    const brush = () => canvasElement.querySelector('.weeks_brush path')?.getBoundingClientRect();
+    await waitFor(() => expect(brush()?.width).toBeGreaterThan(10));
+    const range = within(canvasElement).getByTestId('range');
+    await expect(range).toHaveTextContent('4 Jan 2026 – 11 Jan 2026');
+
+    await userEvent.dblClick(svg);
+    await waitFor(() => expect(range).toHaveTextContent('All weeks'));
+  },
 });

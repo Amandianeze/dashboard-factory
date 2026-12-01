@@ -92,6 +92,10 @@ The source's x `timeUnit` must be absent, `utcyearmonthdate`, `utcyearweek` or `
 Rows match when their value, floored to that period, lies in the range (as Vega-Lite tests a
 brush).
 
+At runtime people drag across the source to brush it. The runtime adds the brush param, keeps
+the brush through other filters, and styles it from the `chart.selection.*` tokens, so the spec
+only declares the interaction. `spec:validate` compiles the source with that param.
+
 ## Validation errors you will see
 
 - `field "x" is not declared in dataset "y"` → add it to `datasets.y.fields` (check the fixture has it) or fix the typo.

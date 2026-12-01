@@ -2,12 +2,14 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import {
   applyFilters,
   filterAnnouncement,
+  isInterval,
   resolveIntervals,
   type FilterState,
   type IntervalFilter,
 } from '../data/transforms';
 import { useDatasets } from '../data/useDatasets';
 import { PanelRenderer } from '../renderers/PanelRenderer';
+import type { PanelBrush } from '../../docs/lld/chart-panel.props';
 import type { DashboardTemplateProps } from '../../docs/lld/dashboard-template.props';
 import { ChartPanel } from '../components/panels/chart-panel';
 import { PanelFrame } from '../components/panels/panel-frame';
@@ -29,6 +31,25 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
   const changeFilters = (next: FilterState) => {
     setFilterState(next);
     setFiltersChanged(true);
+  };
+  /** The brush on an interaction's source panel; it reads and writes the bar's From/To state. */
+  const brushFor = (panelId: string): PanelBrush | undefined => {
+    const interval = intervals.find((f) => f.source === panelId);
+    if (!interval) return undefined;
+    const value = filterState[interval.id];
+    return {
+      interval,
+      value: isInterval(value) ? value : undefined,
+      onChange: (range) => {
+        setFilterState((prev) => {
+          const next = { ...prev };
+          if (range) next[interval.id] = range;
+          else delete next[interval.id];
+          return next;
+        });
+        setFiltersChanged(true);
+      },
+    };
   };
 
   const panelRows = useMemo(() => {
@@ -113,7 +134,9 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
                 const noRows = (
                   <NoRows
                     filtered={(datasets.data[panel.dataset] ?? []).length > 0}
-                    onClear={() => changeFilters(clearFor(id, spec.filters, intervals, filterState))}
+                    onClear={() =>
+                      changeFilters(clearFor(id, spec.filters, intervals, filterState))
+                    }
                   />
                 );
                 if (panel.renderer !== 'kpi' && panel.renderer !== 'table')
@@ -125,6 +148,7 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
                       panel={panel}
                       dataset={spec.datasets[panel.dataset]}
                       rows={rowsShown}
+                      brush={brushFor(id)}
                       empty={noRows}
                     />
                   );
