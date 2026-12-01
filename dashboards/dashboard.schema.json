@@ -197,6 +197,54 @@
           },
           "default": []
         },
+        "interactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]*$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "interval"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]*$"
+              },
+              "field": {
+                "type": "string",
+                "minLength": 1
+              },
+              "appliesTo": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]*$"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "type",
+              "source",
+              "field",
+              "appliesTo"
+            ],
+            "additionalProperties": false
+          },
+          "default": []
+        },
         "layout": {
           "type": "object",
           "properties": {

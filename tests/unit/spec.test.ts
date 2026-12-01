@@ -87,4 +87,58 @@ describe('cross-reference validation', () => {
     s.panels.revenue_total.field = 'region';
     expect(errorsFor(s).join('\n')).toMatch(/needs a quantitative field/);
   });
+
+  describe('interactions', () => {
+    const withInteraction = (patch: Record<string, unknown> = {}) => {
+      const s = example();
+      s.interactions = [{ ...s.interactions[0], ...patch }];
+      return s;
+    };
+    const errs = (s: unknown) => errorsFor(s).join('\n');
+
+    it('accepts the revenue-overview week brush', () => {
+      expect(errorsFor(withInteraction())).toEqual([]);
+    });
+    it('rejects an id shared with a filter', () => {
+      expect(errs(withInteraction({ id: 'region' }))).toMatch(
+        /duplicate filter or interaction id "region"/,
+      );
+    });
+    it('rejects a source that is not a vega-lite panel', () => {
+      expect(errs(withInteraction({ source: 'heatmap' }))).toMatch(
+        /panel "heatmap" \(flint\) can't be an interaction source/,
+      );
+      expect(errs(withInteraction({ source: 'nope' }))).toMatch(/unknown panel "nope"/);
+    });
+    it('rejects a field that is undeclared, categorical, or not the x field', () => {
+      expect(errs(withInteraction({ field: 'week' }))).toMatch(/field "week" is not declared/);
+      expect(errs(withInteraction({ field: 'region' }))).toMatch(
+        /interval field "region" must be temporal or quantitative/,
+      );
+      expect(errs(withInteraction({ field: 'revenue' }))).toMatch(
+        /"revenue" is not the x field of panel "trend"/,
+      );
+    });
+    it('rejects composite views, author params and local time units on the source', () => {
+      let s = withInteraction();
+      s.panels.trend.spec = { layer: [s.panels.trend.spec] };
+      expect(errs(s)).toMatch(/composite view \(layer\)/);
+      s = withInteraction();
+      s.panels.trend.spec.params = [{ name: 'p', select: 'point' }];
+      expect(errs(s)).toMatch(/declares its own params/);
+      s = withInteraction();
+      s.panels.trend.spec.encoding.x.timeUnit = 'yearweek';
+      expect(errs(s)).toMatch(/x timeUnit "yearweek" can't be brushed/);
+    });
+    it('rejects targets that are unknown, the source itself, or on another dataset', () => {
+      expect(errs(withInteraction({ appliesTo: ['nope'] }))).toMatch(/unknown panel "nope"/);
+      expect(errs(withInteraction({ appliesTo: ['trend'] }))).toMatch(
+        /panel "trend" is the source; a chart doesn't filter itself/,
+      );
+      const s = withInteraction();
+      s.datasets.other = { ...s.datasets.sales };
+      s.panels.heatmap.dataset = 'other';
+      expect(errs(s)).toMatch(/panel "heatmap" uses dataset "other", not "sales"/);
+    });
+  });
 });

@@ -5,7 +5,12 @@ import {
   distinctValues,
   filterAnnouncement,
   groupAggregate,
+  intervalExtent,
+  normalizeInterval,
   periodStart,
+  resolveIntervals,
+  type IntervalFilter,
+  type Row,
   trendSeries,
 } from '../../src/data/transforms';
 import { buildPlotlyFigure } from '../../src/renderers/plotlyFigure';
@@ -36,6 +41,77 @@ describe('applyFilters', () => {
   });
 });
 
+describe('interval interactions', () => {
+  const day = (s: string) => Date.parse(`${s}T00:00:00Z`);
+  const sales: Row[] = [
+    { date: '2026-01-02', revenue: 1 }, // week of Thu 1 Jan (split at the year)
+    { date: '2026-01-05', revenue: 2 }, // week of Sun 4 Jan
+    { date: '2026-01-10', revenue: 4 }, // week of Sun 4 Jan
+    { date: '2026-01-13', revenue: 8 }, // week of Sun 11 Jan
+    { date: null, revenue: 16 },
+  ];
+  const weeks: IntervalFilter = {
+    id: 'weeks',
+    label: 'Weeks',
+    field: 'date',
+    fieldType: 'temporal',
+    unit: 'week',
+    source: 'trend',
+    dataset: 'sales',
+    appliesTo: ['p1'],
+  };
+  const revenue = (rs: Row[]) => rs.map((r) => r.revenue);
+
+  it('keeps rows whose period start lies in the range, as a Vega-Lite brush tests them', () => {
+    // A brush from Wed 7 Jan covers the week of 11 Jan's point but not the week of 4 Jan's.
+    const state = { weeks: { from: day('2026-01-07'), to: day('2026-01-20') } };
+    expect(revenue(applyFilters(sales, 'p1', [], state, [weeks]))).toEqual([8]);
+    expect(applyFilters(sales, 'p2', [], state, [weeks])).toBe(sales);
+  });
+  it('floors typed bounds to whole periods, in order', () => {
+    const typed = normalizeInterval({ from: day('2026-01-13'), to: day('2026-01-07') }, 'week');
+    expect(typed).toEqual({ from: day('2026-01-04'), to: day('2026-01-11') });
+    expect(revenue(applyFilters(sales, 'p1', [], { weeks: typed }, [weeks]))).toEqual([2, 4, 8]);
+    expect(normalizeInterval({ from: 9, to: 3 })).toEqual({ from: 3, to: 9 });
+  });
+  it('combines with filters and ignores a filter id that holds a range', () => {
+    const rows = sales.map((r, i) => ({ ...r, region: i % 2 ? 'North' : 'South' }));
+    const state = { region: ['North'], weeks: { from: day('2026-01-04'), to: day('2026-01-04') } };
+    expect(revenue(applyFilters(rows, 'p1', [regionFilter], state, [weeks]))).toEqual([2]);
+  });
+  it('reports the extent of the floored values, skipping missing ones', () => {
+    expect(intervalExtent(sales, weeks)).toEqual([day('2026-01-01'), day('2026-01-11')]);
+    expect(intervalExtent([], weeks)).toBeUndefined();
+  });
+  it('resolves the period from the source x timeUnit', () => {
+    const spec = {
+      datasets: { sales: { source: 'fixture', path: 'x.json', fields: { date: 'temporal' } } },
+      panels: {
+        trend: {
+          title: 't',
+          kind: 'chart-panel',
+          dataset: 'sales',
+          renderer: 'vega-lite',
+          spec: { mark: 'line', encoding: { x: { field: 'date', timeUnit: 'utcyearmonth' } } },
+        },
+      },
+      interactions: [
+        {
+          id: 'm',
+          label: 'Months',
+          type: 'interval',
+          source: 'trend',
+          field: 'date',
+          appliesTo: ['p'],
+        },
+      ],
+    } as unknown as Parameters<typeof resolveIntervals>[0];
+    expect(resolveIntervals(spec)).toEqual([
+      expect.objectContaining({ id: 'm', unit: 'month', fieldType: 'temporal', dataset: 'sales' }),
+    ]);
+  });
+});
+
 describe('filterAnnouncement', () => {
   const productFilter: FilterSpec = { ...regionFilter, id: 'product', label: 'Product' };
   it('names the selection in force', () => {
@@ -52,6 +128,13 @@ describe('filterAnnouncement', () => {
       'Filtered by Region: East. 1 panel has no matching data.',
     );
     expect(filterAnnouncement([regionFilter], { region: ['East'] }, 3)).toMatch(/3 panels have/);
+  });
+  it('names an active range with readable bounds', () => {
+    const weeks = { id: 'weeks', label: 'Weeks', fieldType: 'temporal' } as IntervalFilter;
+    const state = { weeks: { from: Date.UTC(2026, 0, 4), to: Date.UTC(2026, 1, 1) } };
+    expect(filterAnnouncement([regionFilter], state, 0, [weeks])).toBe(
+      'Filtered by Weeks: 4 Jan 2026 – 1 Feb 2026.',
+    );
   });
   it('says when everything is cleared', () => {
     expect(filterAnnouncement([regionFilter], { region: [] }, 0)).toBe(
@@ -184,5 +267,6 @@ describe('periodStart', () => {
     expect(periodStart(utc('2026-04-08'), 'week')).toBe(Date.UTC(2026, 3, 5));
     expect(periodStart(utc('2026-01-02'), 'week')).toBe(Date.UTC(2026, 0, 1));
     expect(periodStart(utc('2026-04-08'), 'month')).toBe(Date.UTC(2026, 3, 1));
+    expect(periodStart(utc('2026-04-08'), 'day')).toBe(Date.UTC(2026, 3, 8));
   });
 });

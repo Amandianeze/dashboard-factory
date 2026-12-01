@@ -1,5 +1,11 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import { applyFilters, filterAnnouncement, type FilterState } from '../data/transforms';
+import {
+  applyFilters,
+  filterAnnouncement,
+  resolveIntervals,
+  type FilterState,
+  type IntervalFilter,
+} from '../data/transforms';
 import { useDatasets } from '../data/useDatasets';
 import { PanelRenderer } from '../renderers/PanelRenderer';
 import type { DashboardTemplateProps } from '../../docs/lld/dashboard-template.props';
@@ -16,6 +22,7 @@ export type { DashboardTemplateProps };
 
 export function DashboardView({ spec, actions }: DashboardTemplateProps) {
   const datasets = useDatasets(spec.datasets);
+  const intervals = useMemo(() => resolveIntervals(spec), [spec]);
   const [filterState, setFilterState] = useState<FilterState>({});
   // Silent until the first change: on load the page itself is the news.
   const [filtersChanged, setFiltersChanged] = useState(false);
@@ -29,16 +36,17 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
     return Object.fromEntries(
       Object.entries(spec.panels).map(([id, p]) => [
         id,
-        applyFilters(datasets.data[p.dataset] ?? [], id, spec.filters, filterState),
+        applyFilters(datasets.data[p.dataset] ?? [], id, spec.filters, filterState, intervals),
       ]),
     );
-  }, [datasets, spec, filterState]);
+  }, [datasets, spec, filterState, intervals]);
 
   const announcement = filtersChanged
     ? filterAnnouncement(
         spec.filters,
         filterState,
         Object.values(panelRows).filter((rows) => rows.length === 0).length,
+        intervals,
       )
     : '';
 
@@ -54,6 +62,7 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
           {/* The page keeps its final shape while data loads, so nothing moves when it arrives. */}
           <FilterBar
             filters={spec.filters}
+            intervals={intervals}
             data={{}}
             state={filterState}
             onChange={changeFilters}
@@ -88,6 +97,7 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
         <>
           <FilterBar
             filters={spec.filters}
+            intervals={intervals}
             data={datasets.data}
             state={filterState}
             onChange={changeFilters}
@@ -103,7 +113,7 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
                 const noRows = (
                   <NoRows
                     filtered={(datasets.data[panel.dataset] ?? []).length > 0}
-                    onClear={() => changeFilters(clearFor(id, spec.filters, filterState))}
+                    onClear={() => changeFilters(clearFor(id, spec.filters, intervals, filterState))}
                   />
                 );
                 if (panel.renderer !== 'kpi' && panel.renderer !== 'table')
@@ -153,14 +163,15 @@ const SKELETON: Partial<Record<PanelSpec['renderer'], SkeletonProps['variant']>>
   table: 'table',
 };
 
-/** Filter state with every filter that applies to `panelId` cleared. */
+/** Filter state with every filter and range that applies to `panelId` cleared. */
 function clearFor(
   panelId: string,
   filters: DashboardTemplateProps['spec']['filters'],
+  intervals: IntervalFilter[],
   state: FilterState,
 ): FilterState {
   const next = { ...state };
-  for (const f of filters) if (f.appliesTo.includes(panelId)) delete next[f.id];
+  for (const f of [...filters, ...intervals]) if (f.appliesTo.includes(panelId)) delete next[f.id];
   return next;
 }
 
