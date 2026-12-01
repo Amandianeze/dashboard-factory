@@ -1,7 +1,7 @@
 ---
 id: delta-indicator
 name: Delta indicator
-summary: Direction glyph plus signed change, coloured positive or negative.
+summary: Direction arrow plus signed change, coloured positive or negative.
 atomicLevel: atom
 biLevel: object
 status: beta
@@ -45,7 +45,14 @@ a table. **Don't use it** for the value itself (formatted-value).
 ## Anatomy
 
 ```
-① ▲  ② +2.10%       ① ▼  ② −23.59       ① ●  ② 0.00
+① ↑  ② +2.10%       ① ↓  ② −23.59       ① →  ② 0.00
+```
+
+① [icon](icon.md) `ArrowUp` / `ArrowDown` / `ArrowRight` (md), coloured with the text. ② the
+signed value.
+
+```
+— (missing: em dash, no icon)
 ```
 
 ## Props and variants
@@ -55,7 +62,7 @@ a table. **Don't use it** for the value itself (formatted-value).
 
 ## States
 
-Positive, negative, zero (neutral glyph and colour), missing (em dash). Not interactive.
+Positive, negative, zero (right arrow, neutral colour), missing (em dash). Not interactive.
 
 ## Token map
 
@@ -68,7 +75,7 @@ Positive, negative, zero (neutral glyph and colour), missing (em dash). Not inte
 
 ## Data binding and formatting
 
-Signed d3-format (`+,.2f`, `+.2%`); the glyph comes from the sign, the colour from sign ×
+Signed d3-format (`+,.2f`, `+.2%`); the arrow comes from the sign, the colour from sign ×
 polarity. Uses the U+2212 minus from d3-format.
 
 ## Responsive and density
@@ -77,7 +84,7 @@ Inline; no change.
 
 ## Accessibility
 
-Glyph and sign carry direction without colour (WCAG 1.4.1). The glyph is `aria-hidden`; the sr
+Arrow and sign carry direction without colour (WCAG 1.4.1). The arrow is decorative (`aria-hidden`); the sr
 text spells "up" / "down" and the comparison.
 
 ## Motion
@@ -86,11 +93,12 @@ None.
 
 ## Dependencies and bundle
 
-`d3-format`.
+`d3-format`; [icon](icon.md) for the three Lucide arrows (an atom using an atom, so not in
+`composes`).
 
 ## Test plan
 
-- **unit:** glyph, colour role and sr text for each sign × polarity; missing → dash.
+- **unit:** arrow, colour role and sr text for each sign × polarity; missing → dash.
 - **visual:** light/dark/hc. **break-ui:** 10⁹ change, −0.
 
 ## Open questions

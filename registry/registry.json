@@ -122,6 +122,7 @@
         "clsx@2.1.1",
         "d3@7.9.0",
         "flint-chart@1.0.1",
+        "lucide-react@1.77.0",
         "plotly.js-basic-dist-min@4.2.0",
         "tailwind-merge@3.7.1",
         "vega-embed@7.3.0",
@@ -164,6 +165,11 @@
           "path": "docs/lld/formatted-value.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/formatted-value.props.ts"
+        },
+        {
+          "path": "docs/lld/icon.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/icon.props.ts"
         },
         {
           "path": "docs/lld/kpi-card.props.ts",
@@ -254,6 +260,11 @@
           "path": "src/components/ui/formatted-value.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/formatted-value.tsx"
+        },
+        {
+          "path": "src/components/ui/icon.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/icon.tsx"
         },
         {
           "path": "src/components/ui/tooltip.tsx",
@@ -395,6 +406,7 @@
         "clsx@2.1.1",
         "d3@7.9.0",
         "flint-chart@1.0.1",
+        "lucide-react@1.77.0",
         "plotly.js-basic-dist-min@4.2.0",
         "tailwind-merge@3.7.1",
         "vega-embed@7.3.0",
@@ -452,6 +464,11 @@
           "path": "docs/lld/formatted-value.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/formatted-value.props.ts"
+        },
+        {
+          "path": "docs/lld/icon.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/icon.props.ts"
         },
         {
           "path": "docs/lld/kpi-card.props.ts",
@@ -562,6 +579,11 @@
           "path": "src/components/ui/formatted-value.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/formatted-value.tsx"
+        },
+        {
+          "path": "src/components/ui/icon.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/icon.tsx"
         },
         {
           "path": "src/components/ui/select.tsx",
@@ -733,6 +755,7 @@
         "clsx@2.1.1",
         "d3@7.9.0",
         "flint-chart@1.0.1",
+        "lucide-react@1.77.0",
         "plotly.js-basic-dist-min@4.2.0",
         "tailwind-merge@3.7.1",
         "vega-embed@7.3.0",
@@ -770,6 +793,11 @@
           "path": "docs/lld/formatted-value.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/formatted-value.props.ts"
+        },
+        {
+          "path": "docs/lld/icon.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/icon.props.ts"
         },
         {
           "path": "docs/lld/kpi-card.props.ts",
@@ -840,6 +868,11 @@
           "path": "src/components/ui/formatted-value.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/formatted-value.tsx"
+        },
+        {
+          "path": "src/components/ui/icon.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/icon.tsx"
         },
         {
           "path": "src/data/chartData.ts",
@@ -969,8 +1002,8 @@
       "name": "delta-indicator",
       "type": "registry:ui",
       "title": "Delta indicator",
-      "description": "Direction glyph plus signed change, coloured positive or negative.",
-      "dependencies": ["clsx@2.1.1", "d3@7.9.0", "tailwind-merge@3.7.1"],
+      "description": "Direction arrow plus signed change, coloured positive or negative.",
+      "dependencies": ["clsx@2.1.1", "d3@7.9.0", "lucide-react@1.77.0", "tailwind-merge@3.7.1"],
       "devDependencies": ["@types/d3@7.4.3"],
       "registryDependencies": ["@factory/theme"],
       "files": [
@@ -985,6 +1018,11 @@
           "target": "~/factory/docs/lld/formatted-value.props.ts"
         },
         {
+          "path": "docs/lld/icon.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/icon.props.ts"
+        },
+        {
           "path": "src/components/ui/delta-indicator.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/delta-indicator.tsx"
@@ -993,6 +1031,11 @@
           "path": "src/components/ui/formatted-value.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/formatted-value.tsx"
+        },
+        {
+          "path": "src/components/ui/icon.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/icon.tsx"
         },
         { "path": "src/lib/cn.ts", "type": "registry:file", "target": "~/factory/src/lib/cn.ts" }
       ],
@@ -1231,7 +1274,13 @@
       "type": "registry:ui",
       "title": "Formatted value",
       "description": "A number formatted from a format token, in tabular numerals; an em dash when missing.",
-      "dependencies": ["clsx@2.1.1", "d3@7.9.0", "tailwind-merge@3.7.1", "zod@3.25.76"],
+      "dependencies": [
+        "clsx@2.1.1",
+        "d3@7.9.0",
+        "lucide-react@1.77.0",
+        "tailwind-merge@3.7.1",
+        "zod@3.25.76"
+      ],
       "devDependencies": ["@types/d3@7.4.3"],
       "registryDependencies": ["@factory/theme"],
       "files": [
@@ -1254,6 +1303,11 @@
           "path": "docs/lld/formatted-value.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/formatted-value.props.ts"
+        },
+        {
+          "path": "docs/lld/icon.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/icon.props.ts"
         },
         {
           "path": "docs/lld/kpi-card.props.ts",
@@ -1289,6 +1343,11 @@
           "path": "src/components/ui/formatted-value.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/formatted-value.tsx"
+        },
+        {
+          "path": "src/components/ui/icon.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/icon.tsx"
         },
         {
           "path": "src/data/transforms.ts",
@@ -1400,7 +1459,13 @@
       "type": "registry:block",
       "title": "KPI card",
       "description": "One headline number in a panel.",
-      "dependencies": ["clsx@2.1.1", "d3@7.9.0", "tailwind-merge@3.7.1", "zod@3.25.76"],
+      "dependencies": [
+        "clsx@2.1.1",
+        "d3@7.9.0",
+        "lucide-react@1.77.0",
+        "tailwind-merge@3.7.1",
+        "zod@3.25.76"
+      ],
       "devDependencies": ["@types/d3@7.4.3"],
       "registryDependencies": ["@factory/theme"],
       "files": [
@@ -1423,6 +1488,11 @@
           "path": "docs/lld/formatted-value.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/formatted-value.props.ts"
+        },
+        {
+          "path": "docs/lld/icon.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/icon.props.ts"
         },
         {
           "path": "docs/lld/kpi-card.props.ts",
@@ -1458,6 +1528,11 @@
           "path": "src/components/ui/formatted-value.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/formatted-value.tsx"
+        },
+        {
+          "path": "src/components/ui/icon.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/icon.tsx"
         },
         {
           "path": "src/data/transforms.ts",
@@ -1513,7 +1588,13 @@
       "type": "registry:ui",
       "title": "KPI value with delta",
       "description": "A current value with its change against a comparison period.",
-      "dependencies": ["clsx@2.1.1", "d3@7.9.0", "tailwind-merge@3.7.1", "zod@3.25.76"],
+      "dependencies": [
+        "clsx@2.1.1",
+        "d3@7.9.0",
+        "lucide-react@1.77.0",
+        "tailwind-merge@3.7.1",
+        "zod@3.25.76"
+      ],
       "devDependencies": ["@types/d3@7.4.3"],
       "registryDependencies": ["@factory/theme"],
       "files": [
@@ -1526,6 +1607,11 @@
           "path": "docs/lld/formatted-value.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/formatted-value.props.ts"
+        },
+        {
+          "path": "docs/lld/icon.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/icon.props.ts"
         },
         {
           "path": "docs/lld/kpi-value.props.ts",
@@ -1546,6 +1632,11 @@
           "path": "src/components/ui/formatted-value.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/formatted-value.tsx"
+        },
+        {
+          "path": "src/components/ui/icon.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/icon.tsx"
         },
         { "path": "src/lib/cn.ts", "type": "registry:file", "target": "~/factory/src/lib/cn.ts" },
         {
@@ -1654,6 +1745,7 @@
         "clsx@2.1.1",
         "d3@7.9.0",
         "flint-chart@1.0.1",
+        "lucide-react@1.77.0",
         "plotly.js-basic-dist-min@4.2.0",
         "tailwind-merge@3.7.1",
         "vega-embed@7.3.0",
@@ -1691,6 +1783,11 @@
           "path": "docs/lld/formatted-value.props.ts",
           "type": "registry:file",
           "target": "~/factory/docs/lld/formatted-value.props.ts"
+        },
+        {
+          "path": "docs/lld/icon.props.ts",
+          "type": "registry:file",
+          "target": "~/factory/docs/lld/icon.props.ts"
         },
         {
           "path": "docs/lld/kpi-card.props.ts",
@@ -1776,6 +1873,11 @@
           "path": "src/components/ui/formatted-value.tsx",
           "type": "registry:file",
           "target": "~/factory/src/components/ui/formatted-value.tsx"
+        },
+        {
+          "path": "src/components/ui/icon.tsx",
+          "type": "registry:file",
+          "target": "~/factory/src/components/ui/icon.tsx"
         },
         {
           "path": "src/components/ui/tooltip.tsx",

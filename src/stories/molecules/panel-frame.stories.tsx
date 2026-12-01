@@ -27,7 +27,7 @@ export const Default = meta.story({
   },
 });
 
-/** The description is on a focusable ⓘ button with a Tooltip, not in title= (Gate 3, #3). */
+/** The description is on a focusable info button with a Tooltip, not in title= (Gate 3, #3). */
 export const WithDescription = meta.story({
   args: {
     children: 'Panel body',

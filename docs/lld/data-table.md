@@ -12,6 +12,7 @@ composes:
   - badge
   - empty-state
   - button
+  - icon
 panel:
   renderers:
     - table
@@ -72,7 +73,7 @@ several measures, and drill-down. **Don't use it** when the shape matters more t
 ```
 caption: ① Orders by status
 ┌ ② header (sortable) ┬──────────┬────────────┐
-│ Order               │ Status   │    Revenue ▼│
+│ Order               │ Status   │    Revenue ↓│
 ├─────────────────────┼──────────┼────────────┤
 │ #1042               │ (Shipped)│   $1,230.00 │  ③ rows: badge, formatted-value
 └─────────────────────┴──────────┴────────────┘
@@ -87,7 +88,9 @@ caption: ① Orders by status
 
 ## States
 
-Default; hover row; focused header; sorted asc/desc; loading (Skeleton `table`); empty / filtered
+Default; hover row; focused header; sorted asc/desc (header [icon](icon.md) `ArrowUp` /
+`ArrowDown` at sm, `ArrowUpDown` when unsorted, in `table.sort.icon`; decorative, `aria-sort`
+carries the state); loading (Skeleton `table`); empty / filtered
 / error (EmptyState); overflow: horizontal scroll inside a focusable region; > `limit` rows
 behind "Show all"; > 500 rows virtualised.
 

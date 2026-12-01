@@ -9,6 +9,7 @@ renderEngine: react
 composes:
   - tooltip
   - button
+  - icon
 source:
   - src/components/panels/panel-frame.tsx
   - src/renderers/PanelRenderer.tsx
@@ -59,7 +60,7 @@ for navigation cards (Gate 3 deprecation 1 → [nav-card](nav-card.md)) or for n
 
 ```
 ┌ section.panel (span n, data-kind) ──┐
-│ ① h2 title ② ⓘ description  ④ actions │
+│ ① h2 title ② (i) description  ④ actions │
 │ ③ body (flex 1) ← error boundary    │
 └─────────────────────────────────────┘
 ```
@@ -75,7 +76,7 @@ for navigation cards (Gate 3 deprecation 1 → [nav-card](nav-card.md)) or for n
 - **Loading:** `busy` sets `aria-busy="true"`; the body holds a [skeleton](skeleton.md).
 - **Error:** the boundary prints "Panel failed to render: …" in `panel.status.error`
   (→ empty-state `error` with a Retry).
-- **Description:** today `title=` on the h2, mouse-only (Gate 3 deprecation 3 → Tooltip on an ⓘ button).
+- **Description:** today `title=` on the h2, mouse-only (Gate 3 deprecation 3 → Tooltip on a button holding an [icon](icon.md) `Info`).
 - Hover, focus, disabled: n/a.
 
 ## Token map
@@ -99,7 +100,8 @@ None.
 ## Accessibility
 
 `section` with `aria-labelledby` the h2, so each panel is a named region. The description moves to
-a Tooltip on a focusable ⓘ button (WCAG 1.4.13, 2.1.1).
+a Tooltip on a focusable button (WCAG 1.4.13, 2.1.1); the `Info` icon is decorative and the
+button is named "About {title}".
 
 ## Motion
 

@@ -1,6 +1,8 @@
+import { Info } from 'lucide-react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import preview from '../../../.storybook/preview';
 import { Button } from '../../components/ui/button';
+import { Icon } from '../../components/ui/icon';
 import { Tooltip } from '../../components/ui/tooltip';
 
 const meta = preview.meta({
@@ -10,7 +12,7 @@ const meta = preview.meta({
     content: 'Revenue after refunds, in US dollars.',
     children: (
       <Button variant="ghost" size="sm" aria-label="About revenue">
-        ⓘ
+        <Icon icon={Info} />
       </Button>
     ),
   },
@@ -61,12 +63,12 @@ export const AdjacentOpensInstantly = meta.story({
     <div className="flex gap-(--space-inline-sm)">
       <Tooltip content="Revenue after refunds.">
         <Button variant="ghost" size="sm" aria-label="About revenue">
-          ⓘ
+          <Icon icon={Info} />
         </Button>
       </Tooltip>
       <Tooltip content="Orders shipped.">
         <Button variant="ghost" size="sm" aria-label="About orders">
-          ⓘ
+          <Icon icon={Info} />
         </Button>
       </Tooltip>
     </div>
