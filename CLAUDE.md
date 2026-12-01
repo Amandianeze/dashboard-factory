@@ -128,5 +128,5 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   point (click-to-pick) selections. (Phases 0–6, Gate 5a chart text alternatives, the Power BI
   importer, the P2 catalog gaps, and brush → filter v1 (`docs/interactions/lld.md`) are complete.)
 - Factory Phase 3: semantic layer + typed API; `source: api` datasets; metric catalog exposed over MCP.
-- Factory Phase 4 (in progress, `docs/factory/phase-4.md`): briefs, `factory:run` and telemetry
-  are built; the `factory.yml` dispatch workflow is next.
+- Factory Phase 4 (in progress, `docs/factory/phase-4.md`): briefs, `factory:run`, telemetry and
+  the manual `factory.yml` workflow are built; first real runs, then the ADR-002 revisit.

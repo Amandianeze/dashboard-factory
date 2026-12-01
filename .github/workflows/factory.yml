@@ -1,0 +1,200 @@
+# Factory runs (docs/factory/phase-4.md §5): committed briefs through /new-dashboard, headless, in
+# the same container as CI, then graded by `npm run factory:run`. Manual only: each run spends API
+# money (capped per brief). The Claude job has a read-only token; the opt-in draft PR is opened by
+# a separate job after the run, from the run's own changes.patch.
+name: Factory run
+
+on:
+  workflow_dispatch:
+    inputs:
+      briefs:
+        description: Brief ids, space-separated (empty = every brief in briefs/)
+        type: string
+        default: ''
+      open_pr:
+        description: Open a draft PR with what each passing run built
+        type: boolean
+        default: false
+      max_budget_usd:
+        description: Spending cap per brief, in USD
+        type: string
+        default: '5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Pick briefs
+    runs-on: ubuntu-24.04
+    outputs:
+      briefs: ${{ steps.pick.outputs.briefs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Inputs go through env, never straight into the script.
+      - id: pick
+        env:
+          BRIEFS: ${{ inputs.briefs }}
+          BUDGET: ${{ inputs.max_budget_usd }}
+        run: |
+          [[ "$BUDGET" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::max_budget_usd must be a number"; exit 1; }
+          ids=()
+          if [ -z "${BRIEFS// }" ]; then
+            for f in briefs/*.brief.md; do ids+=("$(basename "$f" .brief.md)"); done
+          else
+            read -ra ids <<< "$BRIEFS"
+          fi
+          for id in "${ids[@]}"; do
+            [[ "$id" =~ ^[a-z0-9_-]+$ ]] || { echo "::error::bad brief id: $id"; exit 1; }
+            [ -f "briefs/$id.brief.md" ] || { echo "::error::no briefs/$id.brief.md"; exit 1; }
+          done
+          # unique: a repeated id would run twice and clash on its artifact name.
+          echo "briefs=$(printf '%s\n' "${ids[@]}" | jq -Rnc '[inputs] | unique')" >> "$GITHUB_OUTPUT"
+
+  run:
+    name: Run ${{ matrix.brief }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        brief: ${{ fromJSON(needs.plan.outputs.briefs) }}
+    # The image the Linux baselines are rendered in (see ci.yml); a new dashboard's are made here.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    env:
+      # design:diff inside the graded `npm run verify` compares DESIGN.md with the commit the run
+      # started from (it passes silently without a base; ci.yml sets one too).
+      DESIGN_DIFF_BASE: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # the agent gets no git credential
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install Inter
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends fonts-inter
+          test "$(fc-match -f '%{family[0]}' 'Inter:weight=semibold')" = Inter
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: npm ci
+      # Pinned: needs --permission-prompts (2.1.259+). Bump deliberately, like the Playwright image.
+      - run: npm install -g @anthropic-ai/claude-code@2.1.333 && claude --version
+      - name: Factory run
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BRIEF: ${{ matrix.brief }}
+          BUDGET: ${{ inputs.max_budget_usd }}
+        run: |
+          [ -n "$ANTHROPIC_API_KEY" ] || { echo "::error::Add the ANTHROPIC_API_KEY repository secret first"; exit 1; }
+          npm run factory:run -- "$BRIEF" --max-budget-usd "$BUDGET"
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: npm run -s factory:report >> "$GITHUB_STEP_SUMMARY"
+      # Logs mask secrets; artifacts don't. If the key reached any output, upload nothing.
+      - name: Keep the API key out of the artifact
+        if: ${{ !cancelled() }}
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$KEY" ] && [ -d factory-runs ] && grep -rqF -- "$KEY" factory-runs; then
+            echo "::error::The API key appeared in the run's output; the evidence is withheld."
+            rm -rf factory-runs
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: factory-${{ matrix.brief }}
+          path: factory-runs/
+          if-no-files-found: warn
+          retention-days: 30
+
+  report:
+    name: Report
+    needs: run
+    if: ${{ !cancelled() && needs.run.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: factory-*
+          path: all-runs
+      # Every brief's run in one table, for the ADR-002 revisit.
+      - run: npm run -s factory:report -- all-runs >> "$GITHUB_STEP_SUMMARY"
+
+  draft-pr:
+    name: Draft PR ${{ matrix.brief }}
+    needs: [plan, run]
+    if: ${{ !cancelled() && inputs.open_pr && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        brief: ${{ fromJSON(needs.plan.outputs.briefs) }}
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      # A run that failed before writing evidence has no artifact; the next step says so.
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: factory-${{ matrix.brief }}
+          path: ${{ runner.temp }}/run
+      - name: Open a draft PR if the run passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRIEF: ${{ matrix.brief }}
+          RUN_DIR: ${{ runner.temp }}/run
+        run: |
+          run=$(find "$RUN_DIR" -name run.json 2>/dev/null | head -1)
+          [ -n "$run" ] || { echo "No run.json for $BRIEF"; exit 0; }
+          if [ "$(jq -r .passed "$run")" != true ]; then
+            echo "::notice::$BRIEF did not pass; no PR."
+            exit 0
+          fi
+          dir=$(dirname "$run")
+          id=$(jq -r .runId "$run")
+          git switch -c "factory/$id"
+          git apply --index "$dir/changes.patch"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Factory run: $BRIEF ($id)" -m "From the Factory run workflow, run $GITHUB_RUN_ID."
+          git push -q origin "factory/$id"
+          {
+            echo "Built by the [Factory run workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) from \`briefs/$BRIEF.brief.md\`. Evidence (transcript, telemetry, screenshots) is in the run's artifact."
+            echo
+            echo "A PR opened with the workflow token doesn't start CI by itself: push a commit, or close and reopen, to run it."
+            echo
+            # The agent's notes are its own words: a zero-width space after "@" stops mentions.
+            jq -r '"| Check | |\n| --- | --- |\n"
+              + ([.checks[] | "| \(.name) | \(if .ok then "✓" else "✗" end) |"] | join("\n"))
+              + "\n\n\(.result.numTurns) turns, $\((.result.costUsd * 100 | round) / 100) (estimate), model \(.model).\n\n"
+              + "Agent notes: " + ((.result.report.notes // "–") | gsub("@"; "@​"))' "$run"
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --draft --base "$GITHUB_REF_NAME" --head "factory/$id" \
+            --title "Factory run: $(jq -r .brief "$run")" --body-file "$RUNNER_TEMP/body.md"

@@ -170,6 +170,33 @@ per renderer, for the ADR-002 revisit.
 - **`open_pr: true`:** after a passing run, a separate step (not the agent) commits the spec and
   baselines to `factory/<brief>-<run>` and opens a **draft** PR with `run.json` in the body.
 
+**As built (PR 2):** four jobs.
+
+| Job        | Runs                                                                               | Token          |
+| ---------- | ---------------------------------------------------------------------------------- | -------------- |
+| `plan`     | checks inputs (via `env`, never inlined), resolves `briefs` to a matrix            | read           |
+| `run`      | per brief, max 3 at once, `timeout-minutes: 60`, Claude Code pinned at 2.1.333     | read           |
+| `report`   | downloads every brief's artifact; one `factory:report` table in the summary        | read           |
+| `draft-pr` | per brief, only if `open_pr` and the run passed: applies the run's `changes.patch` | contents + PRs |
+
+- The run saves **`changes.patch`**: the working tree is snapshotted as a git tree before and
+  after the run (in a scratch index, so yours is untouched), and git writes the binary diff
+  between them straight to the file. It holds exactly the run's changes — the spec, its Linux
+  baselines, and anything else it added (a D3 component, a regenerated catalog) — even on a
+  dirty local tree. A new check, **changes recorded**, fails the run if the patch can't be made.
+- `max_budget_usd` (default 5) is a dispatch input, checked to be a number before anything runs.
+- Grading's `npm run verify` gets `DESIGN_DIFF_BASE` (the dispatched commit), as in `ci.yml`.
+- Before upload, the run job searches the evidence for the API key. Logs mask secrets, artifacts
+  don't; if it is found, the evidence is withheld and the job fails.
+- A PR opened with the workflow token doesn't start CI by itself (GitHub's rule against
+  recursive runs); its body says to push a commit or close and reopen it to run CI. The same
+  token can't push changes under `.github/workflows/`, so a run that edits a workflow gets no PR.
+- In the PR body, the agent's notes get a zero-width space after every `@`, so they can't
+  mention anyone.
+- Known limit: the `Stop` hook runs `npm run verify` with a 300 s timeout. If verify is slower on
+  a CI runner, the hook times out and stops gating; the runner's own `npm run verify` check
+  still grades the run.
+
 ---
 
 ## 6. Security

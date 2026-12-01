@@ -15,6 +15,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -99,6 +100,25 @@ const sh = (cmd: string, cmdArgs: string[]) => {
 // What the run starts from: HEAD, and whether the tree already had uncommitted changes.
 const git = sh('git', ['rev-parse', 'HEAD']);
 const dirty = sh('git', ['status', '--porcelain']);
+
+/**
+ * The working tree (tracked + untracked, .gitignore applied) as a git tree object, built in a
+ * scratch index so your own index is never touched. Diffing the snapshots before and after the
+ * run gives exactly the run's changes, even on a dirty tree. Undefined if git failed.
+ */
+function snapshotTree(label: string): string | undefined {
+  const index = join(out, `git-index-${label}`);
+  const g = (a: string[]) =>
+    spawnSync('git', a, { cwd: ROOT, encoding: 'utf8', env: { ...env, GIT_INDEX_FILE: index } });
+  try {
+    if (g(['read-tree', 'HEAD']).status !== 0 || g(['add', '-A']).status !== 0) return undefined;
+    const tree = g(['write-tree']);
+    return tree.status === 0 ? tree.stdout.trim() : undefined;
+  } finally {
+    rmSync(index, { force: true });
+  }
+}
+const treeBefore = snapshotTree('before');
 console.error(
   `▶ ${brief.id}: ${opts.model}, cap $${opts.maxBudgetUsd}, ${opts.maxTurns} turns → ${relative(ROOT, out)}`,
 );
@@ -208,6 +228,25 @@ if (existsSync(snaps)) {
   for (const f of readdirSync(snaps).filter((f) => mine.test(f)))
     copyFileSync(join(snaps, f), join(out, 'screenshots', f));
 }
+// The run's own changes (new files and binary baselines included) for the opt-in draft PR (§5).
+// Written by git straight to the file: no output buffer to overflow on large baselines.
+const treeAfter = snapshotTree('after');
+const patchFile = join(out, 'changes.patch');
+const between = treeBefore && treeAfter ? [treeBefore, treeAfter] : undefined;
+const patch = between && sh('git', ['diff', '--binary', `--output=${patchFile}`, ...between]);
+const names =
+  between &&
+  spawnSync('git', ['diff', '--name-only', '-z', ...between], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    maxBuffer: 64 << 20,
+  });
+const changedFiles = names?.status === 0 ? names.stdout.split('\0').filter(Boolean) : [];
+check(
+  'changes recorded',
+  !!patch?.ok && changedFiles.length > 0,
+  !between ? 'git could not snapshot the working tree' : (patch?.output ?? 'no changes'),
+);
 const passed = checks.every((c) => c.ok);
 const version = sh(bin, ['--version']);
 const run = {
@@ -220,6 +259,7 @@ const run = {
   claudeCode: version.ok ? version.output : undefined,
   gitSha: git.ok ? git.output : undefined,
   gitDirty: dirty.ok ? dirty.output !== '' : undefined,
+  changedFiles,
   wallMs: Date.now() - started,
   result,
   validation: {
