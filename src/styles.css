@@ -142,7 +142,15 @@ a {
   margin-right: var(--filter-label-gap);
   float: left;
 }
+/* From / To of an interval interaction: a label beside its input, like a select's. */
+.filter-range {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--filter-label-gap);
+  color: var(--filter-label-text);
+}
 .filter select,
+.filter input,
 .chip {
   font: var(--chip-typography-font);
   letter-spacing: var(--chip-typography-letter-spacing);
@@ -153,12 +161,26 @@ a {
   padding: var(--chip-padding-y) var(--chip-padding-x);
   cursor: pointer;
 }
+.filter input {
+  cursor: text;
+}
+/* Chromium pads a date input's inner edit box, which makes it taller than the chips beside it. */
+.filter input::-webkit-datetime-edit,
+.filter input::-webkit-datetime-edit-fields-wrapper {
+  padding-block: 0;
+}
+.filter input::-webkit-calendar-picker-indicator {
+  margin-block: 0;
+  padding-block: 0;
+}
 .filter select:focus-visible,
+.filter input:focus-visible,
 .chip:focus-visible {
   outline: var(--chip-focus-width) solid var(--chip-focus-ring);
   outline-offset: var(--chip-focus-offset);
 }
 .filter select:hover,
+.filter input:hover,
 .chip:hover {
   background: var(--chip-hover-bg);
   border-color: var(--chip-hover-border);
@@ -179,6 +201,7 @@ a {
   color: var(--chip-selected-hover-text);
 }
 .filter select:disabled,
+.filter input:disabled,
 .chip:disabled {
   background: var(--chip-disabled-bg);
   border-color: var(--chip-disabled-border);

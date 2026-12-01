@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { format, resolveConfig } from 'prettier';
 import { stringify } from 'yaml';
-import type { DashboardSpec } from '../../src/spec/types';
+import type { DashboardSpecInput } from '../../src/spec/types';
 import { checkSpecFile, ROOT } from '../lib/specs';
 import { buildDatasetRows } from './build-dataset';
 import { mapPageToDashboard, toDashboardId } from './map-visuals';
@@ -23,7 +23,7 @@ export interface ImportOptions {
 
 export interface ImportResult {
   dashboardId: string;
-  spec: DashboardSpec;
+  spec: DashboardSpecInput;
   yamlText: string;
   reportMarkdown: string;
   report: ImportReport;
@@ -114,7 +114,7 @@ export async function importPowerBiPage(opts: ImportOptions): Promise<ImportResu
     approximated: mapped.report.approximated,
   });
 
-  const spec: DashboardSpec = {
+  const spec: DashboardSpecInput = {
     version: 1,
     id: dashboardId,
     title: page.displayName,

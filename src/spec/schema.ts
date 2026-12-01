@@ -80,6 +80,36 @@ export const FilterSpec = z
   .strict();
 export type FilterSpec = z.infer<typeof FilterSpec>;
 
+/**
+ * Cross-panel interaction (docs/interactions/lld.md): a range chosen on `source`'s x axis (or in
+ * the filter bar's From/To inputs) filters the `appliesTo` panels. Shares filter state, so ids are
+ * unique across filters and interactions.
+ */
+export const InteractionSpec = z
+  .object({
+    id: Id,
+    label: z.string().min(1),
+    /** `interval`: a range on a temporal or quantitative field. Point selections come later. */
+    type: z.enum(['interval']),
+    /** The vega-lite panel people brush; `field` must be its x field. */
+    source: Id,
+    field: z.string().min(1),
+    /** Panels filtered by the range. Each must use the source's dataset; not the source itself. */
+    appliesTo: z.array(Id).min(1),
+  })
+  .strict();
+export type InteractionSpec = z.infer<typeof InteractionSpec>;
+
+/**
+ * Vega-Lite x time units a brushed axis may use, and the period each bins to. UTC only: local
+ * units would bin differently per viewer, while the data and filters work in UTC.
+ */
+export const INTERVAL_TIME_UNITS = {
+  utcyearmonthdate: 'day',
+  utcyearweek: 'week',
+  utcyearmonth: 'month',
+} as const;
+
 /* -------------------------------------------------------------------- panels */
 
 /**
@@ -229,6 +259,7 @@ const DashboardObject = z
     description: z.string().optional(),
     datasets: z.record(DatasetSpec),
     filters: z.array(FilterSpec).default([]),
+    interactions: z.array(InteractionSpec).default([]),
     layout: z.object({ rows: z.array(LayoutRow).min(1) }).strict(),
     panels: z.record(PanelSpec),
   })
@@ -393,6 +424,61 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
         issue(
           ['filters', i, 'appliesTo', j],
           `panel "${pid}" uses dataset "${p.dataset}", not "${f.dataset}"`,
+        );
+    });
+  });
+
+  // Interactions: a single-view vega-lite source brushed on its x field; targets share its data.
+  d.interactions.forEach((x, i) => {
+    const at = (...path: (string | number)[]) => ['interactions', i, ...path];
+    if (filterIds.has(x.id)) issue(at('id'), `duplicate filter or interaction id "${x.id}"`);
+    filterIds.add(x.id);
+    const src = d.panels[x.source];
+    if (!src) return issue(at('source'), `unknown panel "${x.source}"`);
+    if (src.renderer !== 'vega-lite')
+      return issue(
+        at('source'),
+        `panel "${x.source}" (${src.renderer}) can't be an interaction source; use a vega-lite panel`,
+      );
+    const fieldType = d.datasets[src.dataset]?.fields[x.field];
+    if (!fieldType) issue(at('field'), `field "${x.field}" is not declared in "${src.dataset}"`);
+    else if (fieldType !== 'temporal' && fieldType !== 'quantitative')
+      issue(at('field'), `interval field "${x.field}" must be temporal or quantitative`);
+    const vl = src.spec as Record<string, unknown>;
+    const composite = ['layer', 'facet', 'concat', 'hconcat', 'vconcat', 'repeat'].find(
+      (k) => k in vl,
+    );
+    if (composite)
+      issue(
+        at('source'),
+        `panel "${x.source}" is a composite view (${composite}); brushing needs a single view`,
+      );
+    if ('params' in vl)
+      issue(
+        at('source'),
+        `panel "${x.source}" declares its own params; remove them or drop the interaction`,
+      );
+    const xEnc = (vl.encoding as Record<string, unknown> | undefined)?.x as
+      Record<string, unknown> | undefined;
+    if (xEnc?.field !== x.field)
+      issue(at('field'), `"${x.field}" is not the x field of panel "${x.source}"`);
+    else if (
+      xEnc.timeUnit !== undefined &&
+      !(typeof xEnc.timeUnit === 'string' && xEnc.timeUnit in INTERVAL_TIME_UNITS)
+    )
+      issue(
+        at('source'),
+        `panel "${x.source}" x timeUnit ${JSON.stringify(xEnc.timeUnit)} can't be brushed; use ${Object.keys(INTERVAL_TIME_UNITS).join(', ')} or none`,
+      );
+    x.appliesTo.forEach((pid, j) => {
+      const p = d.panels[pid];
+      if (!p) issue(at('appliesTo', j), `unknown panel "${pid}"`);
+      else if (pid === x.source)
+        issue(at('appliesTo', j), `panel "${pid}" is the source; a chart doesn't filter itself`);
+      else if (p.dataset !== src.dataset)
+        issue(
+          at('appliesTo', j),
+          `panel "${pid}" uses dataset "${p.dataset}", not "${src.dataset}"`,
         );
     });
   });

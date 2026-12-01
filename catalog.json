@@ -1281,7 +1281,7 @@
     {
       "id": "filter-bar",
       "name": "Filter bar",
-      "summary": "The dashboard filters, as chip groups and selects.",
+      "summary": "The dashboard filters, as chip groups, selects and From/To ranges.",
       "atomicLevel": "organism",
       "biLevel": "pattern",
       "status": "beta",
@@ -1303,7 +1303,7 @@
       "dataContract": "src/spec/schema.ts#FilterSpec",
       "a11y": {
         "role": "group \"Filters\"; each filter a fieldset/legend or labelled select",
-        "keyboard": "Tab between controls; Space/Enter toggles a chip; arrows in a select",
+        "keyboard": "Tab between controls; Space/Enter toggles a chip; arrows in a select; Enter commits a range",
         "srSummary": "n/a",
         "minContrast": 4.5
       },

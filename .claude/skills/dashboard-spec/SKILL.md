@@ -72,6 +72,26 @@ Need a panel that is neither (a table, a note)? Check `catalog.json` first. If i
   `encodings` (channel → field or `{ field, aggregate, … }`). Reads the dataset's optional
   `semantics` map (field → Flint semantic type). See the `flint` skill for when to use it.
 
+## Interactions (brush → filter)
+
+`interactions` let people choose a range on one chart's x axis and filter other panels to it. They
+share state with `filters`, and the filter bar gets From/To inputs for each one (the keyboard
+route). Design: `docs/interactions/lld.md`.
+
+```yaml
+interactions:
+  - id: weeks # unique across filters and interactions
+    label: Weeks
+    type: interval
+    source: trend # a single-view vega-lite panel; never write its params yourself
+    field: date # the source's x field; temporal or quantitative
+    appliesTo: [revenue_total, by_product] # same dataset; not the source itself
+```
+
+The source's x `timeUnit` must be absent, `utcyearmonthdate`, `utcyearweek` or `utcyearmonth`.
+Rows match when their value, floored to that period, lies in the range (as Vega-Lite tests a
+brush).
+
 ## Validation errors you will see
 
 - `field "x" is not declared in dataset "y"` → add it to `datasets.y.fields` (check the fixture has it) or fix the typo.
@@ -86,6 +106,8 @@ Need a panel that is neither (a table, a note)? Check `catalog.json` first. If i
   to add one.
 - `Vega-Lite compile failed` → the VL spec is invalid; read the message, check the `vega-lite` skill.
 - `missing from fixture rows` → declared field does not exist in the data.
+- `can't be an interaction source` / `is not the x field` / `x timeUnit … can't be brushed` → see
+  Interactions above: brush a single-view vega-lite panel on its x field.
 - `Flint warning/error (code)` → the Flint panel is invalid or will draw badly; see the `flint`
   skill. `semantics: … not registered` → misspelled semantic type.
 

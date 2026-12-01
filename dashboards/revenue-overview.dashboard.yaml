@@ -31,6 +31,15 @@ filters:
     appliesTo:
       [revenue_total, orders_total, products_active, trend, by_product, orders_vs_revenue, heatmap]
 
+interactions:
+  - id: weeks
+    label: Weeks
+    type: interval
+    source: trend
+    field: date
+    appliesTo:
+      [revenue_total, orders_total, products_active, by_product, orders_vs_revenue, heatmap]
+
 layout:
   rows:
     - height: 132

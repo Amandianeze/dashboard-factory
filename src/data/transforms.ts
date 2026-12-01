@@ -1,19 +1,127 @@
 /** Pure data helpers shared by every renderer. Keep these framework-free and unit-tested. */
-import type { FilterSpec, KpiPanel } from '../spec/types';
+import { utcFormat } from 'd3';
+import { INTERVAL_TIME_UNITS } from '../spec/schema';
+import type { DashboardSpec, FilterSpec, KpiPanel } from '../spec/types';
 
 export type Row = Record<string, unknown>;
-/** filter id → selected values; an empty or missing array means "no filter". */
-export type FilterState = Record<string, string[]>;
+
+/** A chosen range, bounds inclusive: epoch ms for temporal fields. */
+export type IntervalValue = { from: number; to: number };
+/**
+ * Filter and interaction id → selection: values for a filter (empty or missing = no filter), a
+ * range for an interval interaction (missing = no range).
+ */
+export type FilterState = Record<string, string[] | IntervalValue>;
+
+export const isInterval = (v: FilterState[string] | undefined): v is IntervalValue =>
+  !!v && !Array.isArray(v);
+/** The values selected for a filter; [] when none (or when the id holds a range). */
+export const selectedValues = (state: FilterState, id: string): string[] => {
+  const v = state[id];
+  return Array.isArray(v) ? v : [];
+};
+
+/**
+ * An interval interaction resolved against its source panel (docs/interactions/lld.md): the field,
+ * its type, and the period the source's x bins it to. A row matches when its value, floored to
+ * that period, lies in the range: the test Vega-Lite applies to a brush on that axis.
+ */
+export interface IntervalFilter {
+  id: string;
+  label: string;
+  field: string;
+  fieldType: 'temporal' | 'quantitative';
+  unit?: Period;
+  source: string;
+  dataset: string;
+  appliesTo: string[];
+}
+
+export function resolveIntervals(
+  spec: Pick<DashboardSpec, 'interactions' | 'panels' | 'datasets'>,
+): IntervalFilter[] {
+  return spec.interactions.flatMap((x) => {
+    const src = spec.panels[x.source];
+    if (src?.renderer !== 'vega-lite') return [];
+    const fieldType = spec.datasets[src.dataset]?.fields[x.field];
+    if (fieldType !== 'temporal' && fieldType !== 'quantitative') return [];
+    const xEnc = (src.spec.encoding as Record<string, Record<string, unknown>> | undefined)?.x;
+    const timeUnit = xEnc?.timeUnit as keyof typeof INTERVAL_TIME_UNITS | undefined;
+    return [
+      {
+        id: x.id,
+        label: x.label,
+        field: x.field,
+        fieldType,
+        unit: timeUnit ? INTERVAL_TIME_UNITS[timeUnit] : undefined,
+        source: x.source,
+        dataset: src.dataset,
+        appliesTo: x.appliesTo,
+      },
+    ];
+  });
+}
+
+/** The value an interval compares: the field as a number, floored to the interval's period. */
+export function intervalKey(v: unknown, unit?: Period): number {
+  if (v == null || v === '') return NaN;
+  const t = orderKey(v);
+  return unit && Number.isFinite(t) ? periodStart(t, unit) : t;
+}
+
+/**
+ * A range as the interval tests it: bounds in order and floored to the period, so a typed From
+ * or To includes its whole week (or month, or day).
+ */
+export function normalizeInterval({ from, to }: IntervalValue, unit?: Period): IntervalValue {
+  const [lo, hi] = from <= to ? [from, to] : [to, from];
+  return unit ? { from: periodStart(lo, unit), to: periodStart(hi, unit) } : { from: lo, to: hi };
+}
+
+/** [min, max] of an interval's keys over `rows`; undefined when no row has a value. */
+export function intervalExtent(rows: Row[], f: IntervalFilter): [number, number] | undefined {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const r of rows) {
+    const k = intervalKey(r[f.field], f.unit);
+    if (!Number.isFinite(k)) continue;
+    if (k < lo) lo = k;
+    if (k > hi) hi = k;
+  }
+  return lo <= hi ? [lo, hi] : undefined;
+}
 
 export function applyFilters(
   rows: Row[],
   panelId: string,
   filters: FilterSpec[],
   state: FilterState,
+  intervals: IntervalFilter[] = [],
 ): Row[] {
-  const active = filters.filter((f) => f.appliesTo.includes(panelId) && state[f.id]?.length);
-  if (!active.length) return rows;
-  return rows.filter((r) => active.every((f) => state[f.id]!.includes(String(r[f.field]))));
+  const active = filters.filter(
+    (f) => f.appliesTo.includes(panelId) && selectedValues(state, f.id).length,
+  );
+  const ranges = intervals.flatMap((f) => {
+    const v = state[f.id];
+    return f.appliesTo.includes(panelId) && isInterval(v) ? [{ f, v }] : [];
+  });
+  if (!active.length && !ranges.length) return rows;
+  return rows.filter(
+    (r) =>
+      active.every((f) => selectedValues(state, f.id).includes(String(r[f.field]))) &&
+      ranges.every(({ f, v }) => {
+        const k = intervalKey(r[f.field], f.unit);
+        return k >= v.from && k <= v.to;
+      }),
+  );
+}
+
+const formatDay = utcFormat('%-d %b %Y');
+/** A range for people: UTC dates for temporal fields, grouped numbers otherwise. */
+export function formatInterval(v: IntervalValue, f: Pick<IntervalFilter, 'fieldType'>): string {
+  const show = (n: number) =>
+    f.fieldType === 'temporal' ? formatDay(new Date(n)) : n.toLocaleString('en-US');
+  return `${show(v.from)} – ${show(v.to)}`;
 }
 
 /**
@@ -24,10 +132,17 @@ export function filterAnnouncement(
   filters: FilterSpec[],
   state: FilterState,
   emptyPanels: number,
+  intervals: IntervalFilter[] = [],
 ): string {
-  const active = filters
-    .filter((f) => state[f.id]?.length)
-    .map((f) => `${f.label}: ${state[f.id]!.join(', ')}`);
+  const active = [
+    ...filters
+      .filter((f) => selectedValues(state, f.id).length)
+      .map((f) => `${f.label}: ${selectedValues(state, f.id).join(', ')}`),
+    ...intervals.flatMap((f) => {
+      const v = state[f.id];
+      return isInterval(v) ? [`${f.label}: ${formatInterval(v, f)}`] : [];
+    }),
+  ];
   if (!active.length) return 'Filters cleared. Showing all data.';
   const empty =
     emptyPanels === 0
@@ -93,12 +208,16 @@ function orderKey(v: unknown): number {
 
 const DAY_MS = 86_400_000;
 
-/** Start (epoch ms) of the whole UTC period holding `t`; weeks start on Sunday and split at 1 Jan. */
-export function periodStart(t: number, unit: 'week' | 'month'): number {
+/** A UTC calendar period; weeks start on Sunday and split at 1 Jan (Vega-Lite's utcyearweek). */
+export type Period = 'day' | 'week' | 'month';
+
+/** Start (epoch ms) of the whole UTC period holding `t`. */
+export function periodStart(t: number, unit: Period): number {
   const d = new Date(t);
   const y = d.getUTCFullYear();
   if (unit === 'month') return Date.UTC(y, d.getUTCMonth(), 1);
   const day = Date.UTC(y, d.getUTCMonth(), d.getUTCDate());
+  if (unit === 'day') return day;
   return Math.max(day - d.getUTCDay() * DAY_MS, Date.UTC(y, 0, 1));
 }
 
