@@ -120,8 +120,9 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 
 ## Roadmap (not built yet)
 
-- Design system Phase 7: cross-panel interactions (brush → filter, in progress), `theme` pack &
-  `useHostTheme()` host theming, and ADR-002 engine error-rate telemetry. (Phases 0–6, Gate 5a
-  chart text alternatives, the Power BI importer, and the P2 catalog gaps are complete.)
+- Design system Phase 7: `theme` pack & `useHostTheme()` host theming, and ADR-002 engine
+  error-rate telemetry (needs Factory Phase 4 runs). Interactions v2: Plotly brush sources and
+  point (click-to-pick) selections. (Phases 0–6, Gate 5a chart text alternatives, the Power BI
+  importer, the P2 catalog gaps, and brush → filter v1 (`docs/interactions/lld.md`) are complete.)
 - Factory Phase 3: semantic layer + typed API; `source: api` datasets; metric catalog exposed over MCP.
 - Factory Phase 4: headless factory runs (`claude -p`) in CI from committed briefs.
