@@ -34,11 +34,12 @@ Known properties to preserve or consciously change:
 
 - `stop_hook_active` makes the Stop hook block only once; it cannot guarantee "never finishes red".
 - Edit/Write hooks do not see Bash writes (`sed -i`, `>`); `guard-paths` is a guardrail, not a wall.
-- `SubagentStop` runs `verify` for read-only agents (`verifier`, `design-reviewer`) that cannot fix
-  anything. Scope it to writers (`spec-author`, `chart-builder`) or drop it.
+- `SubagentStop` is scoped to mutating subagents (`spec-author`, `chart-builder`) via the hook
+  matcher in `.claude/settings.json` and an explicit skip list in `stop-verify.mjs` for read-only
+  agents (`verifier`, `design-reviewer`).
 - `post-edit` runs whole-project `tsc` per edit; keep an eye on its cost as the repo grows.
-- `stop-verify` only watches `src dashboards scripts tests public`; edits to `package.json`,
-  configs or `.claude/` do not trigger verify.
+- `stop-verify` watches `src`, `dashboards`, `scripts`, `tests`, `public`, `tokens`, `docs/lld`,
+  `DESIGN.md`, and `package.json`; edits only to `.claude/` or other docs do not trigger verify.
 
 ## Changing an agent or command (`.claude/agents`, `.claude/commands`)
 
@@ -56,8 +57,9 @@ Known properties to preserve or consciously change:
 
 ## Settings (`.claude/settings.json`)
 
-Allowlist narrowly (`Bash(npm run:*)`, specific git reads). `deny` keeps `git push` and `npm publish`
-off. New npm scripts are already covered by `npm run:*`.
+Allowlist narrowly (`Bash(npm run:*)`, specific git reads, and normal `Bash(git push:*)` per
+owner preference). `deny` keeps force pushes (`git push --force`, `git push -f`), `.env*` reads,
+and `npm publish` off. New npm scripts are already covered by `npm run:*`.
 
 ## After any harness change
 

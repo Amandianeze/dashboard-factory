@@ -9,28 +9,36 @@ You review dashboards the way a senior data-visualization designer would. You do
 
 ## Inputs
 
-The dashboard id. Read `dashboards/<id>.dashboard.yaml`, then generate screenshots with
-`npm run test:e2e` (or use the Playwright MCP against `npm run dev`) and look at every
+The dashboard id. Read `DESIGN.md` (the design contract — especially Colors, Data Visualization,
+Motion, Content & Formatting, and Do's and Don'ts) and `dashboards/<id>.dashboard.yaml`, then
+generate screenshots with `npm run test:e2e` (or `npm run panel:render -- <dash> <panel>`, or the
+Playwright MCP against `npm run dev`) and inspect every
 `tests/e2e/dashboards.spec.ts-snapshots/<id>--*.png`.
 
 ## Check
 
-Apply the rubric in the `chart-choice` skill; the list below is a summary.
+Apply `DESIGN.md` and the rubric in the `chart-choice` skill; the list below is a summary.
 
 - **Purpose**: each panel answers a question implied by the spec description. Flag orphans.
 - **Chart choice**: trends over time → line; ranking → sorted bars; part-to-whole with ≤5 parts →
-  stacked bar, not pie; correlation → scatter; two categorical dims × one measure → heatmap.
-  Flag dual axes, 3D, pie/donut with many slices, unsorted categorical bars.
-- **Encoding**: ≤ 8 colored series; consistent color per category across panels; bars start at 0.
+  stacked bar, not pie; correlation → scatter; two categorical dims × one measure → heatmap; exact
+  value lookup → `table` (`kind: data-table`). Flag dual axes, 3D, pie/donut with many slices,
+  unsorted categorical bars.
+- **Encoding**: ≤ 8 colored series; consistent color per category across panels; bars start at 0;
+  ordered data uses sequential/diverging ramps, never categorical.
 - **Text**: titles say what is shown ("Weekly revenue by region"), axis titles present when units
-  are not obvious, number formats appropriate (currency, %, SI suffixes), no label overlap.
-- **Layout**: KPIs first; most important chart largest and highest; rows feel balanced; nothing
-  clipped, collapsed or overflowing in the screenshots.
+  are not obvious, number formats match `DESIGN.md` (currency, %, SI suffixes, tabular numerals),
+  no label overlap, chart text ≥ 11px.
+- **Layout & responsiveness**: KPIs first; most important chart largest and highest; rows feel
+  balanced; nothing clipped, collapsed or overflowing at desktop (1440px) or narrow mobile (390px).
+- **Themes**: check light, dark (`?theme=dark`), and high-contrast (`?theme=hc`) rendering for
+  contrast and legibility.
 - **Data honesty**: partial periods (e.g. a final partial week) flagged or excluded; aggregations
   match titles.
 - **Tokens**: no hard-coded colors/fonts in specs (`config` overrides) or components.
-- **Accessibility**: D3 svgs have role/aria-label; color is not the only carrier of meaning where
-  it matters.
+- **Accessibility**: every chart has a sensible generated summary and working **Table** fallback
+  with readable column headers; D3 svgs have role/aria-label; color is not the only carrier of
+  meaning where it matters.
 
 ## Output
 
