@@ -13,6 +13,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 | `npm run spec:validate [-- file]`         | Schema, cross-refs, catalog props, fixture fields, VL + Flint checks           |
 | `npm run test:e2e`                        | Builds, renders every dashboard in Chromium, per-panel screenshots             |
 | `npm run new:dashboard -- <id> "<Title>"` | Scaffold a new spec (always use this; never start from a blank)                |
+| `npm run import:powerbi -- <pbip>`        | Convert a Power BI `.pbip` (PBIR v2 + TMDL) page into a spec + import report   |
 | `npm run spec:schema`                     | Regenerate `dashboards/dashboard.schema.json` after schema changes             |
 | `npm run catalog:build [-- --check]`      | LLD front matter → `catalog.json`, panel `kind` enum, taxonomy tables          |
 | `npm run lld:check`                       | LLD front matter (tokens, files, ADRs) and template sections, all items        |
@@ -98,25 +99,29 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 
 ## Harness
 
-- Hooks (`.claude/settings.json`): edits are formatted, linted, type-checked and spec-validated
-  immediately; finishing is blocked while `npm run verify` fails; generated paths are write-protected.
+- Hooks (`.claude/settings.json`): edits are formatted, linted, type-checked, LLD-checked and
+  spec-validated immediately; finishing (and mutating subagents `spec-author` / `chart-builder`)
+  is blocked while `npm run verify` fails; generated paths are write-protected.
 - Subagents (`.claude/agents/`): `spec-author` (brief → spec), `chart-builder` (implements panels
   and D3 components), `design-reviewer` (chart choice, tokens, layout), `verifier` (runs everything,
   inspects screenshots, reports).
 - Skills (`.claude/skills/`): `dashboard-spec`, `vega-lite`, `flint`, `d3-react`, `plotly` (how to write);
   `chart-choice` (what to build); `debug-panel`, `visual-baselines` (when it breaks);
-  `datasets-and-fixtures`, `render-performance` (data); `harness-maintenance` (changing `.claude/`).
+  `datasets-and-fixtures`, `render-performance` (data); `powerbi-import` (PBIP/PBIX migration);
+  `harness-maintenance` (changing `.claude/`).
   Third-party (Emil Kowalski, MIT; see `.claude/skills/THIRD_PARTY.md`): motion and polish
   (`emil-design-eng`, `review-animations`, `improve-animations`, …), `pick-ui-library`, `break-ui`.
   Project rules, `DESIGN.md` and the ADRs override them.
-- Commands: `/new-dashboard <brief>`, `/add-panel <dashboard-id> <what>`, `/verify`, `/catalog [need]`.
+- Commands: `/new-dashboard <brief>`, `/add-panel <dashboard-id> <what>`, `/import-template <pbip|pbix>`,
+  `/verify`, `/catalog [need]`.
 - MCP (`.mcp.json`): Playwright (look at the running app), Context7 (current library docs),
   shadcn (search and add `@factory` registry items), Storybook (components and stories, needs
   `npm run storybook`).
 
 ## Roadmap (not built yet)
 
-- Design system (in progress, `docs/inventory/gate-0.md`, `docs/tokens/gate-1.md`): DESIGN.md,
-  catalog + LLDs, Storybook, shadcn registry. Cross-panel interactions (brush → filter).
-- Phase 3: semantic layer + typed API; `source: api` datasets; metric catalog exposed over MCP.
-- Phase 4: headless factory runs (`claude -p`) in CI from committed briefs.
+- Design system Phase 7: cross-panel interactions (brush → filter, in progress), `theme` pack &
+  `useHostTheme()` host theming, and ADR-002 engine error-rate telemetry. (Phases 0–6, Gate 5a
+  chart text alternatives, the Power BI importer, and the P2 catalog gaps are complete.)
+- Factory Phase 3: semantic layer + typed API; `source: api` datasets; metric catalog exposed over MCP.
+- Factory Phase 4: headless factory runs (`claude -p`) in CI from committed briefs.
