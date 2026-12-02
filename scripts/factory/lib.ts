@@ -2,7 +2,7 @@
  * Factory Phase 4 (docs/factory/phase-4.md): briefs, the run report, transcript reading, grading
  * against a brief's `expect`, and validation telemetry. Pure functions; the CLIs do the I/O.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
@@ -332,4 +332,66 @@ export function rendererStats(outcomes: PanelOutcome[]): RendererStats[] {
       };
     })
     .sort((a, b) => a.renderer.localeCompare(b.renderer));
+}
+
+/* --------------------------------------------------------------- report */
+
+/** The parts of a run.json that `factory:report` reads. */
+export interface RunFile {
+  runId: string;
+  brief: string;
+  passed: boolean;
+  checks: { name: string; ok: boolean }[];
+  result?: Pick<RunResult, 'numTurns' | 'costUsd'>;
+  validation: { panels: PanelOutcome[] };
+}
+
+/** Every run.json under `dir`: the dir itself if it is a run, else its subfolders, recursively. */
+export const findRunFiles = (dir: string): string[] =>
+  !existsSync(dir) || !statSync(dir).isDirectory()
+    ? []
+    : existsSync(join(dir, 'run.json'))
+      ? [join(dir, 'run.json')]
+      : readdirSync(dir)
+          .sort()
+          .flatMap((d) => findRunFiles(join(dir, d)));
+
+/** Markdown for a CI job summary: one row per run, then the per-renderer table (ADR-002). */
+export function reportMarkdown(runs: RunFile[]): string {
+  if (!runs.length) return 'No factory runs found (no run.json).';
+  const money = (n?: number) => (n === undefined ? '–' : `$${n.toFixed(2)}`);
+  const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '–');
+  const failed = (r: RunFile) =>
+    r.checks
+      .filter((c) => !c.ok)
+      .map((c) => c.name)
+      .join(', ') || '–';
+  const topKinds = (kinds: Record<string, number>) =>
+    Object.entries(kinds)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([k, n]) => `${k} (${n})`)
+      .join('; ') || '–';
+  const cost = runs.reduce((n, r) => n + (r.result?.costUsd ?? 0), 0);
+  return [
+    `## Factory runs (${runs.length})`,
+    '',
+    '| Run | Result | Failed checks | Turns | Cost |',
+    '| --- | --- | --- | --: | --: |',
+    ...runs.map(
+      (r) =>
+        `| ${r.runId} | ${r.passed ? 'pass' : 'fail'} | ${failed(r)} | ${r.result?.numTurns ?? '–'} | ${money(r.result?.costUsd)} |`,
+    ),
+    '',
+    `Passed ${runs.filter((r) => r.passed).length} of ${runs.length}; total ${money(cost)} (client-side estimate).`,
+    '',
+    '## Spec validation by renderer (ADR-002)',
+    '',
+    '| Renderer | Panels | Valid first time | Mean validations to valid | Never valid | Invalid at end | Top error kinds |',
+    '| --- | --: | --: | --: | --: | --: | --- |',
+    ...rendererStats(runs.flatMap((r) => r.validation.panels)).map(
+      (s) =>
+        `| ${s.renderer} | ${s.panels} | ${pct(s.firstPass, s.panels)} | ${s.meanAttempts.toFixed(1)} | ${s.neverValid} | ${s.invalidAtEnd} | ${topKinds(s.kinds)} |`,
+    ),
+  ].join('\n');
 }

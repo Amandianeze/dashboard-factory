@@ -1,5 +1,5 @@
 /** Factory Phase 4 (docs/factory/phase-4.md): briefs, run arguments, grading and telemetry. */
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import {
   claudeArgs,
   errorKind,
   errorPanel,
+  findRunFiles,
   listBriefFiles,
   loadBrief,
   panelOutcomes,
@@ -17,6 +18,7 @@ import {
   readEvents,
   readTranscript,
   rendererStats,
+  reportMarkdown,
   RunReport,
   runReportJsonSchema,
   type Brief,
@@ -230,27 +232,42 @@ describe('telemetry', () => {
 });
 
 describe('factory:report', () => {
-  it('prints a table per renderer from run.json files', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'factory-'));
+  // In-process: spawning `npx tsx` here took more than vitest's 5 s under load.
+  it('renders a row per run and a table per renderer', () => {
     const events = readEvents(readFileSync(join(RUN, 'validation.jsonl'), 'utf8'));
-    writeFileSync(
-      join(dir, 'run.json'),
-      JSON.stringify({
+    const out = reportMarkdown([
+      {
         runId: 'mix-1',
         brief: 'mix',
         passed: false,
         checks: [{ name: 'npm run verify', ok: false }],
         result: { numTurns: 41, costUsd: 2.37 },
         validation: { panels: panelOutcomes(events) },
-      }),
-    );
-    const { execFileSync } = await import('node:child_process');
-    const out = execFileSync('npx', ['tsx', 'scripts/factory/report.ts', dir], {
-      encoding: 'utf8',
-    });
+      },
+    ]);
     expect(out).toContain('| mix-1 | fail | npm run verify | 41 | $2.37 |');
+    expect(out).toContain('Passed 0 of 1; total $2.37');
     expect(out).toContain(
       '| flint | 1 | 0% | 0.0 | 1 | 1 | Flint warning (dropped-encoding) (1) |',
     );
+    expect(reportMarkdown([])).toMatch(/^No factory runs/);
+  });
+
+  it('finds run.json in a run folder or anywhere under a folder of runs', () => {
+    // CI downloads each brief's artifact into its own folder: all-runs/factory-<id>/<run>/run.json.
+    const root = mkdtempSync(join(tmpdir(), 'factory-runs-'));
+    for (const p of ['factory-a/a-1', 'factory-b/b-1', 'factory-b/b-2'])
+      mkdirSync(join(root, p), { recursive: true });
+    for (const p of ['factory-a/a-1', 'factory-b/b-1', 'factory-b/b-2'])
+      writeFileSync(join(root, p, 'run.json'), '{}');
+    writeFileSync(join(root, 'factory-b', 'notes.txt'), 'not a run');
+    const rel = (fs: string[]) => fs.map((f) => f.slice(root.length + 1));
+    expect(rel(findRunFiles(root))).toEqual([
+      'factory-a/a-1/run.json',
+      'factory-b/b-1/run.json',
+      'factory-b/b-2/run.json',
+    ]);
+    expect(rel(findRunFiles(join(root, 'factory-a', 'a-1')))).toEqual(['factory-a/a-1/run.json']);
+    expect(findRunFiles(join(root, 'missing'))).toEqual([]);
   });
 });
