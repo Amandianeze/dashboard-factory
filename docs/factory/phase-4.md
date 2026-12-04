@@ -197,6 +197,30 @@ per renderer, for the ADR-002 revisit.
   a CI runner, the hook times out and stops gating; the runner's own `npm run verify` check
   still grades the run.
 
+**As built (PR 3): collecting runs for the revisit.** The revisit (§9.4) reads about 10 runs per
+brief, and a PR 2 dispatch gave one per brief, kept for 30 days and reported alone.
+
+- **`repeat`** (dispatch input, 1–10, default 1): the `run` matrix is brief × attempt, still at
+  most 3 at once. Artifacts are `factory-<brief>-<attempt>`; the `plan` job's summary states the
+  worst-case spend (briefs × repeat × `max_budget_usd`). `draft-pr` stays one job per brief and
+  opens a PR from that brief's first passing run, picked by `run.json` rather than artifact name
+  (a `factory-a-*` pattern would also match brief `a-b`).
+- **Retention 90 days** (GitHub's ceiling without a repository setting) instead of 30.
+- **`npm run factory:collect`** downloads every completed dispatch's artifacts into
+  `factory-runs/collected/<dispatch id>/` with `gh` (read access only), skipping dispatches it
+  already has and ones whose artifacts are gone. Cancelled and failed dispatches are included:
+  their finished runs still count. Run it before artifacts expire.
+- **`factory:report`** counts a run found twice once, and adds:
+  - **By brief:** runs, pass rate, median turns, median and max cost, the cap — the §7 baseline
+    the cap is tuned from;
+  - **readiness:** which briefs are still short of 10 runs;
+  - **95% Wilson intervals** on pass rate and "valid first time". A renderer used in two panels
+    per run gives about 20 outcomes in 10 runs; a 70% share then reads 48–85%, and the revisit
+    should read the range.
+- With `repeat: 10` a single dispatch of the three briefs is 30 runs and costs at most $150;
+  spreading the sample over several dispatches (§7: set the baseline first, then tune the cap)
+  is what `factory:collect` is for.
+
 ---
 
 ## 6. Security
@@ -217,7 +241,8 @@ per renderer, for the ADR-002 revisit.
 Unknown until measured: that is part of what v1 is for. Each run is capped by `--max-budget-usd`
 and `--max-turns`, and `run.json` records `total_cost_usd` (a client-side estimate). Runs are
 manual (§10.3), so spend happens only when someone starts one. The first dispatch of the three
-briefs sets the baseline; the cap is tuned from it.
+briefs sets the baseline; the cap is tuned from it (`factory:report`'s "By brief" table: median
+and max cost against the cap).
 
 ---
 
@@ -236,8 +261,13 @@ briefs sets the baseline; the cap is tuned from it.
 
 1. **Briefs and runner:** `briefs/`, `factory:check`, `run-brief.ts`, grading, the hook's telemetry
    line, `factory:report`, unit tests with a recorded run. Runs locally; no API call in `verify`.
-2. **CI:** `factory.yml`, the job summary, `open_pr` mode, one real dispatch as evidence.
-3. **ADR-002 revisit**, after enough runs to say something (§10.4).
+2. **CI:** `factory.yml`, the job summary, `open_pr` mode, one real dispatch as evidence. (Merged
+   without the dispatch: GitHub only offers "Run workflow" once a workflow is on the default
+   branch, and it needs the `ANTHROPIC_API_KEY` secret. The first dispatch is still owed.)
+3. **Collecting runs:** `repeat`, 90-day evidence, `factory:collect`, per-brief cost and pass rate,
+   intervals and readiness in `factory:report` (§5, "As built (PR 3)").
+4. **ADR-002 revisit**, after enough runs to say something (§10.4): `factory:report` over the
+   collected runs, written into ADR-002's Evidence section.
 
 ---
 
