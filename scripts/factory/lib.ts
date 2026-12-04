@@ -342,8 +342,94 @@ export interface RunFile {
   brief: string;
   passed: boolean;
   checks: { name: string; ok: boolean }[];
+  caps?: { maxBudgetUsd: number; maxTurns: number };
   result?: Pick<RunResult, 'numTurns' | 'costUsd'>;
   validation: { panels: PanelOutcome[] };
+}
+
+/** Runs per brief before the ADR-002 revisit reads the numbers (§10.4). */
+export const REVISIT_RUNS_PER_BRIEF = 10;
+
+/**
+ * 95% Wilson score interval for k successes in n, as fractions. With the handful of panels per
+ * renderer a run set gives, the point estimate alone overstates what is known.
+ */
+export function wilson(k: number, n: number, z = 1.96): [number, number] | undefined {
+  if (!n) return undefined;
+  const p = k / n;
+  const d = 1 + (z * z) / n;
+  const centre = (p + (z * z) / (2 * n)) / d;
+  const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+  return [Math.max(0, centre - half), Math.min(1, centre + half)];
+}
+
+const median = (xs: number[]) => {
+  if (!xs.length) return undefined;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+
+export interface BriefStats {
+  brief: string;
+  runs: number;
+  passed: number;
+  medianTurns?: number;
+  medianCostUsd?: number;
+  maxCostUsd?: number;
+  /** The highest cap any of its runs had. */
+  capUsd?: number;
+}
+
+/** Per brief: pass rate and what a run costs (§7: the baseline the cap is tuned from). */
+export function briefStats(runs: RunFile[], briefs: string[] = []): BriefStats[] {
+  const ids = [...new Set([...briefs, ...runs.map((r) => r.brief)])].sort();
+  return ids.map((brief) => {
+    const mine = runs.filter((r) => r.brief === brief);
+    const costs = mine.flatMap((r) => (r.result ? [r.result.costUsd] : []));
+    const caps = mine.flatMap((r) => (r.caps ? [r.caps.maxBudgetUsd] : []));
+    return {
+      brief,
+      runs: mine.length,
+      passed: mine.filter((r) => r.passed).length,
+      medianTurns: median(mine.flatMap((r) => (r.result ? [r.result.numTurns] : []))),
+      medianCostUsd: median(costs),
+      maxCostUsd: costs.length ? Math.max(...costs) : undefined,
+      capUsd: caps.length ? Math.max(...caps) : undefined,
+    };
+  });
+}
+
+/** One copy of each run: collected dispatches and local runs can overlap. */
+export const uniqueRuns = (runs: RunFile[]): RunFile[] =>
+  [...new Map(runs.map((r) => [r.runId, r])).values()].sort((a, b) =>
+    a.runId.localeCompare(b.runId),
+  );
+
+/* -------------------------------------------------------- collecting runs */
+
+/** A completed `factory.yml` dispatch, from `gh run list --json databaseId,createdAt,conclusion`. */
+export interface Dispatch {
+  databaseId: number;
+  createdAt: string;
+  conclusion: string;
+}
+
+/**
+ * Which dispatches `factory:collect` downloads: every completed one not collected yet, oldest
+ * first. A cancelled or failed dispatch can still hold finished runs, so the conclusion doesn't
+ * filter; one with no artifact left (expired, or nothing ran) is skipped when downloading.
+ */
+export function planCollection(
+  dispatches: Dispatch[],
+  collected: string[],
+): { download: Dispatch[]; already: Dispatch[] } {
+  const have = new Set(collected);
+  const sorted = [...dispatches].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return {
+    download: sorted.filter((d) => !have.has(String(d.databaseId))),
+    already: sorted.filter((d) => have.has(String(d.databaseId))),
+  };
 }
 
 /** Every run.json under `dir`: the dir itself if it is a run, else its subfolders, recursively. */
@@ -356,11 +442,21 @@ export const findRunFiles = (dir: string): string[] =>
           .sort()
           .flatMap((d) => findRunFiles(join(dir, d)));
 
-/** Markdown for a CI job summary: one row per run, then the per-renderer table (ADR-002). */
-export function reportMarkdown(runs: RunFile[]): string {
+/**
+ * Markdown for a CI job summary: one row per run, a row per brief (cost and pass rate), how close
+ * the set is to the ADR-002 revisit, then the per-renderer table. `briefs` lists the committed
+ * briefs, so one with no runs yet still shows.
+ */
+export function reportMarkdown(runs: RunFile[], briefs: string[] = []): string {
   if (!runs.length) return 'No factory runs found (no run.json).';
   const money = (n?: number) => (n === undefined ? '–' : `$${n.toFixed(2)}`);
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '–');
+  const interval = (a: number, b: number) => {
+    const w = wilson(a, b);
+    return w ? `${pct(a, b)} (${Math.round(100 * w[0])}–${Math.round(100 * w[1])}%)` : '–';
+  };
+  const perBrief = briefStats(runs, briefs);
+  const short = perBrief.filter((b) => b.runs < REVISIT_RUNS_PER_BRIEF);
   const failed = (r: RunFile) =>
     r.checks
       .filter((c) => !c.ok)
@@ -385,13 +481,28 @@ export function reportMarkdown(runs: RunFile[]): string {
     '',
     `Passed ${runs.filter((r) => r.passed).length} of ${runs.length}; total ${money(cost)} (client-side estimate).`,
     '',
+    '## By brief',
+    '',
+    '| Brief | Runs | Passed | Median turns | Median cost | Max cost | Cap |',
+    '| --- | --: | --: | --: | --: | --: | --: |',
+    ...perBrief.map(
+      (b) =>
+        `| ${b.brief} | ${b.runs} | ${interval(b.passed, b.runs)} | ${b.medianTurns ?? '–'} | ${money(b.medianCostUsd)} | ${money(b.maxCostUsd)} | ${money(b.capUsd)} |`,
+    ),
+    '',
+    short.length
+      ? `ADR-002 revisit: waits for ${REVISIT_RUNS_PER_BRIEF} runs per brief; short: ${short.map((b) => `${b.brief} ${b.runs}`).join(', ')}.`
+      : `ADR-002 revisit: every brief has ${REVISIT_RUNS_PER_BRIEF} or more runs here.`,
+    '',
     '## Spec validation by renderer (ADR-002)',
+    '',
+    'Valid first time shows a 95% interval: with a few panels per renderer, read the range.',
     '',
     '| Renderer | Panels | Valid first time | Mean validations to valid | Never valid | Invalid at end | Top error kinds |',
     '| --- | --: | --: | --: | --: | --: | --- |',
     ...rendererStats(runs.flatMap((r) => r.validation.panels)).map(
       (s) =>
-        `| ${s.renderer} | ${s.panels} | ${pct(s.firstPass, s.panels)} | ${s.meanAttempts.toFixed(1)} | ${s.neverValid} | ${s.invalidAtEnd} | ${topKinds(s.kinds)} |`,
+        `| ${s.renderer} | ${s.panels} | ${interval(s.firstPass, s.panels)} | ${s.meanAttempts.toFixed(1)} | ${s.neverValid} | ${s.invalidAtEnd} | ${topKinds(s.kinds)} |`,
     ),
   ].join('\n');
 }

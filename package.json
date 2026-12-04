@@ -22,6 +22,7 @@
     "factory:check": "tsx scripts/factory/check-briefs.ts",
     "factory:run": "tsx scripts/factory/run-brief.ts",
     "factory:report": "tsx scripts/factory/report.ts",
+    "factory:collect": "tsx scripts/factory/collect.ts",
     "spec:schema": "tsx scripts/export-schema.ts",
     "new:dashboard": "tsx scripts/new-dashboard.ts",
     "import:powerbi": "tsx scripts/powerbi/cli.ts",
