@@ -1,6 +1,6 @@
 # Factory runs (docs/factory/phase-4.md §5): committed briefs through /new-dashboard, headless, in
 # the same container as CI, then graded by `npm run factory:run`. Manual only: each run spends API
-# money (capped per brief). The Claude job has a read-only token; the opt-in draft PR is opened by
+# money (capped per run; `repeat` runs each brief up to 10 times). The Claude job has a read-only token; the opt-in draft PR is opened by
 # a separate job after the run, from the run's own changes.patch.
 name: Factory run
 
@@ -16,9 +16,13 @@ on:
         type: boolean
         default: false
       max_budget_usd:
-        description: Spending cap per brief, in USD
+        description: Spending cap per run, in USD
         type: string
         default: '5'
+      repeat:
+        description: Runs per brief, 1–10 (the ADR-002 revisit reads 10 per brief)
+        type: string
+        default: '1'
 
 permissions:
   contents: read
@@ -33,6 +37,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       briefs: ${{ steps.pick.outputs.briefs }}
+      runs: ${{ steps.pick.outputs.runs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,8 +47,10 @@ jobs:
         env:
           BRIEFS: ${{ inputs.briefs }}
           BUDGET: ${{ inputs.max_budget_usd }}
+          REPEAT: ${{ inputs.repeat }}
         run: |
           [[ "$BUDGET" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::max_budget_usd must be a number"; exit 1; }
+          [[ "$REPEAT" =~ ^([1-9]|10)$ ]] || { echo "::error::repeat must be a whole number from 1 to 10"; exit 1; }
           ids=()
           if [ -z "${BRIEFS// }" ]; then
             for f in briefs/*.brief.md; do ids+=("$(basename "$f" .brief.md)"); done
@@ -55,10 +62,15 @@ jobs:
             [ -f "briefs/$id.brief.md" ] || { echo "::error::no briefs/$id.brief.md"; exit 1; }
           done
           # unique: a repeated id would run twice and clash on its artifact name.
-          echo "briefs=$(printf '%s\n' "${ids[@]}" | jq -Rnc '[inputs] | unique')" >> "$GITHUB_OUTPUT"
+          briefs=$(printf '%s\n' "${ids[@]}" | jq -Rnc '[inputs] | unique')
+          echo "briefs=$briefs" >> "$GITHUB_OUTPUT"
+          echo "runs=$(jq -c --argjson n "$REPEAT" '[.[] as $b | range(1; $n + 1) | {brief: $b, attempt: .}]' <<< "$briefs")" >> "$GITHUB_OUTPUT"
+          jq -r --argjson n "$REPEAT" --arg cap "$BUDGET" \
+            '"\(length) brief(s) × \($n) run(s), capped at $\($cap) each: at most $\(($cap | tonumber) * length * $n) (client-side estimate)."' \
+            <<< "$briefs" >> "$GITHUB_STEP_SUMMARY"
 
   run:
-    name: Run ${{ matrix.brief }}
+    name: Run ${{ matrix.brief }} (${{ matrix.attempt }})
     needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -66,7 +78,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        brief: ${{ fromJSON(needs.plan.outputs.briefs) }}
+        include: ${{ fromJSON(needs.plan.outputs.runs) }}
     # The image the Linux baselines are rendered in (see ci.yml); a new dashboard's are made here.
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -120,10 +132,11 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: factory-${{ matrix.brief }}
+          name: factory-${{ matrix.brief }}-${{ matrix.attempt }}
           path: factory-runs/
           if-no-files-found: warn
-          retention-days: 30
+          # The ADR-002 revisit reads runs across dispatches (`npm run factory:collect`).
+          retention-days: 90
 
   report:
     name: Report
@@ -160,22 +173,26 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v7
-      # A run that failed before writing evidence has no artifact; the next step says so.
+      # Every run's evidence; the brief's runs are picked by run.json below, not by artifact name
+      # (a "factory-a-*" pattern would also match brief "a-b"). A run that failed before writing
+      # evidence has no artifact; the next step says so.
       - uses: actions/download-artifact@v7
         continue-on-error: true
         with:
-          name: factory-${{ matrix.brief }}
+          pattern: factory-*
           path: ${{ runner.temp }}/run
-      - name: Open a draft PR if the run passed
+      - name: Open a draft PR if a run passed
         env:
           GH_TOKEN: ${{ github.token }}
           BRIEF: ${{ matrix.brief }}
           RUN_DIR: ${{ runner.temp }}/run
         run: |
-          run=$(find "$RUN_DIR" -name run.json 2>/dev/null | head -1)
-          [ -n "$run" ] || { echo "No run.json for $BRIEF"; exit 0; }
-          if [ "$(jq -r .passed "$run")" != true ]; then
-            echo "::notice::$BRIEF did not pass; no PR."
+          # One PR per brief, from its first passing run (run ids sort by start time).
+          run=$(find "$RUN_DIR" -name run.json -print0 2>/dev/null \
+            | xargs -0 -r jq -r --arg b "$BRIEF" 'select(.brief == $b and .passed == true) | "\(.runId)\t\(input_filename)"' \
+            | sort | head -1 | cut -f2) || true # pipefail: no download folder means no runs
+          if [ -z "$run" ]; then
+            echo "::notice::No passing run of $BRIEF; no PR."
             exit 0
           fi
           dir=$(dirname "$run")
