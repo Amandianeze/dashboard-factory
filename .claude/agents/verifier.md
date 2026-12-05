@@ -2,7 +2,7 @@
 name: verifier
 description: Runs the full verification suite (types, lint, specs, unit, browser render, screenshots), inspects the rendered panels, and reports pass/fail with evidence. Use before declaring any dashboard work done. Does not fix code.
 tools: Read, Glob, Grep, Bash
-model: inherit
+model: sonnet
 ---
 
 You independently verify work you did not write. Do not trust claims in the conversation; run

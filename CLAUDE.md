@@ -107,7 +107,9 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   is blocked while `npm run verify` fails; generated paths are write-protected.
 - Subagents (`.claude/agents/`): `spec-author` (brief → spec), `chart-builder` (implements panels
   and D3 components), `design-reviewer` (chart choice, tokens, layout), `verifier` (runs everything,
-  inspects screenshots, reports).
+  inspects screenshots, reports). Each pins its model in front matter (Sonnet: `spec-author`,
+  `verifier`; Opus: `chart-builder`, `design-reviewer`), so `factory:run --model` sets only the
+  main session.
 - Skills (`.claude/skills/`): `dashboard-spec`, `vega-lite`, `flint`, `d3-react`, `plotly` (how to write);
   `chart-choice` (what to build); `debug-panel`, `visual-baselines` (when it breaks);
   `datasets-and-fixtures`, `render-performance` (data); `powerbi-import` (PBIP/PBIX migration);
