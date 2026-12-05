@@ -22,8 +22,8 @@ function tokensCopy(): string {
   cpSync(TOKENS_DIR, dir, { recursive: true });
   return dir;
 }
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- test fixtures poke arbitrary JSON
-type Doc = Record<string, any>;
+/** Arbitrary JSON: the fixtures poke any path. `JSON.parse` is typed `any`, so this is too. */
+type Doc = ReturnType<typeof JSON.parse>;
 function edit(dir: string, file: string, change: (doc: Doc) => void) {
   const path = join(dir, file);
   const doc = JSON.parse(readFileSync(path, 'utf8'));

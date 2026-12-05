@@ -110,6 +110,10 @@ export function FilterBar({
   );
 }
 
+/** A range bound as its input shows it: a UTC date for temporal fields, the number otherwise. */
+const boundText = (n: number | undefined, temporal: boolean) =>
+  n === undefined ? '' : temporal ? new Date(n).toISOString().slice(0, 10) : String(n);
+
 /**
  * An interval interaction's keyboard control (docs/interactions/lld.md §5): From and To inputs that
  * read and write the same state as the brush. Edits commit on blur or Enter, never per keystroke,
@@ -129,18 +133,15 @@ function RangeFilter({
   onChange: (next: IntervalValue | undefined) => void;
 }) {
   const temporal = f.fieldType === 'temporal';
-  const toText = (n: number | undefined) =>
-    n === undefined ? '' : temporal ? new Date(n).toISOString().slice(0, 10) : String(n);
+  const toText = (n: number | undefined) => boundText(n, temporal);
   const parse = (s: string) => (s === '' ? NaN : temporal ? Date.parse(s) : Number(s));
   const extent = loading ? undefined : intervalExtent(rows, f);
 
   const [draft, setDraft] = useState({ from: toText(value?.from), to: toText(value?.to) });
   // The brush, Clear or another control changed the range: show it.
   useEffect(() => {
-    setDraft({ from: toText(value?.from), to: toText(value?.to) });
-    // toText depends only on the field type, which is fixed for this control.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value?.from, value?.to]);
+    setDraft({ from: boundText(value?.from, temporal), to: boundText(value?.to, temporal) });
+  }, [value?.from, value?.to, temporal]);
 
   const commit = () => {
     const from = parse(draft.from);

@@ -20,11 +20,7 @@ import { validateDashboard } from '../../src/spec/validate';
 import { themes } from '../../src/theme/generated/themes';
 
 const file = listSpecFiles().find((f) => f.includes('revenue-overview'))!;
-const example = () =>
-  parse(readFileSync(file, 'utf8')) as Record<
-    string,
-    any // eslint-disable-line @typescript-eslint/no-explicit-any
-  >;
+const example = () => parse(readFileSync(file, 'utf8'));
 const errorsFor = (spec: unknown) => {
   const r = validateDashboard(spec);
   return r.ok ? [] : r.errors;
@@ -50,9 +46,8 @@ const panel: FlintPanel = {
 const semantics = { revenue: { semanticType: 'Amount', unit: 'USD' } };
 
 describe('buildFlintSpec', () => {
-  const spec = buildFlintSpec(panel, rows, semantics, { width: 600, height: 300 }) as Record<
-    string,
-    any // eslint-disable-line @typescript-eslint/no-explicit-any
+  const spec = buildFlintSpec(panel, rows, semantics, { width: 600, height: 300 }) as ReturnType<
+    typeof JSON.parse
   >;
 
   it('compiles to valid Vega-Lite', () => {

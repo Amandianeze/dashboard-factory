@@ -98,6 +98,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   screenshot baselines, `dist/`).
   A hook blocks it and names the right command.
 - Never weaken a test, the schema, or a validation rule to make checks pass. Fix the cause.
+- No `eslint-disable` comments: `noInlineConfig` makes them inert and `npm run lint` fails on them. Fix the code.
 - A task is done when `npm run verify` passes. For visual changes also run `npm run test:e2e`
   and look at the panel screenshots; update baselines only for intended changes.
 
