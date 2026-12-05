@@ -12,8 +12,10 @@ Reference implementation: `src/components/d3/RankedBars.tsx`. Copy its shape.
 - **React owns the DOM.** Render `<svg>`, `<g>`, `<rect>`, `<path>`, `<text>` in JSX.
 - **D3 does math only.** `scaleLinear`, `scaleBand`, `scaleTime`, `line`, `area`, `arc`, `stack`,
   `pie`, `hierarchy`, `format`, `rollups`. Use `path` generators to produce `d` strings.
-- **No `d3.select(...)` mutations** inside React components. The only acceptable exceptions are
-  `d3-zoom`/`d3-brush` behaviors attached in a `useEffect` to a ref, cleaned up on unmount.
+- **No `d3.select(...)` mutations** inside React components; lint fails on `select`, `selectAll`,
+  `create`, `transition` and `axis*`. The only acceptable exceptions are `d3-zoom`/`d3-brush`
+  behaviors attached in a `useEffect` to a ref, cleaned up on unmount; list that file in the
+  `ignores` of the d3 block in `eslint.config.js`.
 - Memoize data shaping with `useMemo`; keep the shaping itself in a pure, tested function.
 
 ## Contract

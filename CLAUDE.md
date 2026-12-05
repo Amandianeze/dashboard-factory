@@ -91,7 +91,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   `src/theme/generated/tokens.css` or `useTheme().tokens`; add a token in `tokens/` if one is
   missing. Semantic and component tokens only reference other tokens; a rebrand edits primitives.
 - D3 pattern: React renders the SVG; D3 only computes (scales, formats, layouts). No `d3.select`
-  DOM mutation inside React components.
+  DOM mutation inside React components (lint fails on it).
 - Keep `src/data/transforms.ts` and `*Figure.ts` / `*Spec.ts` builders pure and unit-tested.
 - Never edit generated files (`dashboard.schema.json`, `public/data/*`, `src/theme/generated/*`,
   `catalog.json`, `src/spec/generated/*`, `registry/registry.json`, `public/r/*`, `public/favicon.svg`, `docs/tokens/contrast-matrix.md`,
