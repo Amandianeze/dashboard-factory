@@ -9,7 +9,8 @@ import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { ID_PATTERN } from '../../src/spec/schema';
 import type { DashboardSpec } from '../../src/spec/types';
-import { DASHBOARD_DIR, FIXTURE_DIR, ROOT } from '../lib/specs';
+import { DASHBOARD_DIR, FIXTURE_DIR } from '../lib/specs';
+import { ROOT } from '../lib/root';
 
 export const BRIEF_DIR = join(ROOT, 'briefs');
 export const RUN_DIR = join(ROOT, 'factory-runs');

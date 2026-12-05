@@ -19,7 +19,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { checkSpecFile, DASHBOARD_DIR, ROOT } from '../lib/specs';
+import { checkSpecFile, DASHBOARD_DIR } from '../lib/specs';
+import { ROOT } from '../lib/root';
 import {
   BRIEF_DIR,
   checkBrief,

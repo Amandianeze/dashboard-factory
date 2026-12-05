@@ -1,6 +1,6 @@
 /** Node-side helpers shared by scripts and tests: find specs, load fixtures, deep-check panels. */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, join } from 'node:path';
 import { validateChart, validateSemanticTypes } from 'flint-chart/validate';
 import { compile } from 'vega-lite';
 import type { Row } from '../../src/data/transforms';
@@ -8,8 +8,8 @@ import { buildFlintInput, buildFlintSpec } from '../../src/renderers/flintSpec';
 import { buildVegaLiteSpec } from '../../src/renderers/vegaLiteSpec';
 import type { DashboardSpec } from '../../src/spec/types';
 import { parseDashboardYaml } from '../../src/spec/validate';
+import { ROOT } from './root';
 
-export const ROOT = resolve(import.meta.dirname, '..', '..');
 export const DASHBOARD_DIR = join(ROOT, 'dashboards');
 export const FIXTURE_DIR = join(ROOT, 'public', 'data');
 /** Printed by spec:validate when schema errors stopped it before the compile checks (§4.2 of

@@ -17,10 +17,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { format, resolveConfig } from 'prettier';
+import { ROOT } from '../lib/root';
 import { flintTheme, lookup, plotlyTheme, vegaLiteConfig } from './engines';
 import {
   DENSITIES,
-  ROOT,
   THEMES,
   cssVar,
   loadFormats,

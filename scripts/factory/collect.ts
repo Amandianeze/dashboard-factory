@@ -11,7 +11,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { ROOT } from '../lib/specs';
+import { ROOT } from '../lib/root';
 import { nothingToDownload, planCollection, RUN_DIR, type Dispatch } from './lib';
 
 const USAGE = 'usage: npm run factory:collect [-- --limit N] [--repo owner/name]';

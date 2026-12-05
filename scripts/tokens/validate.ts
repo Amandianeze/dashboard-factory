@@ -5,7 +5,9 @@
  *   npm run tokens:validate -- --quiet  # check only (used by verify)
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { formatSpecifier, utcFormat } from 'd3';
+import { ROOT } from '../lib/root';
 import { closestPair, contrast, distance, hexToLab, VISIONS } from './color-math';
 import {
   DENSITIES,
@@ -276,8 +278,8 @@ function writeMatrix(matrix: ContrastRow[]) {
       );
     lines.push('');
   }
-  mkdirSync('docs/tokens', { recursive: true });
-  writeFileSync('docs/tokens/contrast-matrix.md', lines.join('\n'));
+  mkdirSync(join(ROOT, 'docs/tokens'), { recursive: true });
+  writeFileSync(join(ROOT, 'docs/tokens/contrast-matrix.md'), lines.join('\n'));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

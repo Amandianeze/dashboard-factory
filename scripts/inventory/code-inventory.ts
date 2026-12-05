@@ -18,8 +18,8 @@
 import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative, extname, dirname } from 'node:path';
 import ts from 'typescript';
+import { ROOT } from '../lib/root';
 
-const ROOT = process.cwd();
 const OUT = 'docs/inventory/code-inventory.csv';
 const SCAN = ['src', 'index.html', 'public/favicon.svg'];
 

@@ -93,6 +93,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 - D3 pattern: React renders the SVG; D3 only computes (scales, formats, layouts). No `d3.select`
   DOM mutation inside React components (lint fails on it).
 - Keep `src/data/transforms.ts` and `*Figure.ts` / `*Spec.ts` builders pure and unit-tested.
+- Scripts locate the repo with `ROOT` from `scripts/lib/root.ts`, never `process.cwd()` (lint fails on it).
 - Never edit generated files (`dashboard.schema.json`, `public/data/*`, `src/theme/generated/*`,
   `catalog.json`, `src/spec/generated/*`, `registry/registry.json`, `public/r/*`, `public/favicon.svg`, `docs/tokens/contrast-matrix.md`,
   screenshot baselines, `dist/`).

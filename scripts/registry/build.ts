@@ -17,8 +17,8 @@ import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
 import { loadItems } from '../catalog/build';
 import type { CatalogItem } from '../catalog/schema';
+import { ROOT } from '../lib/root';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 export const REGISTRY_JSON = 'registry/registry.json';
 const PREFIX = 'factory';
 const SHADCN = '4.23.0';
