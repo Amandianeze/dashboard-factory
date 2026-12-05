@@ -209,7 +209,10 @@ brief, and a PR 2 dispatch gave one per brief, kept for 30 days and reported alo
 - **`npm run factory:collect`** downloads every completed dispatch's artifacts into
   `factory-runs/collected/<dispatch id>/` with `gh` (read access only), skipping dispatches it
   already has and ones whose artifacts are gone. Cancelled and failed dispatches are included:
-  their finished runs still count. Run it before artifacts expire.
+  their finished runs still count. Run it before artifacts expire. Only `gh`'s "no artifacts"
+  answers count as nothing to download; any other failure prints `gh`'s error and exits 1, and
+  the dispatch is tried again next time. `factory:report` skips the scratch folder an
+  interrupted download leaves behind.
 - **`factory:report`** counts a run found twice once, and adds:
   - **By brief:** runs, pass rate, median turns, median and max cost, the cap — the §7 baseline
     the cap is tuned from;

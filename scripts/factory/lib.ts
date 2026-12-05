@@ -432,13 +432,28 @@ export function planCollection(
   };
 }
 
-/** Every run.json under `dir`: the dir itself if it is a run, else its subfolders, recursively. */
+/**
+ * Whether a failed `gh run download` only means the dispatch holds nothing for us: its artifacts
+ * expired or none was uploaded, or none is a `factory-*` one. Any other failure (network, rate
+ * limit, sign-in) is a real one, so a message this doesn't know must not read as "nothing".
+ */
+export const nothingToDownload = (ghOutput: string): boolean =>
+  /no valid artifacts found to download|no artifact matches any of the names or patterns/.test(
+    ghOutput,
+  );
+
+/**
+ * Every run.json under `dir`: the dir itself if it is a run, else its subfolders, recursively.
+ * Dot-folders are skipped: `factory:collect` downloads into `.<id>.partial`, and an interrupted
+ * download leaves one behind with some of a dispatch's runs, possibly cut short.
+ */
 export const findRunFiles = (dir: string): string[] =>
   !existsSync(dir) || !statSync(dir).isDirectory()
     ? []
     : existsSync(join(dir, 'run.json'))
       ? [join(dir, 'run.json')]
       : readdirSync(dir)
+          .filter((d) => !d.startsWith('.'))
           .sort()
           .flatMap((d) => findRunFiles(join(dir, d)));
 

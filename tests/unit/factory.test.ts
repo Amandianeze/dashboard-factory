@@ -14,6 +14,7 @@ import {
   findRunFiles,
   listBriefFiles,
   loadBrief,
+  nothingToDownload,
   panelOutcomes,
   parseBrief,
   planCollection,
@@ -325,6 +326,9 @@ describe('factory:report', () => {
     for (const p of ['factory-a/a-1', 'factory-b/b-1', 'factory-b/b-2'])
       writeFileSync(join(root, p, 'run.json'), '{}');
     writeFileSync(join(root, 'factory-b', 'notes.txt'), 'not a run');
+    // An interrupted factory:collect download: some of a dispatch's runs, maybe cut short.
+    mkdirSync(join(root, '.123.partial/factory-c/c-1'), { recursive: true });
+    writeFileSync(join(root, '.123.partial/factory-c/c-1/run.json'), '{"runId":"c-1","bri');
     const rel = (fs: string[]) => fs.map((f) => f.slice(root.length + 1));
     expect(rel(findRunFiles(root))).toEqual([
       'factory-a/a-1/run.json',
@@ -354,5 +358,18 @@ describe('factory:collect', () => {
     // A cancelled or failed dispatch can still hold finished runs.
     expect(plan.download.map((x) => x.databaseId)).toEqual([10, 30]);
     expect(plan.already.map((x) => x.databaseId)).toEqual([20]);
+  });
+
+  it('takes only "no artifacts" for nothing to download; any other gh failure is a failure', () => {
+    // gh 2.106.0's messages: no artifact left (or none uploaded), and none named factory-*.
+    expect(nothingToDownload('no valid artifacts found to download')).toBe(true);
+    expect(nothingToDownload('no artifact matches any of the names or patterns provided')).toBe(
+      true,
+    );
+    expect(nothingToDownload('error fetching artifacts: HTTP 403: API rate limit exceeded')).toBe(
+      false,
+    );
+    expect(nothingToDownload('error downloading factory-a-1: unexpected EOF')).toBe(false);
+    expect(nothingToDownload('')).toBe(false);
   });
 });

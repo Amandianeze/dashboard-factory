@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ROOT } from '../lib/specs';
-import { planCollection, RUN_DIR, type Dispatch } from './lib';
+import { nothingToDownload, planCollection, RUN_DIR, type Dispatch } from './lib';
 
 const USAGE = 'usage: npm run factory:collect [-- --limit N] [--repo owner/name]';
 const argv = process.argv.slice(2);
@@ -65,27 +65,43 @@ if (!list.ok) {
 }
 
 mkdirSync(out, { recursive: true });
+// A download interrupted last time left its scratch folder behind.
+for (const d of readdirSync(out).filter((d) => /^\.\d+\.partial$/.test(d)))
+  rmSync(join(out, d), { recursive: true, force: true });
 const collected = readdirSync(out).filter((d) => /^\d+$/.test(d));
 const { download, already } = planCollection(JSON.parse(list.stdout) as Dispatch[], collected);
 console.error(`${already.length} dispatch(es) already in ${relative(ROOT, out)}/`);
 
 let got = 0;
+let failed = 0;
 for (const d of download) {
   const id = String(d.databaseId);
+  const label = `${id} (${d.createdAt}, ${d.conclusion})`;
   // Into a scratch folder first: an interrupted download must not count as collected.
   const partial = join(out, `.${id}.partial`);
   rmSync(partial, { recursive: true, force: true });
   const r = gh(['run', 'download', id, '--dir', partial, '--pattern', 'factory-*']);
-  if (!r.ok || !existsSync(partial)) {
-    // Expired artifacts, or a dispatch that failed before any run uploaded evidence.
-    console.error(`– ${id} (${d.createdAt}, ${d.conclusion}): nothing to download`);
-    rmSync(partial, { recursive: true, force: true });
+  if (r.ok && existsSync(partial)) {
+    renameSync(partial, join(out, id));
+    got++;
+    console.error(`✓ ${label}`);
     continue;
   }
-  renameSync(partial, join(out, id));
-  got++;
-  console.error(`✓ ${id} (${d.createdAt}, ${d.conclusion})`);
+  rmSync(partial, { recursive: true, force: true });
+  if (r.ok || nothingToDownload(r.output)) {
+    // Expired artifacts, or a dispatch that failed before any run uploaded evidence.
+    console.error(`– ${label}: nothing to download`);
+    continue;
+  }
+  // Not collected, so the next run tries it again. Said loudly: near the 90 days, a failure
+  // taken for "expired" is a lost sample.
+  failed++;
+  console.error(`✗ ${label}: download failed\n    ${r.output.replaceAll('\n', '\n    ')}`);
 }
 console.error(
   `Collected ${got} new dispatch(es). Report: npm run factory:report -- ${relative(ROOT, out)}`,
 );
+if (failed) {
+  console.error(`✗ ${failed} dispatch(es) failed to download; run factory:collect again.`);
+  process.exit(1);
+}
