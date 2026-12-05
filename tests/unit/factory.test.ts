@@ -7,6 +7,10 @@ import { COMPILE_SKIPPED } from '../../scripts/lib/specs';
 import {
   briefStats,
   checkBrief,
+  clusteredWilson,
+  filterRuns,
+  firstPassClusters,
+  setups,
   checkExpect,
   claudeArgs,
   errorKind,
@@ -252,10 +256,12 @@ describe('factory:report', () => {
         validation: { panels: panelOutcomes(events) },
       },
     ]);
-    expect(out).toContain('| mix-1 | fail | npm run verify | 41 | $2.37 |');
+    expect(out).toContain('| mix-1 | S1 | fail | npm run verify | 41 | $2.37 |');
+    expect(out).toContain('| S1 | unknown | unknown | 1 | mix | unknown |');
+    expect(out).toContain('One setup (S1) and one commit.');
     expect(out).toContain('Passed 0 of 1; total $2.37');
     expect(out).toContain(
-      '| flint | 1 | 0% (0–79%) | 0.0 | 1 | 1 | Flint warning (dropped-encoding) (1) |',
+      '| flint | 1 | 1 | 0% (0–79%) | 0.0 | 1 | 1 | Flint warning (dropped-encoding) (1) |',
     );
     expect(out).toContain('| mix | 1 | 0% (0–79%) | 41 | $2.37 | $2.37 | – |');
     expect(reportMarkdown([])).toMatch(/^No factory runs/);
@@ -316,6 +322,91 @@ describe('factory:report', () => {
     expect(hi).toBeCloseTo(0.7634, 3);
     expect(wilson(10, 10)![1]).toBe(1);
     expect(wilson(0, 10)![0]).toBe(0);
+  });
+
+  const withSetup = (r: RunFile, model: string, claudeCode: string, gitSha: string): RunFile => ({
+    ...r,
+    model,
+    claudeCode,
+    gitSha,
+  });
+
+  it('lists the setups it pools and says so when there is more than one', () => {
+    const runs = [
+      withSetup(run('a-1', 'a', true, 1), 'claude-opus-5-5', '2.1.0 (Claude Code)', 'aaaaaaa1'),
+      withSetup(run('a-2', 'a', true, 1), 'claude-opus-5-5', '2.1.0 (Claude Code)', 'bbbbbbb2'),
+      {
+        ...withSetup(
+          run('b-1', 'b', false, 1),
+          'claude-sonnet-5-5',
+          '2.1.0 (Claude Code)',
+          'bbbbbbb2',
+        ),
+        gitDirty: true,
+      },
+    ];
+    expect(setups(runs).map((s) => [s.id, s.model, s.runs, s.commits])).toEqual([
+      ['S1', 'claude-opus-5-5', 2, ['aaaaaaa', 'bbbbbbb']],
+      ['S2', 'claude-sonnet-5-5', 1, ['bbbbbbb']],
+    ]);
+    const out = reportMarkdown(runs, ['a', 'b']);
+    expect(out).toContain('| b-1 | S2 | fail |');
+    expect(out).toContain(
+      '| S1 | claude-opus-5-5 | 2.1.0 (Claude Code) | 2 | a | aaaaaaa, bbbbbbb |',
+    );
+    expect(out).toContain(
+      '| S2 | claude-sonnet-5-5 | 2.1.0 (Claude Code) | 1 | b | bbbbbbb (1 from a dirty tree) |',
+    );
+    expect(out).toContain('Pooled: these tables mix 3 runs from 2 setups and 2 commits');
+    expect(out).toContain('1 run started from uncommitted changes');
+    // One setup across commits is still pooled: the harness under test changed between them.
+    expect(reportMarkdown(runs.slice(0, 2))).toContain('from 1 setup and 2 commits');
+    expect(filterRuns(runs, { model: 'claude-sonnet-5-5' }).map((r) => r.runId)).toEqual(['b-1']);
+    expect(filterRuns(runs, { claudeCode: 'unknown' })).toEqual([]);
+    expect(filterRuns([run('x-1', 'x', true, 1)], { model: 'unknown' })).toHaveLength(1);
+  });
+
+  it('widens the interval when panels in a run pass or fail together', () => {
+    // 10 runs of 2 panels; 7 runs both pass, 3 both fail: 70%, but only 10 independent outcomes.
+    const alike = [...Array(7).fill({ k: 2, n: 2 }), ...Array(3).fill({ k: 0, n: 2 })];
+    const c = clusteredWilson(alike)!;
+    expect(c.runs).toBe(10);
+    // The between-run variance implies 9 trials; it never counts fewer than one per run.
+    expect(c.effectiveN).toBe(10);
+    expect(c.interval).toEqual(wilson(7, 10));
+    const panels = wilson(14, 20)!;
+    expect(c.interval[0]).toBeLessThan(panels[0]);
+    expect(c.interval[1]).toBeGreaterThan(panels[1]);
+    // Panels split evenly within every run: no clustering, so no wider than panel-level Wilson.
+    const mixed = clusteredWilson(Array(10).fill({ k: 1, n: 2 }))!;
+    expect(mixed.effectiveN).toBe(20);
+    expect(mixed.interval).toEqual(wilson(10, 20));
+    // All valid: the data can't show clustering, so it counts one trial per run.
+    expect(clusteredWilson(Array(10).fill({ k: 2, n: 2 }))!.interval).toEqual(wilson(10, 10));
+    expect(clusteredWilson([])).toBeUndefined();
+    expect(clusteredWilson([{ k: 0, n: 0 }])).toBeUndefined();
+  });
+
+  it('counts first passes per run and renderer for the clustered interval', () => {
+    const o = (renderer: string, firstPass: boolean) => ({
+      panel: 'p',
+      renderer,
+      firstPass,
+      finalValid: true,
+      errors: [],
+    });
+    const r1 = {
+      ...run('a-1', 'a', true, 1),
+      validation: { panels: [o('vega-lite', true), o('vega-lite', false), o('kpi', true)] },
+    };
+    const r2 = { ...run('a-2', 'a', true, 1), validation: { panels: [o('vega-lite', true)] } };
+    const by = firstPassClusters([r1, r2]);
+    expect(by.get('vega-lite')).toEqual([
+      { k: 1, n: 2 },
+      { k: 1, n: 1 },
+    ]);
+    expect(by.get('kpi')).toEqual([{ k: 1, n: 1 }]);
+    expect(reportMarkdown([r1, r2])).toMatch(/\| vega-lite \| 3 \| 2 \| 67% \(/);
   });
 
   it('finds run.json in a run folder or anywhere under a folder of runs', () => {

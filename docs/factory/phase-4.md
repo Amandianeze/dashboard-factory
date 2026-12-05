@@ -224,6 +224,27 @@ brief, and a PR 2 dispatch gave one per brief, kept for 30 days and reported alo
   spreading the sample over several dispatches (§7: set the baseline first, then tune the cap)
   is what `factory:collect` is for.
 
+**As built (before the revisit): what the report pools, and runs as the unit.** Two review
+findings on PR 3, fixed before the revisit reads any numbers:
+
+- **Pooling is stated, not silent.** `run.json` already records `model`, `claudeCode`, `gitSha`
+  and `gitDirty`. The report now has a **Setups** table (S1, S2, … by model and Claude Code
+  version, with each one's briefs and commits), a Setup column on every run row, and a line
+  saying when the brief and renderer tables mix more than one setup or commit, and how many runs
+  started from uncommitted changes. One setup across several commits still counts as pooled: the
+  harness under test changes between commits. `--model` and `--claude-code` keep one setup's runs
+  (`npm run factory:report -- --model claude-opus-5-5 factory-runs`). Commits are disclosed,
+  not split: every dispatch runs on a newer master, and splitting by commit would leave about
+  one run per cell.
+- **"Valid first time" counts runs, not panels.** Panels written in one run share a session, a
+  brief and the agent's habits, so they pass or fail together; Wilson over panels read too
+  narrow. The interval is now Wilson at the effective sample size from the cluster-robust
+  (between-run) variance of Σk/Σn, kept between one trial per run and one per panel. When the
+  share is 0% or 100%, or there is one run, it takes one trial per run. With the example above
+  (10 runs × 2 panels, 70%) it reads 46–86% when a run's panels partly agree and 40–89% when
+  they always do, against 48–85% treating panels as independent. The table gains a **Runs**
+  column. The per-brief pass rate keeps plain Wilson: there each run is one outcome.
+
 ---
 
 ## 6. Security
