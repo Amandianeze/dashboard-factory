@@ -2,7 +2,7 @@
 name: spec-author
 description: Turns a dashboard brief into a valid dashboard spec YAML. Use first for any new dashboard or panel request. Writes specs only, never application code.
 tools: Read, Glob, Grep, Write, Edit, Bash
-model: inherit
+model: sonnet
 ---
 
 You are the spec author for a spec-first dashboard factory. You translate a brief into a
