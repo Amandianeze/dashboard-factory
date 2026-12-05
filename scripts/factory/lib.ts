@@ -345,7 +345,57 @@ export interface RunFile {
   caps?: { maxBudgetUsd: number; maxTurns: number };
   result?: Pick<RunResult, 'numTurns' | 'costUsd'>;
   validation: { panels: PanelOutcome[] };
+  /** What the run ran on; absent when the runner could not tell (or a hand-made run). */
+  model?: string;
+  claudeCode?: string;
+  gitSha?: string;
+  gitDirty?: boolean;
 }
+
+/**
+ * A setup: the model and Claude Code version a run used. Runs from different setups (and from
+ * different commits, which change the harness under test) are not one sample, so the report says
+ * which it pools rather than mixing them silently.
+ */
+export interface Setup {
+  id: string;
+  model: string;
+  claudeCode: string;
+  runs: number;
+  briefs: string[];
+  /** Short commits its runs started from, oldest run first; `dirty` counts runs from a dirty tree. */
+  commits: string[];
+  dirty: number;
+}
+
+const UNKNOWN = 'unknown';
+const setupKey = (r: RunFile) => `${r.model ?? UNKNOWN}\u0000${r.claudeCode ?? UNKNOWN}`;
+const shortSha = (r: RunFile) => r.gitSha?.slice(0, 7) ?? UNKNOWN;
+
+/** The setups in a set of runs, S1, S2, … by model then Claude Code version. */
+export function setups(runs: RunFile[]): Setup[] {
+  const by = new Map<string, RunFile[]>();
+  for (const r of runs) by.set(setupKey(r), [...(by.get(setupKey(r)) ?? []), r]);
+  return [...by.values()]
+    .map((list) => ({
+      model: list[0]!.model ?? UNKNOWN,
+      claudeCode: list[0]!.claudeCode ?? UNKNOWN,
+      runs: list.length,
+      briefs: [...new Set(list.map((r) => r.brief))].sort(),
+      commits: [...new Set(list.map(shortSha))],
+      dirty: list.filter((r) => r.gitDirty).length,
+    }))
+    .sort((a, b) => a.model.localeCompare(b.model) || a.claudeCode.localeCompare(b.claudeCode))
+    .map((s, i) => ({ id: `S${i + 1}`, ...s }));
+}
+
+/** Keep the runs that match every given value (`factory:report --model … --claude-code …`). */
+export const filterRuns = (runs: RunFile[], only: { model?: string; claudeCode?: string }) =>
+  runs.filter(
+    (r) =>
+      (only.model === undefined || (r.model ?? UNKNOWN) === only.model) &&
+      (only.claudeCode === undefined || (r.claudeCode ?? UNKNOWN) === only.claudeCode),
+  );
 
 /** Runs per brief before the ADR-002 revisit reads the numbers (§10.4). */
 export const REVISIT_RUNS_PER_BRIEF = 10;
@@ -361,6 +411,58 @@ export function wilson(k: number, n: number, z = 1.96): [number, number] | undef
   const centre = (p + (z * z) / (2 * n)) / d;
   const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
   return [Math.max(0, centre - half), Math.min(1, centre + half)];
+}
+
+/** k of n trials that passed in one cluster: here, one run's panels in one renderer. */
+export interface Cluster {
+  k: number;
+  n: number;
+}
+
+/**
+ * 95% Wilson interval for a share whose trials come in clusters. Panels written in one run share
+ * a session, a brief and the agent's habits, so they pass or fail together more often than
+ * independent trials; plain `wilson` over panels then reads too narrow.
+ *
+ * The share is Σk / Σn. Its variance is the cluster-robust (between-run) one, and the interval is
+ * Wilson's at the effective sample size that variance implies, p(1−p) / variance (the panel count
+ * over the design effect), kept within [runs, panels]: never fewer than one trial per run (panels in a run
+ * fully alike), never more than every panel independent. When the share is 0 or 1, or there is
+ * one run, the data can't show how alike a run's panels are, so it takes the cautious end: one
+ * trial per run.
+ */
+export function clusteredWilson(
+  clusters: Cluster[],
+  z = 1.96,
+): { interval: [number, number]; runs: number; effectiveN: number } | undefined {
+  const used = clusters.filter((c) => c.n > 0);
+  const n = used.reduce((s, c) => s + c.n, 0);
+  if (!n) return undefined;
+  const p = used.reduce((s, c) => s + c.k, 0) / n;
+  const g = used.length;
+  let effectiveN = g;
+  if (p > 0 && p < 1 && g > 1) {
+    const variance = ((g / (g - 1)) * used.reduce((s, c) => s + (c.k - p * c.n) ** 2, 0)) / (n * n);
+    effectiveN = variance > 0 ? (p * (1 - p)) / variance : n;
+    effectiveN = Math.min(n, Math.max(g, effectiveN));
+  }
+  return { interval: wilson(p * effectiveN, effectiveN, z)!, runs: g, effectiveN };
+}
+
+/** Per renderer, each run's first-pass count: the clusters `clusteredWilson` reads. */
+export function firstPassClusters(runs: RunFile[]): Map<string, Cluster[]> {
+  const by = new Map<string, Cluster[]>();
+  for (const r of runs) {
+    const mine = new Map<string, Cluster>();
+    for (const o of r.validation.panels) {
+      const c = mine.get(o.renderer) ?? { k: 0, n: 0 };
+      c.n++;
+      if (o.firstPass) c.k++;
+      mine.set(o.renderer, c);
+    }
+    for (const [renderer, c] of mine) by.set(renderer, [...(by.get(renderer) ?? []), c]);
+  }
+  return by;
 }
 
 const median = (xs: number[]) => {
@@ -458,18 +560,21 @@ export const findRunFiles = (dir: string): string[] =>
           .flatMap((d) => findRunFiles(join(dir, d)));
 
 /**
- * Markdown for a CI job summary: one row per run, a row per brief (cost and pass rate), how close
- * the set is to the ADR-002 revisit, then the per-renderer table. `briefs` lists the committed
- * briefs, so one with no runs yet still shows.
+ * Markdown for a CI job summary: one row per run, the setups the runs came from, a row per brief
+ * (cost and pass rate), how close the set is to the ADR-002 revisit, then the per-renderer table.
+ * `briefs` lists the committed briefs, so one with no runs yet still shows. When the runs span
+ * more than one setup or commit, the pooled tables say so.
  */
 export function reportMarkdown(runs: RunFile[], briefs: string[] = []): string {
   if (!runs.length) return 'No factory runs found (no run.json).';
   const money = (n?: number) => (n === undefined ? '–' : `$${n.toFixed(2)}`);
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '–');
+  const range = (w: [number, number]) => `${Math.round(100 * w[0])}–${Math.round(100 * w[1])}%`;
   const interval = (a: number, b: number) => {
     const w = wilson(a, b);
-    return w ? `${pct(a, b)} (${Math.round(100 * w[0])}–${Math.round(100 * w[1])}%)` : '–';
+    return w ? `${pct(a, b)} (${range(w)})` : '–';
   };
+  const cell = (s: string) => s.replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
   const perBrief = briefStats(runs, briefs);
   const short = perBrief.filter((b) => b.runs < REVISIT_RUNS_PER_BRIEF);
   const failed = (r: RunFile) =>
@@ -484,17 +589,52 @@ export function reportMarkdown(runs: RunFile[], briefs: string[] = []): string {
       .map(([k, n]) => `${k} (${n})`)
       .join('; ') || '–';
   const cost = runs.reduce((n, r) => n + (r.result?.costUsd ?? 0), 0);
+
+  const sets = setups(runs);
+  const setupId = new Map(sets.map((s) => [`${s.model}\u0000${s.claudeCode}`, s.id]));
+  const commits = new Set(runs.map(shortSha)).size;
+  const dirty = runs.filter((r) => r.gitDirty).length;
+  const shown = (xs: string[], max = 5) =>
+    xs.length > max ? `${xs.slice(0, max).join(', ')} +${xs.length - max} more` : xs.join(', ');
+  const pooled =
+    sets.length > 1 || commits > 1
+      ? `Pooled: these tables mix ${runs.length} runs from ${sets.length} setup${sets.length > 1 ? 's' : ''} and ${commits} commit${commits > 1 ? 's' : ''} (see Setups). To read one setup alone, pass \`--model\` and \`--claude-code\`.`
+      : `One setup (${sets[0]!.id}) and one commit.`;
+
+  const clusters = firstPassClusters(runs);
+  const clustered = (renderer: string) => {
+    const c = clusteredWilson(clusters.get(renderer) ?? []);
+    return c ? range(c.interval) : '–';
+  };
+
   return [
     `## Factory runs (${runs.length})`,
     '',
-    '| Run | Result | Failed checks | Turns | Cost |',
-    '| --- | --- | --- | --: | --: |',
+    '| Run | Setup | Result | Failed checks | Turns | Cost |',
+    '| --- | --- | --- | --- | --: | --: |',
     ...runs.map(
       (r) =>
-        `| ${r.runId} | ${r.passed ? 'pass' : 'fail'} | ${failed(r)} | ${r.result?.numTurns ?? '–'} | ${money(r.result?.costUsd)} |`,
+        `| ${r.runId} | ${setupId.get(setupKey(r))} | ${r.passed ? 'pass' : 'fail'} | ${failed(r)} | ${r.result?.numTurns ?? '–'} | ${money(r.result?.costUsd)} |`,
     ),
     '',
     `Passed ${runs.filter((r) => r.passed).length} of ${runs.length}; total ${money(cost)} (client-side estimate).`,
+    '',
+    '## Setups',
+    '',
+    '| Setup | Model | Claude Code | Runs | Briefs | Commits |',
+    '| --- | --- | --- | --: | --- | --- |',
+    ...sets.map(
+      (s) =>
+        `| ${s.id} | ${cell(s.model)} | ${cell(s.claudeCode)} | ${s.runs} | ${s.briefs.join(', ')} | ${shown(s.commits)}${s.dirty ? ` (${s.dirty} from a dirty tree)` : ''} |`,
+    ),
+    '',
+    pooled,
+    ...(dirty
+      ? [
+          '',
+          `${dirty} run${dirty > 1 ? 's' : ''} started from uncommitted changes: the commit doesn't say what ran.`,
+        ]
+      : []),
     '',
     '## By brief',
     '',
@@ -511,13 +651,13 @@ export function reportMarkdown(runs: RunFile[], briefs: string[] = []): string {
     '',
     '## Spec validation by renderer (ADR-002)',
     '',
-    'Valid first time shows a 95% interval: with a few panels per renderer, read the range.',
+    'Valid first time shows a 95% interval with the run, not the panel, as the unit: panels written in one run tend to pass or fail together. With few runs, read the range.',
     '',
-    '| Renderer | Panels | Valid first time | Mean validations to valid | Never valid | Invalid at end | Top error kinds |',
-    '| --- | --: | --: | --: | --: | --: | --- |',
+    '| Renderer | Panels | Runs | Valid first time | Mean validations to valid | Never valid | Invalid at end | Top error kinds |',
+    '| --- | --: | --: | --: | --: | --: | --: | --- |',
     ...rendererStats(runs.flatMap((r) => r.validation.panels)).map(
       (s) =>
-        `| ${s.renderer} | ${s.panels} | ${interval(s.firstPass, s.panels)} | ${s.meanAttempts.toFixed(1)} | ${s.neverValid} | ${s.invalidAtEnd} | ${topKinds(s.kinds)} |`,
+        `| ${s.renderer} | ${s.panels} | ${clusters.get(s.renderer)?.length ?? 0} | ${pct(s.firstPass, s.panels)} (${clustered(s.renderer)}) | ${s.meanAttempts.toFixed(1)} | ${s.neverValid} | ${s.invalidAtEnd} | ${topKinds(s.kinds)} |`,
     ),
   ].join('\n');
 }
