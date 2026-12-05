@@ -14,9 +14,9 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { z } from 'zod';
+import { ROOT } from '../lib/root';
 import { rgbToHex, type RGB } from './color-math';
 
-export const ROOT = process.cwd();
 export const TOKENS_DIR = join(ROOT, 'tokens');
 export const THEMES = ['light', 'dark', 'hc'] as const;
 export const DENSITIES = ['comfortable', 'compact'] as const;

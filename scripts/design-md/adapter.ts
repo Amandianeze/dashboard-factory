@@ -8,9 +8,10 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ROOT } from '../lib/root';
 
 export const DESIGN_MD_VERSION = '0.4.0';
-const BIN = join(process.cwd(), 'node_modules', '.bin', 'design.md');
+const BIN = join(ROOT, 'node_modules', '.bin', 'design.md');
 
 export interface Finding {
   severity: 'error' | 'warning' | 'info';

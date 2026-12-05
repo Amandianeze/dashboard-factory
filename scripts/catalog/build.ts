@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
 import { parse } from 'yaml';
+import { ROOT } from '../lib/root';
 import { resolveSet } from '../tokens/lib';
 import {
   ATOMIC_LEVELS,
@@ -25,7 +26,6 @@ import {
   type CatalogItem as Item,
 } from './schema';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 export const LLD_DIR = join(ROOT, 'docs/lld');
 const ADR_DIR = join(ROOT, 'docs/adr');
 const TAXONOMY = 'docs/taxonomy.md';

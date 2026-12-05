@@ -4,7 +4,8 @@
  * Exit code 1 with readable errors on failure.
  */
 import { relative, resolve } from 'node:path';
-import { checkSpecFile, COMPILE_SKIPPED, listSpecFiles, ROOT } from './lib/specs';
+import { checkSpecFile, COMPILE_SKIPPED, listSpecFiles } from './lib/specs';
+import { ROOT } from './lib/root';
 
 const args = process.argv.slice(2);
 const files = args.length ? args.map((a) => resolve(a)) : listSpecFiles();

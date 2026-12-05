@@ -11,7 +11,8 @@ import { compile } from 'vega-lite';
 import { createServer } from 'vite';
 import { buildFlintSpec } from '../src/renderers/flintSpec';
 import { buildVegaLiteSpec } from '../src/renderers/vegaLiteSpec';
-import { checkSpecFile, listSpecFiles, loadFixture, ROOT } from './lib/specs';
+import { checkSpecFile, listSpecFiles, loadFixture } from './lib/specs';
+import { ROOT } from './lib/root';
 import type { Row } from '../src/data/transforms';
 
 const [dashboardId, panelId, ...rest] = process.argv.slice(2);

@@ -3,7 +3,7 @@
  * Usage: npm run factory:check [-- briefs/<id>.brief.md ...]   Part of `npm run verify`.
  */
 import { relative, resolve } from 'node:path';
-import { ROOT } from '../lib/specs';
+import { ROOT } from '../lib/root';
 import { checkBrief, listBriefFiles, loadBrief } from './lib';
 
 const args = process.argv.slice(2);

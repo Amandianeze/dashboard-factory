@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkSpecFile, ROOT } from '../../scripts/lib/specs';
+import { checkSpecFile } from '../../scripts/lib/specs';
+import { ROOT } from '../../scripts/lib/root';
 import { importPowerBiPage } from '../../scripts/powerbi/emit';
 
 const FIXTURES_ROOT = join(ROOT, 'tests', 'fixtures', 'powerbi');

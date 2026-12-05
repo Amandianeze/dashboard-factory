@@ -9,7 +9,8 @@ import { relative, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { parseDashboardYaml } from '../src/spec/validate';
 import type { FieldType } from '../src/spec/schema';
-import { listSpecFiles, loadFixture, ROOT } from './lib/specs';
+import { listSpecFiles, loadFixture } from './lib/specs';
+import { ROOT } from './lib/root';
 
 const ROW_BUDGET = 5_000; // beyond this, pre-aggregate or reconsider the renderer
 const args = process.argv.slice(2);

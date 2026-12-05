@@ -13,7 +13,7 @@
  *   --dry-run             Parse, map, and validate in memory without writing
  */
 import { relative } from 'node:path';
-import { ROOT } from '../lib/specs';
+import { ROOT } from '../lib/root';
 import { importPowerBiPage } from './emit';
 import { readPbirPages, resolvePbipPaths } from './read-pbip';
 
