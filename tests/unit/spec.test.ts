@@ -11,10 +11,7 @@ const example = () =>
       files.find((f) => f.includes('revenue-overview'))!,
       'utf8',
     ),
-  ) as Record<
-    string,
-    any // eslint-disable-line @typescript-eslint/no-explicit-any
-  >;
+  );
 const errorsFor = (spec: unknown) => {
   const r = validateDashboard(spec);
   return r.ok ? [] : r.errors;
