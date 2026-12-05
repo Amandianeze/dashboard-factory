@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMPILE_SKIPPED } from '../../scripts/lib/specs';
 import {
+  briefStats,
   checkBrief,
   checkExpect,
   claudeArgs,
@@ -13,15 +14,21 @@ import {
   findRunFiles,
   listBriefFiles,
   loadBrief,
+  nothingToDownload,
   panelOutcomes,
   parseBrief,
+  planCollection,
   readEvents,
   readTranscript,
   rendererStats,
   reportMarkdown,
+  REVISIT_RUNS_PER_BRIEF,
   RunReport,
   runReportJsonSchema,
+  uniqueRuns,
+  wilson,
   type Brief,
+  type RunFile,
 } from '../../scripts/factory/lib';
 
 const RUN = join(import.meta.dirname, '../fixtures/factory/sample-run');
@@ -248,9 +255,67 @@ describe('factory:report', () => {
     expect(out).toContain('| mix-1 | fail | npm run verify | 41 | $2.37 |');
     expect(out).toContain('Passed 0 of 1; total $2.37');
     expect(out).toContain(
-      '| flint | 1 | 0% | 0.0 | 1 | 1 | Flint warning (dropped-encoding) (1) |',
+      '| flint | 1 | 0% (0–79%) | 0.0 | 1 | 1 | Flint warning (dropped-encoding) (1) |',
     );
+    expect(out).toContain('| mix | 1 | 0% (0–79%) | 41 | $2.37 | $2.37 | – |');
     expect(reportMarkdown([])).toMatch(/^No factory runs/);
+  });
+
+  const run = (runId: string, brief: string, passed: boolean, costUsd: number): RunFile => ({
+    runId,
+    brief,
+    passed,
+    checks: [],
+    caps: { maxBudgetUsd: 5, maxTurns: 200 },
+    result: { numTurns: Math.round(costUsd * 10), costUsd },
+    validation: { panels: [] },
+  });
+
+  it('rolls runs up per brief: pass rate, median and max cost, the cap', () => {
+    const runs = [run('a-1', 'a', true, 2), run('a-2', 'a', false, 5), run('a-3', 'a', true, 3)];
+    expect(briefStats(runs, ['a', 'b'])).toEqual([
+      {
+        brief: 'a',
+        runs: 3,
+        passed: 2,
+        medianTurns: 30,
+        medianCostUsd: 3,
+        maxCostUsd: 5,
+        capUsd: 5,
+      },
+      { brief: 'b', runs: 0, passed: 0, medianCostUsd: undefined, maxCostUsd: undefined },
+    ]);
+    expect(briefStats([run('a-1', 'a', true, 2), run('a-2', 'a', true, 3)])[0]).toMatchObject({
+      medianCostUsd: 2.5,
+    });
+  });
+
+  it('says which briefs are short of the ADR-002 revisit sample', () => {
+    const few = reportMarkdown([run('a-1', 'a', true, 2)], ['a', 'b']);
+    expect(few).toContain(`waits for ${REVISIT_RUNS_PER_BRIEF} runs per brief; short: a 1, b 0.`);
+    expect(few).toContain('| b | 0 | – | – | – | – | – |');
+    const enough = Array.from({ length: REVISIT_RUNS_PER_BRIEF }, (_, i) =>
+      run(`a-${i}`, 'a', true, 1),
+    );
+    expect(reportMarkdown(enough, ['a'])).toContain('every brief has 10 or more runs here');
+  });
+
+  it('counts a run found twice once', () => {
+    const runs = uniqueRuns([
+      run('b-1', 'b', true, 1),
+      run('a-1', 'a', true, 1),
+      run('b-1', 'b', true, 1),
+    ]);
+    expect(runs.map((r) => r.runId)).toEqual(['a-1', 'b-1']);
+  });
+
+  it('gives a 95% Wilson interval, not just the share', () => {
+    expect(wilson(0, 0)).toBeUndefined();
+    const [lo, hi] = wilson(5, 10)!;
+    expect(lo).toBeCloseTo(0.2366, 3);
+    expect(hi).toBeCloseTo(0.7634, 3);
+    expect(wilson(10, 10)![1]).toBe(1);
+    expect(wilson(0, 10)![0]).toBe(0);
   });
 
   it('finds run.json in a run folder or anywhere under a folder of runs', () => {
@@ -261,6 +326,9 @@ describe('factory:report', () => {
     for (const p of ['factory-a/a-1', 'factory-b/b-1', 'factory-b/b-2'])
       writeFileSync(join(root, p, 'run.json'), '{}');
     writeFileSync(join(root, 'factory-b', 'notes.txt'), 'not a run');
+    // An interrupted factory:collect download: some of a dispatch's runs, maybe cut short.
+    mkdirSync(join(root, '.123.partial/factory-c/c-1'), { recursive: true });
+    writeFileSync(join(root, '.123.partial/factory-c/c-1/run.json'), '{"runId":"c-1","bri');
     const rel = (fs: string[]) => fs.map((f) => f.slice(root.length + 1));
     expect(rel(findRunFiles(root))).toEqual([
       'factory-a/a-1/run.json',
@@ -269,5 +337,39 @@ describe('factory:report', () => {
     ]);
     expect(rel(findRunFiles(join(root, 'factory-a', 'a-1')))).toEqual(['factory-a/a-1/run.json']);
     expect(findRunFiles(join(root, 'missing'))).toEqual([]);
+  });
+});
+
+describe('factory:collect', () => {
+  it('downloads every completed dispatch not collected yet, oldest first', () => {
+    const d = (databaseId: number, createdAt: string, conclusion = 'success') => ({
+      databaseId,
+      createdAt,
+      conclusion,
+    });
+    const plan = planCollection(
+      [
+        d(30, '2026-12-03T00:00:00Z', 'cancelled'),
+        d(10, '2026-12-01T00:00:00Z'),
+        d(20, '2026-12-02T00:00:00Z', 'failure'),
+      ],
+      ['20'],
+    );
+    // A cancelled or failed dispatch can still hold finished runs.
+    expect(plan.download.map((x) => x.databaseId)).toEqual([10, 30]);
+    expect(plan.already.map((x) => x.databaseId)).toEqual([20]);
+  });
+
+  it('takes only "no artifacts" for nothing to download; any other gh failure is a failure', () => {
+    // gh 2.106.0's messages: no artifact left (or none uploaded), and none named factory-*.
+    expect(nothingToDownload('no valid artifacts found to download')).toBe(true);
+    expect(nothingToDownload('no artifact matches any of the names or patterns provided')).toBe(
+      true,
+    );
+    expect(nothingToDownload('error fetching artifacts: HTTP 403: API rate limit exceeded')).toBe(
+      false,
+    );
+    expect(nothingToDownload('error downloading factory-a-1: unexpected EOF')).toBe(false);
+    expect(nothingToDownload('')).toBe(false);
   });
 });

@@ -15,7 +15,8 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 | `npm run new:dashboard -- <id> "<Title>"`  | Scaffold a new spec (always use this; never start from a blank)                             |
 | `npm run import:powerbi -- <pbip>`         | Convert a Power BI `.pbip` (PBIR v2 + TMDL) page into a spec + import report                |
 | `npm run factory:run -- <brief>`           | Headless `/new-dashboard` run of `briefs/<id>.brief.md`, graded; evidence → `factory-runs/` |
-| `npm run factory:check` / `factory:report` | Validate briefs (in `verify`) / per-renderer validation table from runs                     |
+| `npm run factory:check` / `factory:report` | Validate briefs (in `verify`) / per-brief cost and per-renderer tables from runs            |
+| `npm run factory:collect`                  | Download past `factory.yml` dispatches' evidence to `factory-runs/collected/` (`gh`)        |
 | `npm run spec:schema`                      | Regenerate `dashboards/dashboard.schema.json` after schema changes                          |
 | `npm run catalog:build [-- --check]`       | LLD front matter → `catalog.json`, panel `kind` enum, taxonomy tables                       |
 | `npm run lld:check`                        | LLD front matter (tokens, files, ADRs) and template sections, all items                     |
@@ -131,4 +132,5 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   importer, the P2 catalog gaps, and brush → filter v1 (`docs/interactions/lld.md`) are complete.)
 - Factory Phase 3: semantic layer + typed API; `source: api` datasets; metric catalog exposed over MCP.
 - Factory Phase 4 (in progress, `docs/factory/phase-4.md`): briefs, `factory:run`, telemetry and
-  the manual `factory.yml` workflow are built; first real runs, then the ADR-002 revisit.
+  the manual `factory.yml` workflow (with `repeat`) and `factory:collect` are built; first real
+  runs, then the ADR-002 revisit at about 10 runs per brief.
