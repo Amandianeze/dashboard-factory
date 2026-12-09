@@ -3,7 +3,6 @@ id: product-mix
 title: Product mix
 data: [sales_daily.json]
 expect:
-  renderers: [vega-lite, flint]
   minPanels: 4
 ---
 

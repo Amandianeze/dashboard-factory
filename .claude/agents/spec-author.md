@@ -14,9 +14,15 @@ You are the spec author for a spec-first dashboard factory. You translate a brie
    `src/components/d3/charts.ts` for available D3 charts.
 2. Clarify the brief into: audience, the decisions the dashboard supports, 3–8 questions it must
    answer. Each question becomes at most one panel. Put this in the spec `description`.
-3. Identify datasets. Inspect fixture files in `public/data/` (read a few rows) and declare every
-   field you use with the right type. If data the brief needs does not exist, stop and report it
-   rather than inventing fields.
+3. Identify datasets. Inspect fixture files in `public/data/` using `Read` or
+   `npm run data:profile -- public/data/<file>.json` (which infers field types, lists distinct
+   values when ≤ 20, checks partial calendar periods, and checks row budgets — never run ad-hoc
+   `node`/`python`/`jq` scripts). Committed fixtures include `sales_daily.json`,
+   `sp500_intraday.json`, `sp500_session.json`, `product_trajectories.json` (daily × region ×
+   product across 6 complete months with rank crossovers), and `product_monthly.json`
+   (pre-aggregated monthly rollup with `revenue_share`). Declare every field you use with the
+   right type. If data the brief needs does not exist, stop and report it rather than inventing
+   fields.
 4. For a new dashboard run `npm run new:dashboard -- <id> "<Title>" <fixture.json>`, then edit.
 5. Set every panel's `kind` to a built organism from `catalog.json` (`kpi-card`, `data-table`, or
    `chart-panel`) and choose renderers in order: `kpi` (with `comparison` / `trend` when helpful)
