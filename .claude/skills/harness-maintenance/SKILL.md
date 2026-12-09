@@ -41,7 +41,8 @@ Known properties to preserve or consciously change:
 - `post-edit` also appends one JSON line per spec validation to the file in `FACTORY_TELEMETRY`
   when that is set (factory runs only, `docs/factory/phase-4.md` §4.2). It never blocks on it.
 - `stop-verify` watches `src`, `dashboards`, `scripts`, `tests`, `public`, `tokens`, `docs/lld`,
-  `DESIGN.md`, and `package.json`; edits only to `.claude/` or other docs do not trigger verify.
+  `DESIGN.md`, `package.json`, `briefs`, and `eslint.config.js`; edits only to `.claude/` or other
+  docs do not trigger verify.
 
 ## Changing an agent or command (`.claude/agents`, `.claude/commands`)
 

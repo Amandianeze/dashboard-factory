@@ -24,13 +24,27 @@ Fixtures in `public/data/*.json` are **generated**; never edit them (a hook bloc
 ## Profile before charting
 
 ```
-npm run data:profile [-- dashboards/<id>.dashboard.yaml]
+npm run data:profile [-- dashboards/<id>.dashboard.yaml | public/data/<file>.json ...]
 ```
 
-Checks **every** row (unlike `spec:validate`, which samples row 0): missing keys, values that do
-not fit the declared type, nulls, distinct counts, min/max, negatives, longest label, date range,
-and row count against the 5,000-row budget. Use it to choose charts (cardinality ≤ 8 for color,
-long labels need horizontal bars) and to sanity check magnitudes in titles and formats.
+Accepts dashboard specs, raw `public/data/<file>.json` fixtures, or mixed arguments (no arguments
+profiles every spec in `dashboards/`). Checks **every** row (unlike `spec:validate`, which samples
+row 0): infers candidate field types on raw JSON (`temporal`, `quantitative`, `nominal`), checks
+missing keys and type conformance on specs, lists sorted distinct values whenever `distinct <= 20`,
+reports min/max/negatives/longest label/date range, flags partial UTC weeks or months (when daily
+data spans partial boundary periods, skipping pre-aggregated weekly/monthly grain), and checks row
+count against the 5,000-row budget. Use it to choose charts (cardinality ≤ 8 for color, long
+labels need horizontal bars) and to sanity check magnitudes in titles and formats.
+
+## Committed fixtures
+
+- `sales_daily.json`, `sp500_intraday.json`, `sp500_session.json`: baseline fixtures; keep their
+  generator outputs byte-for-byte unchanged so e2e screenshot baselines and tests remain stable.
+- `product_trajectories.json`: 6 complete UTC calendar months (`2026-01-01` through `2026-06-30`) ×
+  4 regions × 4 products (2,896 rows) with diverging deterministic trends and rank crossovers.
+- `product_monthly.json`: pre-aggregated monthly rollup of `product_trajectories.json` (6 months ×
+  4 products = 24 rows, `{ month, month_label, product, orders, revenue, revenue_share }`), suited
+  to monthly Flint Bump, Slope, Waterfall, and Line charts without daily-to-monthly `joinaggregate`.
 
 ## Edge cases worth generating on purpose
 

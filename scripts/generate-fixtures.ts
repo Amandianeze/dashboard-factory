@@ -4,8 +4,9 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ROOT } from './lib/root';
 
-const OUT = join(import.meta.dirname, '..', 'public', 'data');
+const OUT = join(ROOT, 'public', 'data');
 
 /** mulberry32 — tiny seeded PRNG. */
 function rng(seed: number) {
@@ -89,6 +90,98 @@ function sp500Session() {
   return { bars, summary: [summary] };
 }
 
+type TrajectoryRow = {
+  date: string;
+  region: string;
+  product: string;
+  orders: number;
+  revenue: number;
+};
+
+type MonthlyRow = {
+  month: string;
+  month_label: string;
+  product: string;
+  orders: number;
+  revenue: number;
+  revenue_share: number;
+};
+
+const PRODUCTS = ['Atlas', 'Beacon', 'Cobalt', 'Drift'] as const;
+
+/**
+ * Six complete UTC calendar months (2026-01-01..2026-06-30 = 181 days) across 4 regions × 4 products
+ * with diverging trajectories so product ranks cross and mix shifts between Jan and Jun.
+ */
+function productTrajectories(): TrajectoryRow[] {
+  const rand = rng(101);
+  const regions = { North: 1.2, South: 0.85, East: 1.0, West: 1.35 };
+  const productSpecs: Record<
+    (typeof PRODUCTS)[number],
+    { price: number; trend: (t: number) => number }
+  > = {
+    Atlas: { price: 140, trend: (t) => 1.1 + 1.3 * t },
+    Beacon: { price: 85, trend: (t) => 0.65 + 2.75 * t },
+    Cobalt: { price: 220, trend: (t) => 1.2 - 0.9 * t },
+    Drift: { price: 100, trend: (t) => 1.0 + 0.1 * Math.sin(t * Math.PI * 2) },
+  };
+  const start = Date.UTC(2026, 0, 1);
+  const days = 181; // Jan (31) + Feb (28) + Mar (31) + Apr (30) + May (31) + Jun (30)
+  const rows: TrajectoryRow[] = [];
+  for (let day = 0; day < days; day++) {
+    const d = new Date(start + day * 86_400_000);
+    const t = day / (days - 1);
+    const weekday = d.getUTCDay();
+    const weekend = weekday === 0 || weekday === 6 ? 0.72 : 1;
+    const date = d.toISOString().slice(0, 10);
+    for (const [region, rw] of Object.entries(regions)) {
+      for (const product of PRODUCTS) {
+        const { price, trend } = productSpecs[product];
+        const orders = Math.max(1, Math.round(rw * weekend * trend(t) * (8 + rand() * 8)));
+        const revenue = Math.max(1, Math.round(orders * price * (0.9 + rand() * 0.2)));
+        rows.push({ date, region, product, orders, revenue });
+      }
+    }
+  }
+  return rows;
+}
+
+/** Pre-aggregated monthly rollup of product_trajectories.json (6 months × 4 products = 24 rows). */
+function productMonthly(trajectoryRows: TrajectoryRow[]): MonthlyRow[] {
+  const byMonthProduct = new Map<string, { orders: number; revenue: number }>();
+  const monthTotals = new Map<string, number>();
+  const monthLabels = new Set<string>();
+
+  for (const row of trajectoryRows) {
+    const monthLabel = row.date.slice(0, 7);
+    monthLabels.add(monthLabel);
+    const key = `${monthLabel}\u0000${row.product}`;
+    const prev = byMonthProduct.get(key) ?? { orders: 0, revenue: 0 };
+    prev.orders += row.orders;
+    prev.revenue += row.revenue;
+    byMonthProduct.set(key, prev);
+    monthTotals.set(monthLabel, (monthTotals.get(monthLabel) ?? 0) + row.revenue);
+  }
+
+  const sortedMonths = [...monthLabels].sort();
+  const rows: MonthlyRow[] = [];
+  for (const monthLabel of sortedMonths) {
+    const totalRev = monthTotals.get(monthLabel) ?? 0;
+    for (const product of PRODUCTS) {
+      const agg = byMonthProduct.get(`${monthLabel}\u0000${product}`) ?? { orders: 0, revenue: 0 };
+      rows.push({
+        month: `${monthLabel}-01`,
+        month_label: monthLabel,
+        product,
+        orders: agg.orders,
+        revenue: agg.revenue,
+        revenue_share: totalRev > 0 ? Math.round((agg.revenue / totalRev) * 10000) / 10000 : 0,
+      });
+    }
+  }
+  return rows;
+}
+
 mkdirSync(OUT, { recursive: true });
 const rows = salesDaily();
 writeFileSync(join(OUT, 'sales_daily.json'), JSON.stringify(rows));
@@ -99,3 +192,11 @@ writeFileSync(join(OUT, 'sp500_intraday.json'), JSON.stringify(bars));
 console.log(`wrote ${bars.length} rows → public/data/sp500_intraday.json`);
 writeFileSync(join(OUT, 'sp500_session.json'), JSON.stringify(summary));
 console.log(`wrote ${summary.length} rows → public/data/sp500_session.json`);
+
+const trajectoryRows = productTrajectories();
+writeFileSync(join(OUT, 'product_trajectories.json'), JSON.stringify(trajectoryRows));
+console.log(`wrote ${trajectoryRows.length} rows → public/data/product_trajectories.json`);
+
+const monthlyRows = productMonthly(trajectoryRows);
+writeFileSync(join(OUT, 'product_monthly.json'), JSON.stringify(monthlyRows));
+console.log(`wrote ${monthlyRows.length} rows → public/data/product_monthly.json`);

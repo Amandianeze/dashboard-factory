@@ -53,8 +53,23 @@ it uses the same baseline pipeline. D3 and Plotly render outside Vega and need t
 
 **Agent error rate: not measured.** What we have is anecdotal: validation catches field and
 format mistakes for every renderer; Flint mistakes so far were engine limits (the list above),
-not spec mistakes. Phase 7's headless factory runs should record validation failures per
-renderer so this ADR can be revisited with data.
+not spec mistakes. Phase 7's headless factory runs record validation failures per renderer so
+this ADR can be revisited with data.
+
+**Controlled measurement setup (2026-12).** Two experimental confounds were removed before
+collecting ADR-002 revisit runs:
+
+1. **Subagent model alignment & provenance:** `.claude/agents/design-reviewer.md` and
+   `.claude/agents/chart-builder.md` use `model: inherit` (instead of pinning `opus`, while
+   `spec-author` and `verifier` keep `sonnet`) so `factory:run --model` controls them without
+   silent Opus leakage on non-Opus runs. `run.json` and `factory:report` record `agentModels`
+   alongside `model` and `claudeCode` in each `Setup` key.
+2. **Monthly-grain & rank-crossing fixtures:** Alongside unchanged `sales_daily.json` and
+   `sp500_*`, `scripts/generate-fixtures.ts` provides `product_trajectories.json` (6 complete
+   UTC months `2026-01-01`–`2026-06-30` × 4 regions × 4 products = 2,896 rows with diverging
+   trends and rank crossovers) and `product_monthly.json` (24-row pre-aggregated monthly rollup
+   with `revenue_share`), enabling native evaluation of Flint `Bump Chart`, `Slope Chart`,
+   `Waterfall Chart`, and `Line Chart` without daily-to-monthly `joinaggregate` workarounds.
 
 ## Decision
 

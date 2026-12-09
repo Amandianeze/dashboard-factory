@@ -14,3 +14,4 @@ public/r/
 
 # Factory run evidence (docs/factory/phase-4.md §4); CI uploads it as an artifact.
 factory-runs/
+.diagram-design

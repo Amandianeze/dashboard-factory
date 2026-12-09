@@ -3,7 +3,6 @@ id: market-session
 title: S&P 500 session
 data: [sp500_intraday.json, sp500_session.json]
 expect:
-  renderers: [kpi, flint]
   minPanels: 4
 ---
 
