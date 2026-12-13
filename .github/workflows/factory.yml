@@ -106,7 +106,7 @@ jobs:
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: npm ci
       # Pinned: needs --permission-prompts (2.1.259+). Bump deliberately, like the Playwright image.
-      - run: npm install -g @anthropic-ai/claude-code@2.1.333 && claude --version
+      - run: npm install -g @anthropic-ai/claude-code@2.1.339 && claude --version
       - name: Factory run
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

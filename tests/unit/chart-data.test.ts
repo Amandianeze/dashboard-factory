@@ -27,20 +27,21 @@ async function fromVega(spec: object): Promise<ChartData | null> {
   return data;
 }
 
-function panelOf(id: string) {
+function panelOf(dashboardId: string, panelId: string) {
   for (const file of listSpecFiles()) {
-    const spec = checkSpecFile(file).spec!;
-    const panel = spec.panels[id];
-    if (!panel) continue;
+    const spec = checkSpecFile(file).spec;
+    if (spec?.id !== dashboardId) continue;
+    const panel = spec.panels[panelId];
+    if (!panel) break;
     const dataset = spec.datasets[panel.dataset]!;
     if (dataset.source !== 'fixture') throw new Error('fixture expected');
     return { panel, dataset, rows: loadFixture(dataset.path) as Row[] };
   }
-  throw new Error(`no panel ${id}`);
+  throw new Error(`no panel ${dashboardId}/${panelId}`);
 }
 
-async function drawnBy(id: string): Promise<ChartData | null> {
-  const { panel, dataset, rows } = panelOf(id);
+async function drawnBy(dashboardId: string, panelId: string): Promise<ChartData | null> {
+  const { panel, dataset, rows } = panelOf(dashboardId, panelId);
   const p: PanelSpec = panel;
   const size = { width: 600, height: 300 };
   switch (p.renderer) {
@@ -56,7 +57,7 @@ async function drawnBy(id: string): Promise<ChartData | null> {
       return entry.chartData(rows, entry.propsSchema.parse(p.props));
     }
     default:
-      throw new Error(`${id} is not a chart`);
+      throw new Error(`${dashboardId}/${panelId} is not a chart`);
   }
 }
 
@@ -64,23 +65,28 @@ const total = (data: ChartData, field: string) =>
   data.rows.reduce((sum, row) => sum + Number(row[field]), 0);
 
 describe('every dashboard chart', () => {
-  const charts = listSpecFiles().flatMap((file) =>
-    Object.entries(checkSpecFile(file).spec!.panels)
+  const charts: [string, string][] = listSpecFiles().flatMap((file) => {
+    const spec = checkSpecFile(file).spec;
+    if (!spec) return [];
+    return Object.entries(spec.panels)
       .filter(([, p]) => p.kind === 'chart-panel')
-      .map(([id]) => id),
-  );
-
-  it.each(charts)('%s has a table of what it plots, not a fallback', async (id) => {
-    const data = await drawnBy(id);
-    expect(data?.from).toBe('plotted');
-    expect(data?.rows.length).toBeGreaterThan(0);
-    expect(summarize(data!)).not.toMatch(/NaN|undefined|Invalid|\[object/);
+      .map(([id]): [string, string] => [spec.id, id]);
   });
+
+  it.each(charts)(
+    '%s/%s has a table of what it plots, not a fallback',
+    async (dashboardId, panelId) => {
+      const data = await drawnBy(dashboardId, panelId);
+      expect(data?.from).toBe('plotted');
+      expect(data?.rows.length).toBeGreaterThan(0);
+      expect(summarize(data!)).not.toMatch(/NaN|undefined|Invalid|\[object/);
+    },
+  );
 
   const revenue = aggregate(loadFixture('sales_daily.json') as Row[], 'revenue', 'sum');
 
   it('trend: weekly sums per region, labelled like the axis', async () => {
-    const data = (await drawnBy('trend'))!;
+    const data = (await drawnBy('revenue-overview', 'trend'))!;
     expect(data.rows).toHaveLength(68);
     expect(data.columns.map((c) => c.label)).toEqual(['Week', 'Region', 'Revenue']);
     expect(data.rows[0]!.utcyearweek_date).toBe('2026 W14');
@@ -89,7 +95,7 @@ describe('every dashboard chart', () => {
   });
 
   it('heatmap: one row per cell, in dollars', async () => {
-    const data = (await drawnBy('heatmap'))!;
+    const data = (await drawnBy('revenue-overview', 'heatmap'))!;
     expect(data.rows).toHaveLength(16);
     expect(data.columns.map((c) => c.label)).toEqual(['Product', 'Region', 'Revenue']);
     expect(data.columns[2]!.format).toBe('$,.2~f');
@@ -97,20 +103,20 @@ describe('every dashboard chart', () => {
   });
 
   it('by_product: the bars, with exact dollars', async () => {
-    const data = (await drawnBy('by_product'))!;
+    const data = (await drawnBy('revenue-overview', 'by_product'))!;
     expect(data.rows).toHaveLength(4);
     expect(data.columns[1]!.format).toBe('$,.2~f');
     expect(total(data, 'value')).toBeCloseTo(revenue);
   });
 
   it('orders_vs_revenue: every point', async () => {
-    const data = (await drawnBy('orders_vs_revenue'))!;
+    const data = (await drawnBy('revenue-overview', 'orders_vs_revenue'))!;
     expect(data.rows).toHaveLength(1904);
     expect(total(data, 'y')).toBeCloseTo(revenue);
   });
 
   it('intraday: all four prices per candle, at the time the axis shows', async () => {
-    const data = (await drawnBy('intraday'))!;
+    const data = (await drawnBy('sp500-today', 'intraday'))!;
     const bars = loadFixture('sp500_intraday.json') as Row[];
     expect(data.rows).toHaveLength(bars.length);
     const measures = data.columns.filter((c) => c.measure);

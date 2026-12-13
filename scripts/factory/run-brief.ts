@@ -29,9 +29,11 @@ import {
   DEFAULT_RUN,
   loadBrief,
   panelOutcomes,
+  readAgentModels,
   readEvents,
   readTranscript,
   RUN_DIR,
+  type RunFile,
   type RunOptions,
 } from './lib';
 
@@ -250,12 +252,14 @@ check(
 );
 const passed = checks.every((c) => c.ok);
 const version = sh(bin, ['--version']);
+const agentModels = readAgentModels();
 const run = {
   runId,
   brief: brief.id,
   passed,
   checks,
   model: opts.model,
+  agentModels: Object.keys(agentModels).length ? agentModels : undefined,
   caps: { maxBudgetUsd: opts.maxBudgetUsd, maxTurns: opts.maxTurns },
   claudeCode: version.ok ? version.output : undefined,
   gitSha: git.ok ? git.output : undefined,
@@ -267,7 +271,7 @@ const run = {
     events: events.filter((e) => e.file === specRel).length,
     panels: panelOutcomes(events.filter((e) => e.file === specRel)),
   },
-};
+} satisfies RunFile & { changedFiles: string[]; wallMs: number };
 writeFileSync(join(out, 'run.json'), JSON.stringify(run, null, 2) + '\n');
 console.error(
   `${passed ? '✓ passed' : '✗ failed'}: ${result?.numTurns ?? '?'} turns, $${result?.costUsd.toFixed(2) ?? '?'} → ${relative(ROOT, join(out, 'run.json'))}`,

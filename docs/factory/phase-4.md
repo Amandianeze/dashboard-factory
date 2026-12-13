@@ -53,7 +53,6 @@ id: regional-margin # becomes dashboards/<id>.dashboard.yaml; must not exist yet
 title: Regional margin review
 data: [sales_daily.json] # committed fixtures the brief may use
 expect: # optional, checked after the run (§3.3)
-  renderers: [vega-lite, flint] # at least one panel of each
   minPanels: 4
 ---
 
@@ -61,7 +60,10 @@ Who it is for, what decision it supports, and the questions it answers — writt
 would ask, not as a spec.
 ```
 
-Three briefs to start, chosen to spread the renderers ADR-002 compares:
+Three briefs to start, chosen to invite the forms ADR-002 compares. A brief never requires a
+renderer: the run chooses, and the choice is what ADR-002 measures (decided 2026-12-07, after
+the first `product-mix` run built a sound all-Vega-Lite dashboard and failed only on
+`renderers: [vega-lite, flint]`). The table says what each brief is likely to draw on:
 
 | Brief             | Data          | Exercises                                                     |
 | ----------------- | ------------- | ------------------------------------------------------------- |
@@ -116,7 +118,8 @@ The run passes when all hold, checked by the runner after Claude exits, not by C
 3. `npx playwright test -g "<id> renders every panel" --update-snapshots` passes: every panel draws,
    no console errors (baselines are written, so this checks rendering, not pixels).
 4. `chart-alternatives` passes for the new dashboard (summary and table view per chart).
-5. The brief's `expect` holds against the final spec.
+5. The brief's `expect` holds against the final spec (`minPanels`; the renderers used are recorded
+   in `run.json`, not graded).
 
 Anything else (a design-review blocker left open, a permission denial) is recorded, not failed.
 
@@ -175,7 +178,7 @@ per renderer, for the ADR-002 revisit.
 | Job        | Runs                                                                               | Token          |
 | ---------- | ---------------------------------------------------------------------------------- | -------------- |
 | `plan`     | checks inputs (via `env`, never inlined), resolves `briefs` to a matrix            | read           |
-| `run`      | per brief, max 3 at once, `timeout-minutes: 60`, Claude Code pinned at 2.1.333     | read           |
+| `run`      | per brief, max 3 at once, `timeout-minutes: 60`, Claude Code pinned at 2.1.339     | read           |
 | `report`   | downloads every brief's artifact; one `factory:report` table in the summary        | read           |
 | `draft-pr` | per brief, only if `open_pr` and the run passed: applies the run's `changes.patch` | contents + PRs |
 

@@ -24,8 +24,8 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 | `npm run storybook` / `storybook:build`    | Storybook 10 on :6006 (MCP at `/mcp`) / static build in `storybook-static/`                 |
 | `npm run test:stories`                     | Every story as a browser test: renders, play function, axe (in `verify`)                    |
 | `npm run data:fixtures`                    | Regenerate deterministic fixture data in `public/data/`                                     |
-| `npm run data:profile`                     | Check every fixture row against declared field types; stats                                 |
-| `npm run panel:render -- <dash> <panel>`   | Render one panel in Chromium: screenshot, console, compiled VL spec                         |
+| `npm run data:profile [-- spec\|json]`     | Check every fixture row against declared/inferred types, distincts, partial periods         |
+| `npm run panel:render -- <dash> [panels]`  | Render panels in Chromium (`--all`, `--theme`, `--viewport`, `--range`, `--brush`)          |
 | `npm run tokens:build [-- --check]`        | DTCG `tokens/` → `src/theme/generated/` (CSS vars, themes, engines)                         |
 | `npm run tokens:validate`                  | Contrast, CVD separability, ramps, references; writes contrast matrix                       |
 | `npm run lint:no-raw-values`               | Fail on colours/lengths outside `src/theme/` (`raw-ok:` to justify)                         |
@@ -110,9 +110,9 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   is blocked while `npm run verify` fails; generated paths are write-protected.
 - Subagents (`.claude/agents/`): `spec-author` (brief → spec), `chart-builder` (implements panels
   and D3 components), `design-reviewer` (chart choice, tokens, layout), `verifier` (runs everything,
-  inspects screenshots, reports). Each pins its model in front matter (Sonnet: `spec-author`,
-  `verifier`; Opus: `chart-builder`, `design-reviewer`), so `factory:run --model` sets only the
-  main session.
+  inspects screenshots, reports). `spec-author` and `verifier` pin `model: sonnet`; `chart-builder`
+  and `design-reviewer` use `model: inherit` (following `factory:run --model`), and `run.json` /
+  `factory:report` record `agentModels` provenance.
 - Skills (`.claude/skills/`): `dashboard-spec`, `vega-lite`, `flint`, `d3-react`, `plotly` (how to write);
   `chart-choice` (what to build); `debug-panel`, `visual-baselines` (when it breaks);
   `datasets-and-fixtures`, `render-performance` (data); `powerbi-import` (PBIP/PBIX migration);

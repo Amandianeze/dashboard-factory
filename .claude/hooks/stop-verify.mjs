@@ -26,6 +26,8 @@ const status = run('git', [
   'docs/lld',
   'DESIGN.md',
   'package.json',
+  'briefs',
+  'eslint.config.js',
 ]);
 if (status.ok && status.output === '') process.exit(0);
 

@@ -3,7 +3,6 @@ id: regional-margin
 title: Regional revenue review
 data: [sales_daily.json]
 expect:
-  renderers: [kpi, vega-lite, table]
   minPanels: 4
 ---
 

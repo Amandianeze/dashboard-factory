@@ -1,5 +1,5 @@
 /** Factory Phase 4 (docs/factory/phase-4.md): briefs, run arguments, grading and telemetry. */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +22,7 @@ import {
   panelOutcomes,
   parseBrief,
   planCollection,
+  readAgentModels,
   readEvents,
   readTranscript,
   rendererStats,
@@ -29,6 +30,7 @@ import {
   REVISIT_RUNS_PER_BRIEF,
   RunReport,
   runReportJsonSchema,
+  UNATTENDED,
   uniqueRuns,
   wilson,
   type Brief,
@@ -54,9 +56,7 @@ describe('briefs', () => {
 
   it('parses front matter and prose', () => {
     const { brief: b, errors } = parseBrief(
-      brief(
-        'id: mix\ntitle: Mix\ndata: [sales_daily.json]\nexpect: { renderers: [flint], minPanels: 3 }',
-      ),
+      brief('id: mix\ntitle: Mix\ndata: [sales_daily.json]\nexpect: { minPanels: 3 }'),
       'briefs/mix.brief.md',
     );
     expect(errors).toEqual([]);
@@ -113,6 +113,13 @@ describe('a run', () => {
       type: 'object',
       required: expect.arrayContaining(['specPath', 'panels', 'review', 'notes']),
     });
+    expect(opt('--append-system-prompt')).toBe(UNATTENDED);
+    expect(UNATTENDED).toContain('npm run data:profile -- public/data/<file>.json');
+    expect(UNATTENDED).toContain('npm run panel:render -- <id> --all');
+    expect(UNATTENDED).toContain('--theme dark|hc');
+    expect(UNATTENDED).toContain('--viewport 390x844');
+    expect(UNATTENDED).toContain('never run ad-hoc `node`, `python`, or `jq`');
+    expect(UNATTENDED).toContain('never ad-hoc Playwright scripts or Playwright MCP');
   });
 
   it('reads the last result of a transcript, with its run report', () => {
@@ -136,16 +143,18 @@ describe('a run', () => {
   });
 
   it('checks the brief’s expectations against the built spec', () => {
-    const withExpect = {
-      ...b,
-      expect: { renderers: ['flint', 'kpi'] as const, minPanels: 3 },
-    } as Brief;
+    const withExpect = { ...b, expect: { minPanels: 3 } } as Brief;
     const spec = { panels: { a: { renderer: 'flint' }, b: { renderer: 'vega-lite' } } };
-    expect(checkExpect(withExpect, spec as never)).toEqual([
-      'expected at least 3 panels, got 2',
-      'expected a kpi panel, found none',
-    ]);
+    expect(checkExpect(withExpect, spec as never)).toEqual(['expected at least 3 panels, got 2']);
     expect(checkExpect(b, spec as never)).toEqual([]);
+  });
+
+  it('leaves the renderer to the run: a brief cannot require one', () => {
+    const { errors } = parseBrief(
+      brief('id: mix\ntitle: Mix\ndata: [sales_daily.json]\nexpect: { renderers: [flint] }'),
+      'briefs/mix.brief.md',
+    );
+    expect(errors[0]).toMatch(/Unrecognized key/);
   });
 });
 
@@ -189,13 +198,14 @@ describe('telemetry', () => {
         finalValid: false,
         errors: [expect.stringMatching(/margin/), expect.stringMatching(/compile failed/)],
       },
-      // Not judged while schema errors stopped the compile checks; first compiled with a warning.
+      // Not judged while schema errors stopped the compile checks; first compiled with a warning, then switched away.
       {
         panel: 'rank',
         renderer: 'flint',
         firstPass: false,
         attempts: undefined,
         finalValid: false,
+        presentAtEnd: false,
         errors: [expect.stringMatching(/Flint warning/)],
       },
       // Rewritten in Vega-Lite: a new outcome.
@@ -226,7 +236,7 @@ describe('telemetry', () => {
       firstPass: 0,
       meanAttempts: 0,
       neverValid: 1,
-      invalidAtEnd: 1,
+      invalidAtEnd: 0,
     });
     expect(stats[2]).toMatchObject({
       panels: 2,
@@ -239,6 +249,114 @@ describe('telemetry', () => {
       'field … is not declared in dataset …': 1,
       'Vega-Lite compile failed': 1,
     });
+  });
+
+  it('marks renamed or deleted panels presentAtEnd: false so invalidAtEnd stays zero', () => {
+    const renamed = panelOutcomes([
+      {
+        ts: '2026-12-01T10:00:00Z',
+        file: 'dashboards/x.dashboard.yaml',
+        ok: false,
+        complete: true,
+        panels: { old_id: 'vega-lite', deleted: 'flint', keep: 'kpi' },
+        errors: [
+          'panels.old_id.spec: bad encoding',
+          'panels.deleted.chart: Flint warning (dropped-encoding): dropped',
+        ],
+      },
+      {
+        ts: '2026-12-01T10:01:00Z',
+        file: 'dashboards/x.dashboard.yaml',
+        ok: true,
+        complete: true,
+        panels: { new_id: 'vega-lite', keep: 'kpi' },
+        errors: [],
+      },
+    ]);
+    expect(renamed).toEqual([
+      {
+        panel: 'old_id',
+        renderer: 'vega-lite',
+        firstPass: false,
+        attempts: undefined,
+        finalValid: false,
+        presentAtEnd: false,
+        errors: ['panels.old_id.spec: bad encoding'],
+      },
+      {
+        panel: 'deleted',
+        renderer: 'flint',
+        firstPass: false,
+        attempts: undefined,
+        finalValid: false,
+        presentAtEnd: false,
+        errors: ['panels.deleted.chart: Flint warning (dropped-encoding): dropped'],
+      },
+      {
+        panel: 'keep',
+        renderer: 'kpi',
+        firstPass: true,
+        attempts: 1,
+        finalValid: true,
+        errors: [],
+      },
+      {
+        panel: 'new_id',
+        renderer: 'vega-lite',
+        firstPass: true,
+        attempts: 1,
+        finalValid: true,
+        errors: [],
+      },
+    ]);
+    const stats = rendererStats(renamed);
+    expect(stats.find((s) => s.renderer === 'vega-lite')).toMatchObject({
+      panels: 2,
+      firstPass: 1,
+      neverValid: 1,
+      invalidAtEnd: 0,
+    });
+    expect(stats.find((s) => s.renderer === 'flint')).toMatchObject({
+      panels: 1,
+      neverValid: 1,
+      invalidAtEnd: 0,
+    });
+  });
+
+  it('falls back to the final conclusive event panels when a trailing event has broken YAML', () => {
+    const outcomes = panelOutcomes([
+      {
+        ts: '2026-12-01T10:00:00Z',
+        file: 'dashboards/x.dashboard.yaml',
+        ok: false,
+        complete: true,
+        panels: { a: 'flint', b: 'kpi' },
+        errors: ['panels.a.chart: bad chart'],
+      },
+      {
+        ts: '2026-12-01T10:01:00Z',
+        file: 'dashboards/x.dashboard.yaml',
+        ok: true,
+        complete: true,
+        panels: { a: 'vega-lite', b: 'kpi' },
+        errors: [],
+      },
+      {
+        ts: '2026-12-01T10:02:00Z',
+        file: 'dashboards/x.dashboard.yaml',
+        ok: false,
+        complete: false,
+        errors: ['(root): YAML parse error'],
+      },
+    ]);
+    expect(outcomes.find((o) => o.panel === 'a' && o.renderer === 'flint')).toMatchObject({
+      finalValid: false,
+      presentAtEnd: false,
+    });
+    expect(
+      outcomes.find((o) => o.panel === 'a' && o.renderer === 'vega-lite')?.presentAtEnd,
+    ).toBeUndefined();
+    expect(outcomes.find((o) => o.panel === 'b')?.presentAtEnd).toBeUndefined();
   });
 });
 
@@ -261,7 +379,7 @@ describe('factory:report', () => {
     expect(out).toContain('One setup (S1) and one commit.');
     expect(out).toContain('Passed 0 of 1; total $2.37');
     expect(out).toContain(
-      '| flint | 1 | 1 | 0% (0–79%) | 0.0 | 1 | 1 | Flint warning (dropped-encoding) (1) |',
+      '| flint | 1 | 1 | 0% (0–79%) | 0.0 | 1 | 0 | Flint warning (dropped-encoding) (1) |',
     );
     expect(out).toContain('| mix | 1 | 0% (0–79%) | 41 | $2.37 | $2.37 | – |');
     expect(reportMarkdown([])).toMatch(/^No factory runs/);
@@ -364,6 +482,67 @@ describe('factory:report', () => {
     expect(filterRuns(runs, { model: 'claude-sonnet-5-5' }).map((r) => r.runId)).toEqual(['b-1']);
     expect(filterRuns(runs, { claudeCode: 'unknown' })).toEqual([]);
     expect(filterRuns([run('x-1', 'x', true, 1)], { model: 'unknown' })).toHaveLength(1);
+  });
+
+  it('reads agent model front matter from an agents directory and tracks agentModels in setups', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory-agents-'));
+    try {
+      writeFileSync(
+        join(dir, 'spec-author.md'),
+        '---\nname: spec-author\nmodel: sonnet\n---\nBody\n',
+      );
+      writeFileSync(
+        join(dir, 'design-reviewer.md'),
+        '---\nname: design-reviewer\nmodel: inherit\n---\n',
+      );
+      writeFileSync(join(dir, 'no-model.md'), '---\nname: no-model\n---\nBody\n');
+      writeFileSync(join(dir, 'not-md.txt'), '---\nmodel: ignored\n---\n');
+      expect(readAgentModels(dir)).toEqual({
+        'design-reviewer': 'inherit',
+        'spec-author': 'sonnet',
+      });
+      expect(readAgentModels(join(dir, 'missing'))).toEqual({});
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+
+    const r1: RunFile = {
+      ...withSetup(
+        run('a-1', 'a', true, 1),
+        'claude-opus-5-5',
+        '2.1.339 (Claude Code)',
+        'aaaaaaa1',
+      ),
+      agentModels: { 'design-reviewer': 'opus', 'spec-author': 'sonnet' },
+    };
+    const r2: RunFile = {
+      ...withSetup(
+        run('a-2', 'a', true, 1),
+        'claude-opus-5-5',
+        '2.1.339 (Claude Code)',
+        'bbbbbbb2',
+      ),
+      agentModels: { 'design-reviewer': 'inherit', 'spec-author': 'sonnet' },
+    };
+    const r3: RunFile = withSetup(
+      run('a-3', 'a', true, 1),
+      'claude-opus-5-5',
+      '2.1.339 (Claude Code)',
+      'bbbbbbb2',
+    );
+    const sets = setups([r1, r2, r3]);
+    expect(sets).toHaveLength(3);
+    const md = reportMarkdown([r1, r2, r3], ['a']);
+    expect(md).toContain('| a-1 | S3 |');
+    expect(md).toContain('| a-2 | S2 |');
+    expect(md).toContain('| a-3 | S1 |');
+    expect(md).toContain('| S1 | claude-opus-5-5 | 2.1.339 (Claude Code) | 1 | a | bbbbbbb |');
+    expect(md).toContain(
+      '| S2 | claude-opus-5-5 (design-reviewer=inherit, spec-author=sonnet) | 2.1.339 (Claude Code) | 1 | a | bbbbbbb |',
+    );
+    expect(md).toContain(
+      '| S3 | claude-opus-5-5 (design-reviewer=opus, spec-author=sonnet) | 2.1.339 (Claude Code) | 1 | a | aaaaaaa |',
+    );
   });
 
   it('widens the interval when panels in a run pass or fail together', () => {

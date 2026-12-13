@@ -7,16 +7,31 @@ description: Triage for a dashboard panel that renders blank, collapsed, clipped
 
 Look first, then change one thing. Do not edit the spec at random until validation passes.
 
-## 1. Reproduce one panel
+## 1. Reproduce one or more panels
 
 ```
-npm run panel:render -- <dashboard-id> <panel-id> [--filter <filter-id>=<value>,<value>]
+npm run panel:render -- <dashboard-id> [<panel-id> ... | --all]
+  [--filter <filter-id>=<v1,v2>]...
+  [--theme light|dark|hc]
+  [--viewport <WxH>]
+  [--range <[id=]from,to>]
+  [--brush [x0,x1]]
 ```
 
-Prints the panel/body/svg boxes, any `role="alert"` text and console errors, and writes to
-`test-results/render-panel/`: `<id>--<panel>.png` (Read it to see the panel) and, for Vega-Lite,
-`<id>--<panel>.vega.json` (the compiled Vega spec). Exit code 1 when there are alerts or errors.
-`--filter` clicks the chip for each value, to reproduce filter-dependent bugs.
+Boots one Vite server and one Chromium browser for all requested panels (`--all` renders every panel
+in spec order), prints the panel/body/svg boxes, any `role="alert"` text and console errors, and
+writes to `test-results/render-panel/`:
+
+- `<id>--<panel>.png` for the default viewport/theme (`light`, `1440x1000`), or
+  `<id>--<panel>--<theme>-<WxH>.png` when `--theme` or `--viewport` is non-default (Read it to see
+  the panel);
+- `<id>--<panel>.vega.json` (the compiled Vega spec for Vega-Lite and Flint) and `<id>--<panel>.vl.json`
+  (the Vega-Lite spec compiled from Flint).
+
+Exit code 1 when there are alerts, console/page errors, or filter/range/brush/draw failures.
+`--filter` is repeatable and supports both multiselect chip buttons and `<select>` controls;
+`--range` fills the interval `From`/`To` inputs; `--brush` drags across the source panel's `<svg>`
+using normalized fractions `0..1` (default `0.35,0.6`).
 
 Also run `npm run spec:validate -- dashboards/<id>.dashboard.yaml` and `npm run data:profile`.
 

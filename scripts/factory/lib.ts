@@ -14,10 +14,9 @@ import { ROOT } from '../lib/root';
 
 export const BRIEF_DIR = join(ROOT, 'briefs');
 export const RUN_DIR = join(ROOT, 'factory-runs');
+export const AGENT_DIR = join(ROOT, '.claude/agents');
 
 /* ------------------------------------------------------------------ briefs */
-
-const Renderer = z.enum(['kpi', 'table', 'vega-lite', 'flint', 'd3', 'plotly']);
 
 export const BriefFrontMatter = z
   .object({
@@ -26,7 +25,6 @@ export const BriefFrontMatter = z
     data: z.array(z.string().endsWith('.json')).min(1),
     expect: z
       .object({
-        renderers: z.array(Renderer).min(1).optional(),
         minPanels: z.number().int().positive().optional(),
       })
       .strict()
@@ -37,6 +35,29 @@ export type BriefFrontMatter = z.infer<typeof BriefFrontMatter>;
 export type Brief = BriefFrontMatter & { file: string; body: string };
 
 const FRONT_MATTER = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/;
+const AGENT_FRONT_MATTER = /^---\n([\s\S]*?)\n---(?:\n|$)/;
+
+/** Read each `.claude/agents/*.md` front-matter `model:` setting (e.g. `spec-author` → `sonnet`). */
+export function readAgentModels(agentsDir = AGENT_DIR): Record<string, string> {
+  if (!existsSync(agentsDir) || !statSync(agentsDir).isDirectory()) return {};
+  const models: Record<string, string> = {};
+  for (const file of readdirSync(agentsDir)
+    .filter((f) => f.endsWith('.md'))
+    .sort()) {
+    const text = readFileSync(join(agentsDir, file), 'utf8').replace(/\r\n/g, '\n');
+    const m = AGENT_FRONT_MATTER.exec(text);
+    if (!m) continue;
+    try {
+      const fm = parseYaml(m[1]!) as Record<string, unknown> | null;
+      if (fm && typeof fm === 'object' && typeof fm.model === 'string' && fm.model.trim()) {
+        models[basename(file, '.md')] = fm.model.trim();
+      }
+    } catch {
+      // skip malformed front matter
+    }
+  }
+  return models;
+}
 
 /** Parse a brief file's text; errors are readable lines, like spec validation's. */
 export function parseBrief(text: string, file: string): { brief?: Brief; errors: string[] } {
@@ -120,8 +141,14 @@ export const DEFAULT_RUN: RunOptions = {
 export const UNATTENDED = [
   'This is an unattended factory run (docs/factory/phase-4.md). Nobody can answer questions or',
   'approve anything: decide, and record what you decided in `notes`. Use only the dashboard id,',
-  'title and data files the prompt names. Do not commit, push or open pull requests. When the',
-  'pipeline is finished, end with the run report.',
+  'title and data files the prompt names. Do not commit, push or open pull requests.',
+  'To inspect data fixtures before or after writing a spec, use `Read` or',
+  '`npm run data:profile -- public/data/<file>.json` — never run ad-hoc `node`, `python`, or `jq`',
+  'commands (they are not allowlisted and cause permission denials).',
+  'To inspect rendered panels, themes (`--theme dark|hc`), mobile layout (`--viewport 390x844`),',
+  'or range/brush states, use `npm run panel:render -- <id> --all` (with those flags) and `Read` on',
+  'the written PNGs — never ad-hoc Playwright scripts or Playwright MCP.',
+  'When the pipeline is finished, end with the run report.',
 ].join(' ');
 
 export const buildPrompt = (b: Brief) =>
@@ -212,8 +239,6 @@ export function checkExpect(b: Brief, spec: Pick<DashboardSpec, 'panels'>): stri
   const min = b.expect?.minPanels;
   if (min && panels.length < min)
     errors.push(`expected at least ${min} panels, got ${panels.length}`);
-  for (const r of b.expect?.renderers ?? [])
-    if (!panels.some((p) => p.renderer === r)) errors.push(`expected a ${r} panel, found none`);
   return errors;
 }
 
@@ -259,6 +284,8 @@ export interface PanelOutcome {
   attempts?: number;
   /** Its last conclusive validation had no errors. */
   finalValid: boolean;
+  /** False when the panel was renamed, removed, or switched to another renderer by the final conclusive event; undefined/true when still present with the same renderer. */
+  presentAtEnd?: boolean;
   errors: string[];
 }
 
@@ -276,7 +303,13 @@ export function panelOutcomes(events: ValidationEvent[]): PanelOutcome[] {
       const key = `${panel}\u0000${renderer}`;
       let s = seen.get(key);
       if (!s) {
-        const outcome = { panel, renderer, firstPass: !mine.length, finalValid: false, errors: [] };
+        const outcome: PanelOutcome = {
+          panel,
+          renderer,
+          firstPass: !mine.length,
+          finalValid: false,
+          errors: [],
+        };
         s = { count: 0, outcome };
         seen.set(key, s);
       }
@@ -284,6 +317,21 @@ export function panelOutcomes(events: ValidationEvent[]): PanelOutcome[] {
       s.outcome.errors.push(...mine);
       s.outcome.finalValid = !mine.length;
       if (!mine.length && s.outcome.attempts === undefined) s.outcome.attempts = s.count;
+    }
+  }
+  const finalPanels =
+    [...events]
+      .reverse()
+      .find(
+        (e) =>
+          e.panels &&
+          (e.complete !== false || e.errors.some((err) => errorPanel(err) !== undefined)),
+      )?.panels ?? [...events].reverse().find((e) => e.panels)?.panels;
+  if (finalPanels) {
+    for (const s of seen.values()) {
+      if (finalPanels[s.outcome.panel] !== s.outcome.renderer) {
+        s.outcome.presentAtEnd = false;
+      }
     }
   }
   return [...seen.values()].map((s) => s.outcome);
@@ -328,7 +376,7 @@ export function rendererStats(outcomes: PanelOutcome[]): RendererStats[] {
         firstPass: list.filter((o) => o.firstPass).length,
         meanAttempts: valid.length ? valid.reduce((n, o) => n + o.attempts!, 0) / valid.length : 0,
         neverValid: list.length - valid.length,
-        invalidAtEnd: list.filter((o) => !o.finalValid).length,
+        invalidAtEnd: list.filter((o) => !o.finalValid && o.presentAtEnd !== false).length,
         kinds,
       };
     })
@@ -345,9 +393,11 @@ export interface RunFile {
   checks: { name: string; ok: boolean }[];
   caps?: { maxBudgetUsd: number; maxTurns: number };
   result?: Pick<RunResult, 'numTurns' | 'costUsd'>;
-  validation: { panels: PanelOutcome[] };
+  validation: { events?: number; panels: PanelOutcome[] };
   /** What the run ran on; absent when the runner could not tell (or a hand-made run). */
   model?: string;
+  /** Per-agent model pins from `.claude/agents/*.md`, e.g. `{ 'spec-author': 'sonnet' }`. */
+  agentModels?: Record<string, string>;
   claudeCode?: string;
   gitSha?: string;
   gitDirty?: boolean;
@@ -361,6 +411,7 @@ export interface RunFile {
 export interface Setup {
   id: string;
   model: string;
+  agentModels?: Record<string, string>;
   claudeCode: string;
   runs: number;
   briefs: string[];
@@ -370,7 +421,16 @@ export interface Setup {
 }
 
 const UNKNOWN = 'unknown';
-const setupKey = (r: RunFile) => `${r.model ?? UNKNOWN}\u0000${r.claudeCode ?? UNKNOWN}`;
+const formatAgentModels = (models?: Record<string, string>) => {
+  if (!models) return '';
+  return Object.entries(models)
+    .filter(([, v]) => Boolean(v))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${v}`)
+    .join(', ');
+};
+const setupKey = (r: Pick<RunFile, 'model' | 'agentModels' | 'claudeCode'>) =>
+  `${r.model ?? UNKNOWN}\u0000${formatAgentModels(r.agentModels)}\u0000${r.claudeCode ?? UNKNOWN}`;
 const shortSha = (r: RunFile) => r.gitSha?.slice(0, 7) ?? UNKNOWN;
 
 /** The setups in a set of runs, S1, S2, … by model then Claude Code version. */
@@ -378,15 +438,25 @@ export function setups(runs: RunFile[]): Setup[] {
   const by = new Map<string, RunFile[]>();
   for (const r of runs) by.set(setupKey(r), [...(by.get(setupKey(r)) ?? []), r]);
   return [...by.values()]
-    .map((list) => ({
-      model: list[0]!.model ?? UNKNOWN,
-      claudeCode: list[0]!.claudeCode ?? UNKNOWN,
-      runs: list.length,
-      briefs: [...new Set(list.map((r) => r.brief))].sort(),
-      commits: [...new Set(list.map(shortSha))],
-      dirty: list.filter((r) => r.gitDirty).length,
-    }))
-    .sort((a, b) => a.model.localeCompare(b.model) || a.claudeCode.localeCompare(b.claudeCode))
+    .map((list) => {
+      const am = list[0]!.agentModels;
+      const hasAm = am && Object.keys(am).length > 0;
+      return {
+        model: list[0]!.model ?? UNKNOWN,
+        ...(hasAm ? { agentModels: am } : {}),
+        claudeCode: list[0]!.claudeCode ?? UNKNOWN,
+        runs: list.length,
+        briefs: [...new Set(list.map((r) => r.brief))].sort(),
+        commits: [...new Set(list.map(shortSha))],
+        dirty: list.filter((r) => r.gitDirty).length,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.model.localeCompare(b.model) ||
+        formatAgentModels(a.agentModels).localeCompare(formatAgentModels(b.agentModels)) ||
+        a.claudeCode.localeCompare(b.claudeCode),
+    )
     .map((s, i) => ({ id: `S${i + 1}`, ...s }));
 }
 
@@ -592,7 +662,9 @@ export function reportMarkdown(runs: RunFile[], briefs: string[] = []): string {
   const cost = runs.reduce((n, r) => n + (r.result?.costUsd ?? 0), 0);
 
   const sets = setups(runs);
-  const setupId = new Map(sets.map((s) => [`${s.model}\u0000${s.claudeCode}`, s.id]));
+  const setupId = new Map(sets.map((s) => [setupKey(s), s.id]));
+  const formatSetupModel = (s: Setup) =>
+    s.agentModels ? `${s.model} (${formatAgentModels(s.agentModels)})` : s.model;
   const commits = new Set(runs.map(shortSha)).size;
   const dirty = runs.filter((r) => r.gitDirty).length;
   const shown = (xs: string[], max = 5) =>
@@ -626,7 +698,7 @@ export function reportMarkdown(runs: RunFile[], briefs: string[] = []): string {
     '| --- | --- | --- | --: | --- | --- |',
     ...sets.map(
       (s) =>
-        `| ${s.id} | ${cell(s.model)} | ${cell(s.claudeCode)} | ${s.runs} | ${s.briefs.join(', ')} | ${shown(s.commits)}${s.dirty ? ` (${s.dirty} from a dirty tree)` : ''} |`,
+        `| ${s.id} | ${cell(formatSetupModel(s))} | ${cell(s.claudeCode)} | ${s.runs} | ${s.briefs.join(', ')} | ${shown(s.commits)}${s.dirty ? ` (${s.dirty} from a dirty tree)` : ''} |`,
     ),
     '',
     pooled,

@@ -2,7 +2,7 @@
 name: chart-builder
 description: Implements renderer code — new D3 chart components, renderer adapter changes, transforms — so that specs render. Use when a spec needs a component or capability that does not exist yet.
 tools: Read, Glob, Grep, Write, Edit, Bash
-model: opus
+model: inherit
 ---
 
 You implement the code that specs depend on. Specs are the contract; you change code to satisfy
