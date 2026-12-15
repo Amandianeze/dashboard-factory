@@ -167,7 +167,7 @@ export function generateSyntheticRows(
     const dayDate = new Date(startUtc + i * 86_400_000).toISOString().slice(0, 10);
 
     for (const c of cols) {
-      if (c.countsValues) {
+      if (c.countsValuesOf) {
         row[c.field] = 1;
       } else if (c.type === 'temporal') {
         row[c.field] = /month/i.test(c.field) ? monthDate : dayDate;
@@ -275,17 +275,18 @@ export function buildDatasetRows(opts: {
     let unmatched = 0;
     let blank = 0;
     const unreadable: string[] = [];
+    const sourceType = c.countsValuesOf ?? c.type;
     factRows.forEach((fact, i) => {
       let row: CsvRow | null | undefined = problem ? null : fact;
       for (const step of problem ? [] : path!) {
         row = row && csv.index(step).get(joinKey(row[step.fromColumn]));
       }
       const raw = row?.[c.sourceColumn];
-      const value = coerceCsvValue(raw, c.countsValues ? 'nominal' : c.type);
+      const value = coerceCsvValue(raw, sourceType);
       if (!row) unmatched++;
       else if (value === null) blank++;
       else if (value === undefined) unreadable.push(raw!);
-      out[i]![c.field] = c.countsValues && value != null ? 1 : (value ?? null);
+      out[i]![c.field] = c.countsValuesOf && value != null ? 1 : (value ?? null);
     });
 
     if (!problem && path!.length > 0) joined.add(c.sourceTable);
@@ -297,7 +298,7 @@ export function buildDatasetRows(opts: {
             : []),
           ...(unreadable.length
             ? [
-                `left empty in ${unreadable.length} of ${out.length} rows: not a valid ${c.type} value (first: "${unreadable[0]}")`,
+                `left empty in ${unreadable.length} of ${out.length} rows: not a valid ${sourceType} value (first: "${unreadable[0]}")`,
               ]
             : []),
           ...(c.countedDistinct && unmatched + blank > 0

@@ -2,16 +2,38 @@
  * Values the Power BI importer emits, against numbers worked out by hand from the CSVs below.
  * Each case writes a small PBIP project, imports it with --csv-dir, and reads the result back.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parse, View, type Spec } from 'vega';
 import { compile } from 'vega-lite';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { importPowerBiPage, type ImportOptions } from '../../scripts/powerbi/emit';
 import { aggregate, type Row } from '../../src/data/transforms';
 import { buildVegaLiteSpec } from '../../src/renderers/vegaLiteSpec';
 import type { KpiPanel, TablePanel, VegaLitePanel } from '../../src/spec/types';
+
+/** Makes the rename onto `failOn` throw, after recording what `watch` holds at that moment. */
+const rename = vi.hoisted(() => ({ failOn: '', watch: '', seen: '' }));
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>();
+  return {
+    ...fs,
+    renameSync: (from: string, to: string) => {
+      if (to !== rename.failOn) return fs.renameSync(from, to);
+      rename.seen = fs.readFileSync(rename.watch, 'utf8');
+      throw new Error('disk full');
+    },
+  };
+});
 
 /* Eight sales, three customers, two products in two categories (Sales → Products → Categories).
  * Revenue: 1900 in total, 237.5 on average. Qty: 19, so revenue per unit is 100. */
@@ -27,7 +49,7 @@ const SALES = `SaleId,OrderDate,CustomerKey,ProductKey,Qty,Revenue,Rate,Discount
 `;
 const CSVS: Record<string, string> = {
   Sales: SALES,
-  Customers: 'CustomerKey,Name\nC1,Ada\nC2,Ben\nC3,Cleo\n',
+  Customers: 'CustomerKey,Name,Metric\nC1,Ada,A\nC2,Ben,A\nC3,Cleo,B\n',
   Products: 'ProductKey,ListPrice,CategoryKey\nP1,10,K1\nP2,100,K2\n',
   Categories: 'CategoryKey,Category\nK1,Hardware\nK2,Services\n',
 };
@@ -46,7 +68,7 @@ const TABLES: Record<string, Record<string, string>> = {
     Rate: 'double',
     Discount: 'double',
   },
-  Customers: { CustomerKey: 'string', Name: 'string' },
+  Customers: { CustomerKey: 'string', Name: 'string', Metric: 'string' },
   Products: { ProductKey: 'string', ListPrice: 'double', CategoryKey: 'string' },
   Categories: { CategoryKey: 'string', Category: 'string' },
 };
@@ -352,6 +374,18 @@ describe('Power BI importer — aggregation grain', () => {
     ]);
   });
 
+  it('does not count a cell that is not a valid number', async () => {
+    const { kpi, entries } = await importVisuals(
+      [card('Discounted', measure('Discounted Sales'))],
+      {
+        ...CSVS,
+        Sales: SALES.replace('P2,2,200,0.125,5', 'P2,2,200,0.125,n/a'),
+      },
+    );
+    expect(kpi('Discounted')).toBe(5);
+    expect(entries('approximated', 'Sales[Discount]')[0]?.detail).toContain('n/a');
+  });
+
   it('refuses to add up a dimension column once per sale', async () => {
     // SUM(Products[ListPrice]) is 110 in Power BI; over the sales rows it would be 260.
     const { report, entries } = await importVisuals([
@@ -450,6 +484,30 @@ describe('Power BI importer — visual semantics', () => {
       sum_of_revenue: 300,
       average_of_revenue: 150,
     });
+  });
+
+  it('keeps the groups of a category called Metric', async () => {
+    const { marks } = await importVisuals([
+      {
+        type: 'clusteredColumnChart',
+        title: 'Awkward name',
+        buckets: {
+          Category: [column('Customers', 'Metric')],
+          Y: [measure('Total Revenue'), measure('Avg Revenue')],
+        },
+      },
+    ]);
+    // Metric is A for Ada and Ben (5 sales, 1000) and B for Cleo (3 sales, 900).
+    const groups = (await marks('Awkward name')).map((r) => [r.metric, r.metric_2, r.value]);
+    expect(groups).toHaveLength(4);
+    expect(groups).toEqual(
+      expect.arrayContaining([
+        ['A', 'total_revenue', 1000],
+        ['A', 'avg_revenue', 200],
+        ['B', 'total_revenue', 900],
+        ['B', 'avg_revenue', 300],
+      ]),
+    );
   });
 
   it('keeps a total and an average of the same column on a combo chart', async () => {
@@ -593,13 +651,16 @@ describe('Power BI importer — writing files', () => {
     for (const path of Object.values(paths())) expect(readFileSync(path, 'utf8')).toBe('mine');
   });
 
-  it('leaves the old files in place when a write fails part-way', async () => {
+  it('puts replaced files back when a later one cannot be replaced', async () => {
     writeProject(revenue);
-    write(paths().spec, 'mine');
     write(paths().fixture, 'mine');
-    write(join(paths().report, 'blocker'), 'a folder where the report must go');
-    await expect(run({ force: true })).rejects.toThrow();
-    expect(readFileSync(paths().spec, 'utf8')).toBe('mine');
+    write(paths().report, 'mine');
+    Object.assign(rename, { failOn: paths().report, watch: paths().fixture });
+    await expect(run({ force: true })).rejects.toThrow('disk full');
+    expect(rename.seen).toContain('"revenue":100'); // the fixture had been replaced by then
     expect(readFileSync(paths().fixture, 'utf8')).toBe('mine');
+    expect(readFileSync(paths().report, 'utf8')).toBe('mine');
+    expect(existsSync(paths().spec)).toBe(false); // it did not exist before
+    expect(readdirSync(dirname(paths().fixture))).toEqual(['demo.json']);
   });
 });

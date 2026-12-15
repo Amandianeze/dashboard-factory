@@ -177,10 +177,10 @@ class FieldRegistry {
     column: string,
     type: FieldType,
     formatString?: string,
-    opts?: Pick<DatasetColumnSpec, 'isPlaceholderMeasure' | 'signed' | 'countsValues'>,
+    opts?: Pick<DatasetColumnSpec, 'isPlaceholderMeasure' | 'signed' | 'countsValuesOf'>,
   ): string {
-    const name = opts?.countsValues ? `${column} count` : column;
-    const key = JSON.stringify([table, column, opts?.countsValues ?? false]);
+    const name = opts?.countsValuesOf ? `${column} count` : column;
+    const key = JSON.stringify([table, column, opts?.countsValuesOf !== undefined]);
     const existing = this.sourceToField.get(key);
     if (existing) return existing;
 
@@ -303,7 +303,7 @@ export function mapPageToDashboard(
       source,
       countsValues ? 'quantitative' : type,
       formatString ?? colDef?.formatString,
-      { signed: format.signed, ...(countsValues ? { countsValues } : {}) },
+      { signed: format.signed, ...(countsValues ? { countsValuesOf: type } : {}) },
     );
     fieldFormats.set(field, format);
     const aggregate = countsValues ? 'sum' : countsJoinedRows ? 'distinct' : op;
@@ -1080,13 +1080,15 @@ export function mapPageToDashboard(
       } else if (allUniqueY.length > 1 && !series) {
         // Aggregate each measure its own way first; the fold then only lines the results up.
         const usedNames = new Set([cat.field]);
+        const metricField = makeUniqueId('metric', usedNames);
+        const valueField = makeUniqueId('value', usedNames);
         const metrics = allUniqueY.map((m) => ({
           op: m.aggregate ?? 'sum',
           field: m.field,
           as: makeUniqueId(m.label, usedNames, 'metric'),
         }));
         const valAxis: Record<string, unknown> = {
-          field: 'value',
+          field: valueField,
           type: 'quantitative',
           title: null,
           ...stacking,
@@ -1095,20 +1097,20 @@ export function mapPageToDashboard(
           ? {
               y: catChannel,
               x: valAxis,
-              color: { field: 'metric', type: 'nominal', title: null },
-              ...(isClustered ? { yOffset: { field: 'metric' } } : {}),
+              color: { field: metricField, type: 'nominal', title: null },
+              ...(isClustered ? { yOffset: { field: metricField } } : {}),
             }
           : {
               x: catChannel,
               y: valAxis,
-              color: { field: 'metric', type: 'nominal', title: null },
-              ...(isClustered ? { xOffset: { field: 'metric' } } : {}),
+              color: { field: metricField, type: 'nominal', title: null },
+              ...(isClustered ? { xOffset: { field: metricField } } : {}),
             };
         encoding.tooltip = [
           { field: cat.field, type: cat.type, title: cat.label },
-          { field: 'metric', type: 'nominal', title: 'Metric' },
+          { field: metricField, type: 'nominal', title: 'Metric' },
           {
-            field: 'value',
+            field: valueField,
             type: 'quantitative',
             title: 'Value',
             format: primaryY.format.d3Format,
@@ -1117,7 +1119,7 @@ export function mapPageToDashboard(
         spec = {
           transform: [
             { aggregate: metrics, groupby: [cat.field] },
-            { fold: metrics.map((m) => m.as), as: ['metric', 'value'] },
+            { fold: metrics.map((m) => m.as), as: [metricField, valueField] },
           ],
           mark,
           encoding,

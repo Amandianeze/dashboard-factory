@@ -175,8 +175,11 @@ export interface DatasetColumnSpec {
   formatString?: string;
   isPlaceholderMeasure?: boolean;
   signed?: boolean;
-  /** 1 where the source cell has a value, else null: a COUNT is the sum of this field. */
-  countsValues?: boolean;
+  /**
+   * Set for a COUNT, to the source column's type: the field is 1 where the source cell holds a
+   * valid value, else null, so its sum is the count.
+   */
+  countsValuesOf?: FieldType;
   /** A panel counts this field's distinct values, so blanks need a note. */
   countedDistinct?: boolean;
 }
