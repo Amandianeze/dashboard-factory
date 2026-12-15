@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { RankedBarsProps, rankRows } from '../../src/components/d3/charts';
 import {
   aggregate,
   applyFilters,
   distinctValues,
   filterAnnouncement,
+  formatInterval,
   groupAggregate,
   brushToInterval,
   intervalExtent,
@@ -93,6 +95,16 @@ describe('interval interactions', () => {
     expect(intervalExtent(sales, weeks)).toEqual([day('2026-01-01'), day('2026-01-11')]);
     expect(intervalExtent([], weeks)).toBeUndefined();
   });
+  it('reads year-only temporal values as Vega does, so a brush over years keeps them', () => {
+    const years: Row[] = [{ year: '2024' }, { year: '2025' }, { year: '2026' }];
+    const byYear: IntervalFilter = { ...weeks, field: 'year', unit: undefined };
+    const state = { weeks: { from: Date.UTC(2025, 0, 1), to: Date.UTC(2026, 0, 1) } };
+    expect(applyFilters(years, 'p1', [], state, [byYear]).map((r) => r.year)).toEqual([
+      '2025',
+      '2026',
+    ]);
+    expect(intervalExtent(years, byYear)).toEqual([Date.UTC(2024, 0, 1), Date.UTC(2026, 0, 1)]);
+  });
   it('resolves the period from the source x timeUnit', () => {
     const spec = {
       datasets: { sales: { source: 'fixture', path: 'x.json', fields: { date: 'temporal' } } },
@@ -163,6 +175,28 @@ describe('aggregate', () => {
   ] as const)('%s', (op, expected) => expect(aggregate(rows, 'revenue', op)).toBe(expected));
   it('distinct', () => expect(aggregate(rows, 'region', 'distinct')).toBe(2));
   it('returns NaN for no numeric values', () => expect(aggregate([], 'revenue', 'sum')).toBeNaN());
+  it('skips null and blank cells, as Vega-Lite does', () => {
+    const blanks = [{ v: 10 }, { v: 20 }, { v: null }, { v: '' }];
+    expect(aggregate(blanks, 'v', 'mean')).toBe(15);
+    expect(aggregate(blanks, 'v', 'min')).toBe(10);
+  });
+  it('skips text, whitespace and booleans, and reads numeric strings', () => {
+    expect(aggregate([{ v: 10 }, { v: 'n/a' }, { v: 5 }], 'v', 'sum')).toBe(15);
+    expect(aggregate([{ v: ' ' }, { v: false }, { v: '7' }], 'v', 'sum')).toBe(7);
+  });
+  it('returns NaN (no data) when every value is missing', () =>
+    expect(aggregate([{ v: null }, { v: null }], 'v', 'sum')).toBeNaN());
+  it('keeps real zeros', () => {
+    expect(aggregate([{ v: 0 }, { v: 4 }, { v: null }], 'v', 'min')).toBe(0);
+    expect(aggregate([{ v: 0 }, { v: 4 }, { v: '' }], 'v', 'mean')).toBe(2);
+  });
+  it('takes min and max of large inputs', () => {
+    const many = Array.from({ length: 200_000 }, (_, i) => ({ v: i }));
+    expect(aggregate(many, 'v', 'min')).toBe(0);
+    expect(aggregate(many, 'v', 'max')).toBe(199_999);
+  });
+  it('does not count a missing value as distinct', () =>
+    expect(aggregate([{ p: 'A' }, { p: null }, {}, { p: 'A' }], 'p', 'distinct')).toBe(1));
 });
 
 describe('groupAggregate / distinctValues', () => {
@@ -174,6 +208,28 @@ describe('groupAggregate / distinctValues', () => {
   });
   it('sorts distinct values', () =>
     expect(distinctValues(rows, 'region')).toEqual(['North', 'South']));
+  it('sorts numeric filter options as numbers', () =>
+    expect(distinctValues([{ n: '10' }, { n: '9' }, { n: '2' }], 'n')).toEqual(['2', '9', '10']));
+  it('ranks bars without letting a null row lower a category', () => {
+    const data = [
+      { k: 'A', v: 10 },
+      { k: 'A', v: null },
+      { k: 'B', v: 8 },
+      { k: 'C', v: null },
+    ];
+    const props = RankedBarsProps.parse({ category: 'k', value: 'v', aggregate: 'mean' });
+    expect(rankRows(data, props)).toEqual([
+      { key: 'A', value: 10 },
+      { key: 'B', value: 8 },
+    ]);
+  });
+});
+
+describe('formatInterval', () => {
+  it('groups the digits of a quantitative range', () =>
+    expect(formatInterval({ from: 1234567, to: 2345678 }, { fieldType: 'quantitative' })).toBe(
+      '1,234,567 – 2,345,678',
+    ));
 });
 
 describe('buildPlotlyFigure', () => {
@@ -268,6 +324,43 @@ describe('trendSeries (KPI sparkline)', () => {
       { date: '2026-01-18', v: 3 },
     ];
     expect(trendSeries(weekly, 'date', 'v', 'sum', 'week')).toEqual([1, 2, 3]);
+  });
+  it('leaves a gap, not 0, where every value in a group is missing', () => {
+    const gaps = [
+      { date: '2026-01-01', v: 5 },
+      { date: '2026-01-02', v: null },
+      { date: '2026-01-02', v: '' },
+      { date: '2026-01-03', v: 7 },
+    ];
+    expect(trendSeries(gaps, 'date', 'v', 'sum')).toEqual([5, null, 7]);
+  });
+
+  const everyDay = (from: string, to: string) => {
+    const out: Row[] = [];
+    for (let t = Date.parse(from); t <= Date.parse(to); t += 86_400_000)
+      out.push({ date: new Date(t).toISOString().slice(0, 10), v: 1 });
+    return out;
+  };
+  it('keeps complete edge months of any length and drops a partial one', () => {
+    const month = (from: string, to: string) =>
+      trendSeries(everyDay(from, to), 'date', 'v', 'sum', 'month');
+    expect(month('2026-01-01', '2026-04-30')).toEqual([31, 28, 31, 30]);
+    expect(month('2026-02-01', '2026-04-30')).toEqual([28, 31, 30]);
+    expect(month('2026-01-15', '2026-04-30')).toEqual([28, 31, 30]);
+  });
+  it('keeps the edge weeks of weekday-only data', () => {
+    // Mon 5 – Fri 23 Jan 2026 without weekends: three five-day weeks.
+    const weekdays = everyDay('2026-01-05', '2026-01-23').filter(
+      (r) => ![0, 6].includes(new Date(`${String(r.date)}T00:00:00Z`).getUTCDay()),
+    );
+    expect(trendSeries(weekdays, 'date', 'v', 'sum', 'week')).toEqual([5, 5, 5]);
+  });
+  it('reads year-only dates as dates when binning', () => {
+    const years = [
+      { date: '2025', v: 1 },
+      { date: '2026', v: 2 },
+    ];
+    expect(trendSeries(years, 'date', 'v', 'sum', 'month')).toEqual([1, 2]);
   });
 });
 
