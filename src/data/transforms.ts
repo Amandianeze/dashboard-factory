@@ -1,5 +1,5 @@
 /** Pure data helpers shared by every renderer. Keep these framework-free and unit-tested. */
-import { utcFormat } from 'd3';
+import { max, min, utcFormat } from 'd3';
 import { INTERVAL_TIME_UNITS } from '../spec/schema';
 import type { DashboardSpec, FilterSpec, KpiPanel } from '../spec/types';
 
@@ -62,10 +62,15 @@ export function resolveIntervals(
   });
 }
 
-/** The value an interval compares: the field as a number, floored to the interval's period. */
-export function intervalKey(v: unknown, unit?: Period): number {
-  if (v == null || v === '') return NaN;
-  const t = orderKey(v);
+/**
+ * The value an interval compares, floored to its period: a temporal field read as Vega reads it,
+ * a quantitative one as a measure. NaN when missing.
+ */
+export function intervalKey(
+  v: unknown,
+  { fieldType, unit }: Pick<IntervalFilter, 'fieldType' | 'unit'>,
+): number {
+  const t = fieldType === 'temporal' ? temporalKey(v) : num(v);
   return unit && Number.isFinite(t) ? periodStart(t, unit) : t;
 }
 
@@ -115,7 +120,7 @@ export function intervalExtent(rows: Row[], f: IntervalFilter): [number, number]
   let lo = Infinity;
   let hi = -Infinity;
   for (const r of rows) {
-    const k = intervalKey(r[f.field], f.unit);
+    const k = intervalKey(r[f.field], f);
     if (!Number.isFinite(k)) continue;
     if (k < lo) lo = k;
     if (k > hi) hi = k;
@@ -142,7 +147,7 @@ export function applyFilters(
     (r) =>
       active.every((f) => selectedValues(state, f.id).includes(String(r[f.field]))) &&
       ranges.every(({ f, v }) => {
-        const k = intervalKey(r[f.field], f.unit);
+        const k = intervalKey(r[f.field], f);
         return k >= v.from && k <= v.to;
       }),
   );
@@ -189,11 +194,14 @@ export function distinctValues(rows: Row[], field: string): string[] {
   );
 }
 
-const num = (v: unknown) => (typeof v === 'number' ? v : Number(v));
+/** A measure as a number: numbers and non-blank numeric strings; anything else (null, '') is NaN. */
+const num = (v: unknown) =>
+  typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
 
+/** `op` over `field`, skipping missing and non-finite values as Vega-Lite does; NaN when none. */
 export function aggregate(rows: Row[], field: string, op: KpiPanel['aggregate'] | 'count'): number {
   if (op === 'count') return rows.length;
-  if (op === 'distinct') return new Set(rows.map((r) => r[field])).size;
+  if (op === 'distinct') return new Set(rows.map((r) => r[field]).filter((v) => v != null)).size;
   const values = rows.map((r) => num(r[field])).filter((v) => Number.isFinite(v));
   if (!values.length) return NaN;
   switch (op) {
@@ -202,9 +210,9 @@ export function aggregate(rows: Row[], field: string, op: KpiPanel['aggregate'] 
     case 'mean':
       return values.reduce((a, b) => a + b, 0) / values.length;
     case 'min':
-      return Math.min(...values);
+      return min(values)!;
     case 'max':
-      return Math.max(...values);
+      return max(values)!;
   }
 }
 
@@ -238,6 +246,13 @@ function orderKey(v: unknown): number {
   return Number.isFinite(n) ? n : Date.parse(String(v));
 }
 
+/** A temporal value as epoch ms, read as Vega's toDate does: "2026" is 1 Jan 2026, not 2026 ms. */
+function temporalKey(v: unknown): number {
+  if (typeof v === 'number') return v;
+  if (v instanceof Date) return v.getTime();
+  return Date.parse(String(v));
+}
+
 const DAY_MS = 86_400_000;
 
 /** A UTC calendar period; weeks start on Sunday and split at 1 Jan (Vega-Lite's utcyearweek). */
@@ -265,8 +280,9 @@ export function nextPeriodStart(t: number, unit: Period): number {
 /**
  * A KPI's trend (sparkline): `op` of `field` per distinct value of `x`, in `x` order. Rows with a
  * missing or unorderable `x` are left out; a group with no finite value is null (a gap, not 0).
- * With `timeUnit`, `x` is binned into whole UTC periods first, and a first or last period that
- * covers fewer days than the typical period is dropped as partial.
+ * With `timeUnit`, `x` is a date binned into whole UTC periods first, and a first or last period
+ * is dropped as partial when it has data on fewer days than both the typical period and the
+ * calendar period (so a complete February stays, and so do weekday-only weeks).
  */
 export function trendSeries(
   rows: Row[],
@@ -278,7 +294,7 @@ export function trendSeries(
   const groups = new Map<number, { rows: Row[]; days: Set<number> }>();
   for (const r of rows) {
     if (r[x] == null || r[x] === '') continue;
-    const t = orderKey(r[x]);
+    const t = timeUnit ? temporalKey(r[x]) : orderKey(r[x]);
     if (Number.isNaN(t)) continue;
     const k = timeUnit ? periodStart(t, timeUnit) : t;
     const g = groups.get(k) ?? { rows: [], days: new Set<number>() };
@@ -286,14 +302,15 @@ export function trendSeries(
     g.days.add(Math.floor(t / DAY_MS));
     groups.set(k, g);
   }
-  let ordered = [...groups.entries()].sort(([a], [b]) => a - b).map(([, g]) => g);
+  let ordered = [...groups.entries()].sort(([a], [b]) => a - b);
   if (timeUnit && ordered.length > 2) {
-    const sizes = ordered.map((g) => g.days.size).sort((a, b) => a - b);
+    const sizes = ordered.map(([, g]) => g.days.size).sort((a, b) => a - b);
     const typical = sizes[Math.floor(sizes.length / 2)]!;
-    const full = (g: (typeof ordered)[number]) => g.days.size >= typical;
-    ordered = ordered.filter((g, i) => (i > 0 && i < ordered.length - 1) || full(g));
+    const full = ([k, g]: (typeof ordered)[number]) =>
+      g.days.size >= Math.min(typical, (nextPeriodStart(k, timeUnit) - k) / DAY_MS);
+    ordered = ordered.filter((e, i) => (i > 0 && i < ordered.length - 1) || full(e));
   }
-  return ordered.map((g) => {
+  return ordered.map(([, g]) => {
     const v = aggregate(g.rows, field, op);
     return Number.isFinite(v) ? v : null;
   });
