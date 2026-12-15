@@ -16,14 +16,16 @@
 | slicer   | listSlicer "Business Line" (DIM_Customers.Business_Line)                 | filter.business_line (multiselect on business_line) | applies to 6 panel(s)                  |
 | dataset  | FCT_Summarized_Data.csv (+ 2 joined dimension CSVs)                      | 1874 rows                                           | hydrated via active TMDL relationships |
 
-## Approximated (4)
+## Approximated (6)
 
-| Category | Source                                    | Target                                 | Detail                                                                                 |
-| -------- | ----------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
-| measure  | _Measures Main._Revenue AC                | sum(revenue)                           | unit-scaling denominator [_Denominator] dropped; use d3-format compact scaling instead |
-| format   | _Measures Main._Revenue AC                | ,.0f                                   | dynamic formatStringDefinition fell back to default ",.0f"                             |
-| visual   | pivotTable "Revenue Structure by Segment" | revenue_structure_by_segment (table)   | pivotTable flattened to 2-column data-table                                            |
-| visual   | pivotTable "Revenue Structure by Segment" | revenue_structure_by_segment_2 (table) | pivotTable flattened to 2-column data-table                                            |
+| Category | Source                                    | Target                                 | Detail                                                                             |
+| -------- | ----------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------- |
+| measure  | _Measures Main._Revenue AC                | sum(revenue)                           | [_Denominator] is not defined in the model; assumed to be unit scaling and dropped |
+| format   | _Measures Main._Revenue AC                | ,.0f                                   | dynamic formatStringDefinition fell back to default ",.0f"                         |
+| visual   | pivotTable "Revenue Structure by Segment" | revenue_structure_by_segment (table)   | lists "FCT_Summarized_Data" rows; measures are not aggregated per group            |
+| visual   | pivotTable "Revenue Structure by Segment" | revenue_structure_by_segment (table)   | pivotTable flattened to 2-column data-table                                        |
+| visual   | pivotTable "Revenue Structure by Segment" | revenue_structure_by_segment_2 (table) | lists "FCT_Summarized_Data" rows; measures are not aggregated per group            |
+| visual   | pivotTable "Revenue Structure by Segment" | revenue_structure_by_segment_2 (table) | pivotTable flattened to 2-column data-table                                        |
 
 ## Skipped (16)
 

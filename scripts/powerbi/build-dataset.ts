@@ -2,7 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Row } from '../../src/data/transforms';
-import type { DatasetColumnSpec, ReportEntry, TmdlModel } from './types';
+import { joinPaths } from './parse-tmdl';
+import type { DatasetColumnSpec, JoinStep, ReportEntry, TmdlModel } from './types';
 
 function hashString(s: string): number {
   let h = 2166136261;
@@ -79,27 +80,28 @@ export function parseCsv(text: string): Array<Record<string, string>> {
   return out;
 }
 
-function normalizeJoinKey(raw: string): string {
-  const s = raw.trim();
-  // Normalize timestamps like "2023-12-01 00:00:00" to "2023-12-01" for date joins
-  const datePrefix = /^(\d{4}-\d{2}-\d{2})/.exec(s);
-  return datePrefix ? datePrefix[1]! : s;
-}
+/** Exports write a date as a midnight timestamp: "2023-12-01 00:00:00" is "2023-12-01". */
+const dropMidnight = (s: string) =>
+  s.replace(/^(\d{4}-\d{2}-\d{2})[T ]00:00(?::00(?:\.0+)?)?Z?$/, '$1');
 
+const joinKey = (raw: string | undefined) => dropMidnight((raw ?? '').trim());
+
+/** A CSV cell as its declared type: null when blank, undefined when it cannot be read as one. */
 function coerceCsvValue(
   raw: string | undefined,
   type: DatasetColumnSpec['type'],
-): string | number | null {
-  if (raw === undefined || raw === '') return null;
+): string | number | null | undefined {
+  const s = raw?.trim();
+  if (!s) return null;
   if (type === 'quantitative') {
-    const n = Number(raw);
-    return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : undefined;
   }
   if (type === 'temporal') {
-    const m = /^(\d{4}-\d{2}-\d{2})/.exec(raw.trim());
-    return m ? m[1]! : raw.trim();
+    const date = dropMidnight(s).replace(/^(\d{4}-\d{2}-\d{2}) /, '$1T');
+    return Number.isNaN(Date.parse(date)) ? undefined : date;
   }
-  return raw.trim();
+  return s;
 }
 
 const SAMPLE_POOLS: Array<[RegExp, string[]]> = [
@@ -165,7 +167,9 @@ export function generateSyntheticRows(
     const dayDate = new Date(startUtc + i * 86_400_000).toISOString().slice(0, 10);
 
     for (const c of cols) {
-      if (c.type === 'temporal') {
+      if (c.countsValues) {
+        row[c.field] = 1;
+      } else if (c.type === 'temporal') {
         row[c.field] = /month/i.test(c.field) ? monthDate : dayDate;
       } else if (c.type === 'quantitative') {
         row[c.field] = syntheticNumber(rand, c);
@@ -179,9 +183,48 @@ export function generateSyntheticRows(
   return rows;
 }
 
+type CsvRow = Record<string, string>;
+
+/** Read the exported tables of one --csv-dir, each once, and index them by join key. */
+function csvTables(csvDir: string) {
+  const tables = new Map<string, CsvRow[] | undefined>();
+  const indexes = new Map<string, Map<string, CsvRow | null>>();
+
+  const read = (table: string): CsvRow[] | undefined => {
+    if (!tables.has(table)) {
+      const file = join(csvDir, `${table}.csv`);
+      tables.set(table, existsSync(file) ? parseCsv(readFileSync(file, 'utf8')) : undefined);
+    }
+    return tables.get(table);
+  };
+  /** Why `table[column]` cannot be read, if it cannot. */
+  const problem = (table: string, column: string): string | undefined => {
+    const rows = read(table);
+    if (!rows) return `"${table}.csv" not found in --csv-dir`;
+    if (rows.length > 0 && !(column in rows[0]!)) return `no "${column}" column in "${table}.csv"`;
+    return undefined;
+  };
+  /** Rows of the joined table by key; null marks a key that several rows share. */
+  const index = ({ toTable, toColumn }: JoinStep) => {
+    const id = JSON.stringify([toTable, toColumn]);
+    let byKey = indexes.get(id);
+    if (!byKey) {
+      byKey = new Map();
+      for (const row of read(toTable) ?? []) {
+        const key = joinKey(row[toColumn]);
+        if (key) byKey.set(key, byKey.has(key) ? null : row);
+      }
+      indexes.set(id, byKey);
+    }
+    return byKey;
+  };
+  return { read, problem, index };
+}
+
 /**
- * Build dataset rows: hydrate from `--csv-dir` via active TMDL M:1 relationships when available,
- * otherwise generate deterministic synthetic rows.
+ * Build dataset rows. With `--csv-dir`: one row per primary fact row, dimensions joined along
+ * active many-to-one relationships; a cell that cannot be resolved is null and reported, never
+ * sampled. Without it: deterministic synthetic rows.
  */
 export function buildDatasetRows(opts: {
   seedKey: string;
@@ -205,78 +248,77 @@ export function buildDatasetRows(opts: {
     return rows;
   }
 
-  const factCsv = join(csvDir, `${primaryFactTable}.csv`);
-  if (!existsSync(factCsv)) {
-    const rows = generateSyntheticRows(seedKey, columns);
-    approximated.push({
-      category: 'dataset',
-      source: factCsv,
-      target: `${rows.length} synthetic rows`,
-      detail: `fact CSV "${primaryFactTable}.csv" not found in --csv-dir; fell back to synthetic rows`,
+  const csv = csvTables(csvDir);
+  const factRows = csv.read(primaryFactTable);
+  if (!factRows) {
+    throw new Error(
+      `fact table CSV "${primaryFactTable}.csv" not found in --csv-dir ${csvDir}. Export it, or omit --csv-dir for synthetic rows.`,
+    );
+  }
+
+  const paths = joinPaths(model, primaryFactTable);
+  const joined = new Set<string>();
+  const out: Row[] = factRows.map(() => ({}));
+
+  for (const c of columns.values()) {
+    const path = paths.get(c.sourceTable);
+    let from = primaryFactTable;
+    const problems = (path ?? []).flatMap((step) => {
+      const found = [csv.problem(from, step.fromColumn), csv.problem(step.toTable, step.toColumn)];
+      from = step.toTable;
+      return found;
     });
-    return rows;
-  }
+    const problem = path
+      ? [...problems, csv.problem(c.sourceTable, c.sourceColumn)].find((p) => p)
+      : `no active many-to-one join path from "${primaryFactTable}"`;
 
-  const factRows = parseCsv(readFileSync(factCsv, 'utf8'));
-  const activeRels = model.relationships.filter(
-    (r) => r.isActive && r.fromTable === primaryFactTable,
-  );
+    let unmatched = 0;
+    let blank = 0;
+    const unreadable: string[] = [];
+    factRows.forEach((fact, i) => {
+      let row: CsvRow | null | undefined = problem ? null : fact;
+      for (const step of problem ? [] : path!) {
+        row = row && csv.index(step).get(joinKey(row[step.fromColumn]));
+      }
+      const raw = row?.[c.sourceColumn];
+      const value = coerceCsvValue(raw, c.countsValues ? 'nominal' : c.type);
+      if (!row) unmatched++;
+      else if (value === null) blank++;
+      else if (value === undefined) unreadable.push(raw!);
+      out[i]![c.field] = c.countsValues && value != null ? 1 : (value ?? null);
+    });
 
-  // Build dimension lookup tables for all active M:1 targets that have a CSV
-  const dimLookups = new Map<
-    string,
-    { fromCol: string; lookup: Map<string, Record<string, string>> }
-  >();
-  for (const rel of activeRels) {
-    const dimFile = join(csvDir, `${rel.toTable}.csv`);
-    if (!existsSync(dimFile)) continue;
-    const dimRows = parseCsv(readFileSync(dimFile, 'utf8'));
-    const lookup = new Map<string, Record<string, string>>();
-    for (const dr of dimRows) {
-      const k = normalizeJoinKey(dr[rel.toColumn] ?? '');
-      if (k && !lookup.has(k)) lookup.set(k, dr);
+    if (!problem && path!.length > 0) joined.add(c.sourceTable);
+    const details = problem
+      ? [`left empty in every row: ${problem}`]
+      : [
+          ...(unmatched
+            ? [`left empty in ${unmatched} of ${out.length} rows: no single match for the join key`]
+            : []),
+          ...(unreadable.length
+            ? [
+                `left empty in ${unreadable.length} of ${out.length} rows: not a valid ${c.type} value (first: "${unreadable[0]}")`,
+              ]
+            : []),
+          ...(c.countedDistinct && unmatched + blank > 0
+            ? [
+                `${unmatched + blank} of ${out.length} rows are empty: charts count empty as one distinct value, KPI cards do not`,
+              ]
+            : []),
+        ];
+    for (const detail of details) {
+      approximated.push({
+        category: 'dataset',
+        source: `${c.sourceTable}[${c.sourceColumn}]`,
+        target: c.field,
+        detail,
+      });
     }
-    dimLookups.set(rel.toTable, { fromCol: rel.fromColumn, lookup });
-  }
-
-  const rand = mulberry32(hashString(seedKey));
-  const cols = [...columns.values()];
-  const out: Row[] = [];
-
-  for (const fr of factRows) {
-    const row: Row = {};
-    for (const c of cols) {
-      if (c.isPlaceholderMeasure) {
-        row[c.field] = syntheticNumber(rand, c);
-        continue;
-      }
-      if (c.sourceTable === primaryFactTable && c.sourceColumn in fr) {
-        row[c.field] = coerceCsvValue(fr[c.sourceColumn], c.type);
-        continue;
-      }
-      const dim = dimLookups.get(c.sourceTable);
-      if (dim) {
-        const key = normalizeJoinKey(fr[dim.fromCol] ?? '');
-        const match = dim.lookup.get(key);
-        if (match && c.sourceColumn in match) {
-          row[c.field] = coerceCsvValue(match[c.sourceColumn], c.type);
-          continue;
-        }
-      }
-      // Fallback for unjoined or missing columns
-      if (c.type === 'quantitative') row[c.field] = syntheticNumber(rand, c);
-      else if (c.type === 'temporal') row[c.field] = '2025-01-01';
-      else {
-        const pool = syntheticCategoryValues(c.field);
-        row[c.field] = pool[Math.floor(rand() * pool.length)]!;
-      }
-    }
-    out.push(row);
   }
 
   mapped.push({
     category: 'dataset',
-    source: `${primaryFactTable}.csv (+ ${dimLookups.size} joined dimension CSVs)`,
+    source: `${primaryFactTable}.csv (+ ${joined.size} joined dimension CSVs)`,
     target: `${out.length} rows`,
     detail: `hydrated via active TMDL relationships`,
   });

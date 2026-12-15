@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
+  JoinStep,
   TmdlColumn,
   TmdlDataType,
   TmdlMeasure,
@@ -359,6 +360,43 @@ export function readTmdlModel(semanticModelDir: string): TmdlModel {
   }
 
   return { culture, tables, relationships };
+}
+
+/**
+ * Every table whose row is fixed by a row of `start` (active relationships, many-to-one at each
+ * hop), with the shortest join path to it. `start` itself maps to an empty path.
+ */
+export function joinPaths(model: TmdlModel, start: string): Map<string, JoinStep[]> {
+  const hops = model.relationships
+    .filter((r) => r.isActive)
+    .flatMap((r) => [
+      ...(r.toCardinality === 'one'
+        ? [
+            {
+              from: r.fromTable,
+              fromColumn: r.fromColumn,
+              toTable: r.toTable,
+              toColumn: r.toColumn,
+            },
+          ]
+        : []),
+      ...(r.fromCardinality === 'one'
+        ? [
+            {
+              from: r.toTable,
+              fromColumn: r.toColumn,
+              toTable: r.fromTable,
+              toColumn: r.fromColumn,
+            },
+          ]
+        : []),
+    ]);
+  const paths = new Map<string, JoinStep[]>([[start, []]]);
+  // A Map visits entries added while it is iterated, so this is a breadth-first walk.
+  for (const [table, path] of paths)
+    for (const { from, ...step } of hops)
+      if (from === table && !paths.has(step.toTable)) paths.set(step.toTable, [...path, step]);
+  return paths;
 }
 
 /** Find a measure by (optional table, name) across a TmdlModel. */

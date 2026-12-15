@@ -11,6 +11,7 @@
  *   --out-dir <dir>       Output root directory (default: repo root)
  *   --list-pages          List visible pages and visual counts without writing
  *   --dry-run             Parse, map, and validate in memory without writing
+ *   --force               Replace an existing dashboard, fixture and report with the same id
  */
 import { relative } from 'node:path';
 import { ROOT } from '../lib/root';
@@ -25,6 +26,7 @@ function parseArgs(argv: string[]) {
   let outDir: string | undefined;
   let listPages = false;
   let dryRun = false;
+  let force = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
@@ -34,6 +36,7 @@ function parseArgs(argv: string[]) {
     else if (arg === '--out-dir') outDir = argv[++i];
     else if (arg === '--list-pages') listPages = true;
     else if (arg === '--dry-run') dryRun = true;
+    else if (arg === '--force') force = true;
     else if (arg === '--help' || arg === '-h') {
       console.log(
         [
@@ -46,6 +49,7 @@ function parseArgs(argv: string[]) {
           '  --out-dir <dir>       Override output root directory',
           '  --list-pages          List available pages and exit',
           '  --dry-run             Validate without writing files',
+          '  --force               Replace existing files with the same dashboard id',
         ].join('\n'),
       );
       process.exit(0);
@@ -59,7 +63,7 @@ function parseArgs(argv: string[]) {
   if (!pbipPath) {
     throw new Error('Missing <path-to-.pbip>. Run with --help for usage.');
   }
-  return { pbipPath, page, id, csvDir, outDir, listPages, dryRun };
+  return { pbipPath, page, id, csvDir, outDir, listPages, dryRun, force };
 }
 
 async function main() {
@@ -84,7 +88,16 @@ async function main() {
     csvDir: args.csvDir,
     outDir: args.outDir,
     dryRun: args.dryRun,
+    force: args.force,
   });
+
+  if (res.report.validationErrors.length > 0) {
+    console.error(
+      `✗ validation failed (${res.report.validationErrors.length} error(s)); no files written:`,
+    );
+    for (const err of res.report.validationErrors) console.error(`  - ${err}`);
+    process.exit(1);
+  }
 
   const rel = (p?: string) => (p ? relative(ROOT, p) || p : '(dry-run)');
   console.log(`Imported "${res.report.pageName}" -> dashboard "${res.dashboardId}"`);
@@ -95,12 +108,6 @@ async function main() {
     console.log(`  spec:    ${rel(res.writtenFiles.specPath)}`);
     console.log(`  fixture: ${rel(res.writtenFiles.fixturePath)} (${res.rowsCount} rows)`);
     console.log(`  report:  ${rel(res.writtenFiles.reportPath)}`);
-  }
-
-  if (res.report.validationErrors.length > 0) {
-    console.error(`✗ validation failed (${res.report.validationErrors.length} error(s)):`);
-    for (const err of res.report.validationErrors) console.error(`  - ${err}`);
-    process.exit(1);
   }
   console.log('✓ spec validation passed');
 }

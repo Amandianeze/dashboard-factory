@@ -2,7 +2,7 @@
 import type { FieldType, FilterSpec, PanelSpec } from '../../src/spec/schema';
 import type { TableColumn } from '../../docs/lld/data-table.props';
 import { classifyDaxMeasure } from './parse-dax';
-import { findMeasure } from './parse-tmdl';
+import { findMeasure, joinPaths } from './parse-tmdl';
 import {
   inferFlintSemantic,
   mapPowerBiFormat,
@@ -17,6 +17,7 @@ import type {
   PbirPage,
   PbirProjection,
   PbirVisual,
+  SourceAggregate,
   TmdlModel,
 } from './types';
 
@@ -98,72 +99,61 @@ function makeUniqueId(base: string, used: Set<string>, fallback = 'panel'): stri
   return next;
 }
 
-/** Power BI Aggregation Function codes (0=Sum, 1=Avg, 2=DistinctCount, 3=Min, 4=Max, 5=Count). */
-function mapPbiAggFn(fn?: number): AggregateOp {
-  switch (fn) {
-    case 1:
-      return 'mean';
-    case 2:
-      return 'distinct';
-    case 3:
-      return 'min';
-    case 4:
-      return 'max';
-    case 5:
-      return 'count';
-    default:
-      return 'sum';
-  }
-}
+/** Power BI Aggregation Function codes that have an equivalent here (others are not mapped). */
+const PBI_AGGREGATIONS: Partial<Record<number, { op: SourceAggregate; label: string }>> = {
+  0: { op: 'sum', label: 'Sum of' },
+  1: { op: 'mean', label: 'Average of' },
+  2: { op: 'distinct', label: 'Distinct count of' },
+  3: { op: 'min', label: 'Min of' },
+  4: { op: 'max', label: 'Max of' },
+  5: { op: 'count-values', label: 'Count of' },
+};
 
-/** Find tables reachable via active relationships from a starting table. */
-export function computeConnectedTables(model: TmdlModel, seedTable?: string): Set<string> {
-  const active = model.relationships.filter((r) => r.isActive);
-  if (!seedTable) return new Set();
-  const visited = new Set<string>([seedTable]);
-  const queue = [seedTable];
-  while (queue.length > 0) {
-    const cur = queue.shift()!;
-    for (const rel of active) {
-      if (rel.fromTable === cur && !visited.has(rel.toTable)) {
-        visited.add(rel.toTable);
-        queue.push(rel.toTable);
-      } else if (rel.toTable === cur && !visited.has(rel.fromTable)) {
-        visited.add(rel.fromTable);
-        queue.push(rel.fromTable);
-      }
-    }
-  }
-  return visited;
-}
+/** Aggregates that repeating a row does not change, so they survive a join to the fact grain. */
+const FAN_OUT_SAFE = new Set<SourceAggregate>(['count', 'distinct', 'min', 'max']);
+const NUMERIC_AGGREGATES = new Set<SourceAggregate>(['sum', 'mean', 'min', 'max']);
+/** Flint sums, averages and counts; other aggregates have no waterfall. */
+const FLINT_AGGREGATES = new Set<AggregateOp | undefined>(['sum', 'mean', 'count']);
 
-/** Pick the primary fact table from active M:1 relationships (most outgoing many-to-one links). */
-export function detectPrimaryFactTable(model: TmdlModel): string | undefined {
-  const scores = new Map<string, number>();
-  for (const rel of model.relationships) {
-    if (!rel.isActive) continue;
-    if (rel.fromCardinality === 'many' && rel.toCardinality === 'one') {
-      scores.set(rel.fromTable, (scores.get(rel.fromTable) ?? 0) + 1);
+/**
+ * Pick the table whose rows become the dataset: the one that the most tables used by these
+ * visuals can be joined to without repeating a row. Ties go to a table the visuals use, then to
+ * the widest reach, then to a fact-like name.
+ */
+export function detectPrimaryFactTable(
+  model: TmdlModel,
+  visuals: PbirVisual[],
+): string | undefined {
+  const used = new Set<string | undefined>();
+  for (const p of visuals.filter((v) => !v.isHidden).flatMap((v) => v.projections)) {
+    if (p.kind !== 'Measure') {
+      used.add(p.entity);
+      continue;
     }
+    const measure = findMeasure(model, p.property ?? p.queryRef, p.entity);
+    const cls = measure && classifyDaxMeasure(measure, model);
+    if (cls?.kind === 'simple' || cls?.kind === 'unit-scaled') used.add(cls.table);
+    else if (cls?.kind === 'complex') used.add(cls.tracedTable);
   }
-  // Prefer fact-named tables on ties
-  const ranked = [...scores.entries()].sort((a, b) => {
-    const aFact = /^fct|^fact|sales/i.test(a[0]) ? 1 : 0;
-    const bFact = /^fct|^fact|sales/i.test(b[0]) ? 1 : 0;
-    return b[1] - a[1] || bFact - aFact || a[0].localeCompare(b[0]);
-  });
-  if (ranked[0]) return ranked[0][0];
 
-  // Fallback: first non-hidden table with numeric columns
-  for (const t of model.tables.values()) {
-    if (t.isHidden || t.isCalculationGroup) continue;
-    for (const c of t.columns.values()) {
-      if (c.dataType === 'double' || c.dataType === 'decimal' || c.dataType === 'int64') {
-        return t.name;
-      }
-    }
-  }
-  return [...model.tables.keys()][0];
+  const ranked = [...model.tables.keys()]
+    .map((name) => {
+      const reach = [...joinPaths(model, name).keys()];
+      return {
+        name,
+        rank: [
+          reach.filter((t) => used.has(t)).length,
+          used.has(name) ? 1 : 0,
+          reach.length,
+          /^fct|^fact|sales/i.test(name) ? 1 : 0,
+        ],
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.rank.map((n, i) => n - a.rank[i]!).find((d) => d !== 0) ?? a.name.localeCompare(b.name),
+    );
+  return ranked[0]?.name;
 }
 
 interface ResolvedField {
@@ -174,6 +164,7 @@ interface ResolvedField {
   format: FormatMapping;
   isPlaceholderMeasure?: boolean;
   sourceLabel: string;
+  proj: PbirProjection;
 }
 
 class FieldRegistry {
@@ -186,13 +177,14 @@ class FieldRegistry {
     column: string,
     type: FieldType,
     formatString?: string,
-    opts?: { isPlaceholderMeasure?: boolean; signed?: boolean },
+    opts?: Pick<DatasetColumnSpec, 'isPlaceholderMeasure' | 'signed' | 'countsValues'>,
   ): string {
-    const key = `${table}::${column}`;
+    const name = opts?.countsValues ? `${column} count` : column;
+    const key = JSON.stringify([table, column, opts?.countsValues ?? false]);
     const existing = this.sourceToField.get(key);
     if (existing) return existing;
 
-    const field = makeUniqueId(column, this.usedFields, 'col');
+    const field = makeUniqueId(name, this.usedFields, 'col');
     this.sourceToField.set(key, field);
     this.columns.set(field, {
       field,
@@ -200,8 +192,7 @@ class FieldRegistry {
       sourceTable: table,
       sourceColumn: column,
       formatString,
-      isPlaceholderMeasure: opts?.isPlaceholderMeasure,
-      signed: opts?.signed,
+      ...opts,
     });
     return field;
   }
@@ -227,7 +218,7 @@ export interface PageMappingResult {
 export function mapPageToDashboard(
   page: PbirPage,
   model: TmdlModel,
-  opts: { sourcePbip: string; dashboardId: string },
+  opts: { sourcePbip: string; dashboardId: string; hasCsv?: boolean },
 ): PageMappingResult {
   const report: ImportReport = {
     sourcePbip: opts.sourcePbip,
@@ -241,8 +232,8 @@ export function mapPageToDashboard(
     validationErrors: [],
   };
 
-  const primaryFactTable = detectPrimaryFactTable(model);
-  const connectedTables = computeConnectedTables(model, primaryFactTable);
+  const primaryFactTable = detectPrimaryFactTable(model, page.visuals);
+  const paths = primaryFactTable ? joinPaths(model, primaryFactTable) : new Map<string, never>();
   const datasetId = primaryFactTable ? toValidId(primaryFactTable, 'dataset') : 'dataset';
   const registry = new FieldRegistry();
   const fieldFormats = new Map<string, FormatMapping>();
@@ -252,8 +243,81 @@ export function mapPageToDashboard(
   const usedPanelIds = new Set<string>();
   const pendingSlicers: Array<{ visual: PbirVisual; proj: PbirProjection }> = [];
   const loggedMeasures = new Set<string>();
+  /** Projections the report already accounts for, so `reportOmitted` does not repeat them. */
+  const reported = new Set<PbirProjection>();
 
-  /** Resolve a Column or Aggregation projection into a dataset field. */
+  /** Report every projection of an emitted visual that its panel does not show. */
+  const reportOmitted = (
+    vis: PbirVisual,
+    source: string,
+    panelId: string,
+    shown: Array<ResolvedField | null | undefined>,
+  ) => {
+    const used = new Set(shown.map((f) => f?.proj));
+    const omitted = vis.projections.filter((p) => !used.has(p) && !reported.has(p));
+    if (omitted.length === 0) return;
+    report.approximated.push({
+      category: 'visual',
+      source,
+      target: panelId,
+      detail: `omitted: ${omitted.map((p) => `${p.bucket} "${p.displayName ?? p.property ?? p.queryRef}"`).join(', ')}`,
+    });
+  };
+
+  /**
+   * Bind an aggregate over `table[column]` to the dataset, which holds one row per primary fact
+   * row, or say why the result would be wrong.
+   */
+  const bindAggregate = (
+    table: string,
+    column: string,
+    op: SourceAggregate,
+    format: FormatMapping,
+    formatString?: string,
+  ): { field: string; aggregate: AggregateOp; note?: string } | { unsupported: string } => {
+    const path = paths.get(table);
+    const isFact = table === primaryFactTable;
+    if (!path) {
+      return {
+        unsupported: `"${table}" has no many-to-one join path from "${primaryFactTable}", whose rows make up the dataset`,
+      };
+    }
+    if (!isFact && !FAN_OUT_SAFE.has(op)) {
+      return {
+        unsupported: `grain mismatch: ${op} over "${table}" would repeat its rows once per "${primaryFactTable}" row`,
+      };
+    }
+    // Rows of a joined table are counted by its join key, which is unique there.
+    const countsJoinedRows = op === 'count' && !isFact;
+    const source = countsJoinedRows ? path.at(-1)!.toColumn : column;
+    const colDef = model.tables.get(table)?.columns.get(source);
+    const known = colDef && colDef.dataType !== 'unknown';
+    const isNumeric = NUMERIC_AGGREGATES.has(op);
+    const type = known ? mapTmdlDataType(colDef.dataType) : isNumeric ? 'quantitative' : 'nominal';
+    if (isNumeric && type !== 'quantitative') {
+      return { unsupported: `${op} of the ${type} column "${column}" is not supported` };
+    }
+    const countsValues = op === 'count-values';
+    const field = registry.registerColumn(
+      table,
+      source,
+      countsValues ? 'quantitative' : type,
+      formatString ?? colDef?.formatString,
+      { signed: format.signed, ...(countsValues ? { countsValues } : {}) },
+    );
+    fieldFormats.set(field, format);
+    const aggregate = countsValues ? 'sum' : countsJoinedRows ? 'distinct' : op;
+    if (aggregate === 'distinct') registry.columns.get(field)!.countedDistinct = true;
+    return {
+      field,
+      aggregate,
+      note: isFact
+        ? undefined
+        : `covers only the "${table}" rows that "${primaryFactTable}" rows refer to; Power BI covers every "${table}" row its filters leave`,
+    };
+  };
+
+  /** Resolve a Column projection into a dataset field. */
   const resolveColumnProj = (proj: PbirProjection): ResolvedField | null => {
     if (!proj.entity || !proj.property) return null;
     const tDef = model.tables.get(proj.entity);
@@ -271,9 +335,50 @@ export function mapPageToDashboard(
       field,
       label: proj.displayName ?? cleanLabel(proj.property),
       type: fieldType,
-      aggregate: proj.kind === 'Aggregation' ? mapPbiAggFn(proj.aggregationFn) : undefined,
       format: fmt,
       sourceLabel: `${proj.entity}[${proj.property}]`,
+      proj,
+    };
+  };
+
+  /** Resolve an Aggregation projection (or a column used as a value) into a field + aggregate. */
+  const resolveAggregationProj = (proj: PbirProjection): ResolvedField | null => {
+    const sourceLabel = `${proj.entity ?? '?'}[${proj.property ?? proj.queryRef}]`;
+    const skip = (detail: string) => {
+      reported.add(proj);
+      report.skipped.push({ category: 'measure', source: sourceLabel, detail });
+      return null;
+    };
+    if (!proj.entity || !proj.property) return skip('aggregation of an unsupported expression');
+    const isRawColumn = proj.kind === 'Column';
+    const fn = PBI_AGGREGATIONS[isRawColumn ? 0 : (proj.aggregationFn ?? -1)];
+    if (!fn) return skip(`aggregation function ${proj.aggregationFn ?? '(none)'} is not supported`);
+
+    const fmt = mapPowerBiFormat(
+      model.tables.get(proj.entity)?.columns.get(proj.property)?.formatString,
+    );
+    const bound = bindAggregate(proj.entity, proj.property, fn.op, fmt);
+    if ('unsupported' in bound) return skip(bound.unsupported);
+    const notes = [
+      ...(isRawColumn ? ['not summarized in Power BI; imported as a sum'] : []),
+      ...(bound.note ? [bound.note] : []),
+    ];
+    if (notes.length > 0) {
+      report.approximated.push({
+        category: 'measure',
+        source: sourceLabel,
+        target: `${bound.aggregate}(${bound.field})`,
+        detail: notes.join('; '),
+      });
+    }
+    return {
+      field: bound.field,
+      label: proj.displayName ?? `${fn.label} ${cleanLabel(proj.property)}`,
+      type: 'quantitative',
+      aggregate: bound.aggregate,
+      format: fmt,
+      sourceLabel,
+      proj,
     };
   };
 
@@ -287,6 +392,7 @@ export function mapPageToDashboard(
     const sourceKey = `${proj.entity ?? measure?.table ?? '?'}.${mName}`;
 
     if (!measure) {
+      reported.add(proj);
       if (!loggedMeasures.has(sourceKey)) {
         loggedMeasures.add(sourceKey);
         report.skipped.push({
@@ -302,6 +408,7 @@ export function mapPageToDashboard(
     const fmt = mapPowerBiFormat(measure.formatString, measure.hasDynamicFormat);
 
     if (cls.kind === 'placeholder') {
+      reported.add(proj);
       if (!loggedMeasures.has(sourceKey)) {
         loggedMeasures.add(sourceKey);
         report.skipped.push({
@@ -315,31 +422,45 @@ export function mapPageToDashboard(
 
     if (cls.kind === 'simple' || cls.kind === 'unit-scaled') {
       const colDef = model.tables.get(cls.table)?.columns.get(cls.column);
-      const colType = colDef ? mapTmdlDataType(colDef.dataType) : 'quantitative';
-      const field = registry.registerColumn(
+      const bound = bindAggregate(
         cls.table,
         cls.column,
-        colType === 'nominal' ? 'nominal' : 'quantitative',
+        cls.aggregate,
+        fmt,
         measure.formatString ?? colDef?.formatString,
-        { signed: fmt.signed },
       );
-      fieldFormats.set(field, fmt);
+      if ('unsupported' in bound) {
+        reported.add(proj);
+        if (!loggedMeasures.has(sourceKey)) {
+          loggedMeasures.add(sourceKey);
+          report.skipped.push({
+            category: 'measure',
+            source: sourceKey,
+            detail: bound.unsupported,
+          });
+        }
+        return null;
+      }
+      const { field, aggregate } = bound;
+      const notes = [cls.kind === 'unit-scaled' ? cls.reason : undefined, bound.note].filter(
+        (n) => n !== undefined,
+      );
 
       if (!loggedMeasures.has(sourceKey)) {
         loggedMeasures.add(sourceKey);
-        if (cls.kind === 'simple') {
+        if (notes.length === 0) {
           report.mapped.push({
             category: 'measure',
             source: sourceKey,
-            target: `${cls.aggregate}(${field})`,
+            target: `${aggregate}(${field})`,
             detail: `simple DAX aggregate mapped directly`,
           });
         } else {
           report.approximated.push({
             category: 'measure',
             source: sourceKey,
-            target: `${cls.aggregate}(${field})`,
-            detail: cls.reason,
+            target: `${aggregate}(${field})`,
+            detail: notes.join('; '),
           });
         }
         if (fmt.approximated && fmt.note) {
@@ -356,14 +477,16 @@ export function mapPageToDashboard(
         field,
         label: proj.displayName ?? cleanLabel(measure.name),
         type: 'quantitative',
-        aggregate: cls.aggregate,
+        aggregate,
         format: fmt,
         sourceLabel: sourceKey,
+        proj,
       };
     }
 
     // Complex DAX
     if (!allowPlaceholderFallback || !cls.tracedTable) {
+      reported.add(proj);
       if (!loggedMeasures.has(sourceKey)) {
         loggedMeasures.add(sourceKey);
         report.skipped.push({
@@ -387,8 +510,8 @@ export function mapPageToDashboard(
       },
     );
     fieldFormats.set(field, fmt);
-    if (!loggedMeasures.has(sourceKey)) {
-      loggedMeasures.add(sourceKey);
+    if (!loggedMeasures.has(`${sourceKey} [placeholder]`)) {
+      loggedMeasures.add(`${sourceKey} [placeholder]`);
       report.approximated.push({
         category: 'measure',
         source: sourceKey,
@@ -404,23 +527,38 @@ export function mapPageToDashboard(
       format: fmt,
       isPlaceholderMeasure: true,
       sourceLabel: sourceKey,
+      proj,
     };
   };
 
-  /** Resolve a list of value projections: prefer real mapped measures; fall back to placeholder only if none mapped. */
-  const resolveValueProjections = (projs: PbirProjection[]): ResolvedField[] => {
+  /**
+   * Resolve a list of value projections: prefer real mapped measures. Complex DAX gets a synthetic
+   * placeholder only if nothing else mapped and the dataset is synthetic too (no real CSV rows).
+   */
+  const resolveValueProjections = (
+    projs: PbirProjection[],
+    { rawColumns = false } = {},
+  ): ResolvedField[] => {
     const mapped: ResolvedField[] = [];
     const complexCandidates: PbirProjection[] = [];
 
     for (const p of projs) {
-      if (p.kind === 'Column' || p.kind === 'Aggregation') {
+      if (p.kind === 'Column' && rawColumns) {
         const r = resolveColumnProj(p);
         if (r) mapped.push(r);
+      } else if (p.kind === 'Column' || p.kind === 'Aggregation') {
+        const r = resolveAggregationProj(p);
+        if (r) mapped.push(r);
       } else if (p.kind === 'Measure') {
+        const measure = findMeasure(model, p.property ?? p.queryRef, p.entity);
+        if (measure && classifyDaxMeasure(measure, model).kind === 'complex') {
+          complexCandidates.push(p);
+          continue;
+        }
         const r = resolveMeasureProj(p, false);
         if (r) mapped.push(r);
-        else complexCandidates.push(p);
       } else {
+        reported.add(p);
         report.skipped.push({
           category: 'measure',
           source: p.queryRef || p.kind,
@@ -429,11 +567,10 @@ export function mapPageToDashboard(
       }
     }
 
-    if (mapped.length > 0) return mapped;
-
-    // Fallback: try tracing complex measures so visual still renders structurally
+    // Trace complex measures so that a synthetic visual still renders structurally.
+    const usePlaceholders = mapped.length === 0 && !opts.hasCsv;
     for (const p of complexCandidates) {
-      const r = resolveMeasureProj(p, true);
+      const r = resolveMeasureProj(p, usePlaceholders);
       if (r) mapped.push(r);
     }
     return mapped;
@@ -537,6 +674,7 @@ export function mapPageToDashboard(
           detail: `multi-measure cardVisual reduced to primary measure "${primary.label}" (${vals.length - 1} extra dropped)`,
         });
       }
+      reportOmitted(vis, label, panelId, vals);
       continue;
     }
 
@@ -547,14 +685,20 @@ export function mapPageToDashboard(
       const dimFields = rowProjs
         .map(resolveColumnProj)
         .filter((x): x is ResolvedField => x !== null);
-      const measureFields = resolveValueProjections(valProjs);
+      const valueFields = resolveValueProjections(valProjs, { rawColumns: true });
+      const measureFields = valueFields.filter((f) => f.aggregate !== undefined);
 
-      const allCols = [...dimFields, ...measureFields];
+      const allCols = [...dimFields, ...valueFields];
+      const shown: ResolvedField[] = [];
       const seenFields = new Set<string>();
       const columns: TableColumn[] = [];
       for (const f of allCols) {
-        if (seenFields.has(f.field)) continue;
+        // One fact row holds neither a count nor two different aggregates of the same column.
+        const isCount = f.aggregate === 'count' || f.aggregate === 'distinct';
+        if (seenFields.has(f.field) && f.aggregate === undefined) shown.push(f);
+        if (isCount || seenFields.has(f.field)) continue;
         seenFields.add(f.field);
+        shown.push(f);
         const col: TableColumn = { field: f.field, label: f.label };
         if (f.type === 'quantitative') {
           col.format = f.format.d3Format;
@@ -590,6 +734,15 @@ export function mapPageToDashboard(
         limit: 50,
       };
       placed.push({ panelId, kind: 'data-table', position: vis.position, title });
+      if (measureFields.length > 0) {
+        report.approximated.push({
+          category: 'visual',
+          source: label,
+          target: `${panelId} (table)`,
+          detail: `lists "${primaryFactTable}" rows; measures are not aggregated per group`,
+        });
+      }
+      reportOmitted(vis, label, panelId, shown);
 
       if (vis.visualType === 'pivotTable') {
         report.approximated.push({
@@ -623,6 +776,14 @@ export function mapPageToDashboard(
         });
         continue;
       }
+      if (!FLINT_AGGREGATES.has(val.aggregate)) {
+        report.skipped.push({
+          category: 'visual',
+          source: label,
+          detail: `Flint cannot compute ${val.aggregate}(${val.field}) for a waterfall`,
+        });
+        continue;
+      }
       const title = vis.title || `${val.label} by ${cat.label}`;
       const panelId = makeUniqueId(title, usedPanelIds, 'waterfall');
       panels[panelId] = {
@@ -639,22 +800,13 @@ export function mapPageToDashboard(
         },
       };
       placed.push({ panelId, kind: 'chart-panel', position: vis.position, title });
-      const hasBreakdown = byBucket(['Breakdown']).length > 0;
-      if (hasBreakdown) {
-        report.approximated.push({
-          category: 'visual',
-          source: label,
-          target: `${panelId} (flint Waterfall Chart)`,
-          detail: 'mapped to Flint Waterfall Chart; sub-breakdown bucket omitted',
-        });
-      } else {
-        report.mapped.push({
-          category: 'visual',
-          source: label,
-          target: `${panelId} (flint Waterfall Chart)`,
-          detail: `x=${cat.field}, y=${val.aggregate ?? 'sum'}(${val.field})`,
-        });
-      }
+      report.mapped.push({
+        category: 'visual',
+        source: label,
+        target: `${panelId} (flint Waterfall Chart)`,
+        detail: `x=${cat.field}, y=${val.aggregate ?? 'sum'}(${val.field})`,
+      });
+      reportOmitted(vis, label, panelId, [cat, val]);
       continue;
     }
 
@@ -731,6 +883,7 @@ export function mapPageToDashboard(
         target: `${panelId} (vega-lite scatter)`,
         detail: `x=${xF.field}, y=${yF.field}${cat ? `, detail=${cat.field}` : ''}`,
       });
+      reportOmitted(vis, label, panelId, [xF, yF, cat, series]);
       continue;
     }
 
@@ -781,6 +934,7 @@ export function mapPageToDashboard(
         target: `${panelId} (vega-lite arc)`,
         detail: `theta=${val.field}, color=${cat.field}`,
       });
+      reportOmitted(vis, label, panelId, [cat, val]);
       continue;
     }
 
@@ -826,17 +980,27 @@ export function mapPageToDashboard(
         vis.visualType === 'barChart' ||
         vis.visualType === 'hundredPercentStackedBarChart';
       const isClustered =
-        vis.visualType === 'clusteredColumnChart' || vis.visualType === 'clusteredBarChart';
+        vis.visualType === 'clusteredColumnChart' ||
+        vis.visualType === 'clusteredBarChart' ||
+        vis.visualType === 'lineClusteredColumnComboChart';
       const isCombo =
         vis.visualType === 'lineClusteredColumnComboChart' ||
         vis.visualType === 'lineStackedColumnComboChart';
 
       const markType =
-        vis.visualType === 'lineChart'
+        vis.visualType === 'lineChart' || (isCombo && yVals.length === 0)
           ? 'line'
           : vis.visualType === 'areaChart' || vis.visualType === 'stackedAreaChart'
             ? 'area'
             : 'bar';
+      const mark: Record<string, unknown> = { type: markType };
+      /** How the value channel stacks, where Vega-Lite's default differs from Power BI. */
+      const stacking: Record<string, unknown> = {};
+      if (vis.visualType.startsWith('hundredPercentStacked')) stacking.stack = 'normalize';
+      if (vis.visualType === 'areaChart') {
+        stacking.stack = null; // the series overlap, so each must show through the others
+        if (seriesProj || yVals.length > 1) mark.opacity = 0.5;
+      }
 
       const catChannel: Record<string, unknown> = {
         field: cat.field,
@@ -848,11 +1012,14 @@ export function mapPageToDashboard(
       }
 
       let spec: Record<string, unknown>;
+      const sameMeasure = (a: ResolvedField, b: ResolvedField) =>
+        a.sourceLabel === b.sourceLabel && a.aggregate === b.aggregate;
       const allUniqueY = [...yVals, ...y2Vals].filter(
-        (v, idx, arr) => arr.findIndex((o) => o.field === v.field) === idx,
+        (v, idx, arr) => arr.findIndex((o) => sameMeasure(o, v)) === idx,
       );
+      let shown: Array<ResolvedField | null> = [cat, series, primaryY];
 
-      if (isCombo && yVals[0] && y2Vals[0] && yVals[0].field !== y2Vals[0].field) {
+      if (isCombo && yVals[0] && y2Vals[0] && !sameMeasure(yVals[0], y2Vals[0])) {
         const barM = yVals[0];
         const lineM = y2Vals[0];
         spec = {
@@ -903,6 +1070,7 @@ export function mapPageToDashboard(
           ],
           resolve: { scale: { y: 'independent' } },
         };
+        shown = [cat, barM, lineM];
         report.approximated.push({
           category: 'visual',
           source: label,
@@ -910,12 +1078,18 @@ export function mapPageToDashboard(
           detail: 'combo chart mapped to dual-axis Vega-Lite bar+line layer',
         });
       } else if (allUniqueY.length > 1 && !series) {
-        const foldFields = allUniqueY.map((m) => m.field);
+        // Aggregate each measure its own way first; the fold then only lines the results up.
+        const usedNames = new Set([cat.field]);
+        const metrics = allUniqueY.map((m) => ({
+          op: m.aggregate ?? 'sum',
+          field: m.field,
+          as: makeUniqueId(m.label, usedNames, 'metric'),
+        }));
         const valAxis: Record<string, unknown> = {
           field: 'value',
-          aggregate: 'sum',
           type: 'quantitative',
           title: null,
+          ...stacking,
         };
         const encoding: Record<string, unknown> = isHorizontal
           ? {
@@ -935,22 +1109,25 @@ export function mapPageToDashboard(
           { field: 'metric', type: 'nominal', title: 'Metric' },
           {
             field: 'value',
-            aggregate: 'sum',
             type: 'quantitative',
             title: 'Value',
             format: primaryY.format.d3Format,
           },
         ];
         spec = {
-          transform: [{ fold: foldFields, as: ['metric', 'value'] }],
-          mark: { type: markType },
+          transform: [
+            { aggregate: metrics, groupby: [cat.field] },
+            { fold: metrics.map((m) => m.as), as: ['metric', 'value'] },
+          ],
+          mark,
           encoding,
         };
+        shown = [cat, ...yVals, ...y2Vals];
         report.mapped.push({
           category: 'visual',
           source: label,
           target: `${panelId} (vega-lite ${markType})`,
-          detail: `multi-measure fold [${foldFields.join(', ')}] over ${cat.field}`,
+          detail: `multi-measure fold [${metrics.map((m) => `${m.op}(${m.field})`).join(', ')}] over ${cat.field}`,
         });
       } else {
         const valChannel: Record<string, unknown> = {
@@ -958,6 +1135,7 @@ export function mapPageToDashboard(
           aggregate: primaryY.aggregate ?? 'sum',
           type: 'quantitative',
           title: primaryY.label,
+          ...stacking,
         };
         const tooltip: Array<Record<string, unknown>> = [
           { field: cat.field, type: cat.type, title: cat.label },
@@ -997,7 +1175,7 @@ export function mapPageToDashboard(
               tooltip,
             };
 
-        spec = { mark: { type: markType }, encoding };
+        spec = { mark, encoding };
         report.mapped.push({
           category: 'visual',
           source: label,
@@ -1014,6 +1192,7 @@ export function mapPageToDashboard(
         spec,
       };
       placed.push({ panelId, kind: 'chart-panel', position: vis.position, title });
+      reportOmitted(vis, label, panelId, shown);
       continue;
     }
 
@@ -1053,9 +1232,7 @@ export function mapPageToDashboard(
       });
       continue;
     }
-    const isConnected =
-      connectedTables.size > 0 ? connectedTables.has(entity) : entity === primaryFactTable;
-    if (!isConnected) {
+    if (!paths.has(entity)) {
       report.skipped.push({
         category: 'slicer',
         source: srcLabel,
