@@ -1,7 +1,15 @@
 /** Orchestrate PBIP -> DashboardSpec YAML, fixture JSON, Markdown import report, and validation. */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { format, resolveConfig } from 'prettier';
 import { stringify } from 'yaml';
 import type { DashboardSpecInput } from '../../src/spec/types';
@@ -20,6 +28,8 @@ export interface ImportOptions {
   csvDir?: string;
   outDir?: string;
   dryRun?: boolean;
+  /** Replace an existing spec, fixture or report of the same id. */
+  force?: boolean;
 }
 
 export interface ImportResult {
@@ -29,6 +39,7 @@ export interface ImportResult {
   reportMarkdown: string;
   report: ImportReport;
   rowsCount: number;
+  /** Empty on a dry run and when validation failed: nothing was written. */
   writtenFiles: {
     specPath?: string;
     fixturePath?: string;
@@ -85,6 +96,32 @@ async function formatMarkdown(raw: string, outPath: string): Promise<string> {
   return format(raw, { ...cfg, parser: 'markdown' });
 }
 
+/** Write every file or none: on failure, files already replaced get their old content back. */
+function writeAll(files: Array<[path: string, text: string]>): void {
+  const before = files.map(([path]) => (existsSync(path) ? readFileSync(path) : undefined));
+  const staged = files.map(([path]) => `${path}.importing`);
+  let replaced = 0;
+  try {
+    files.forEach(([path, text], i) => {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(staged[i]!, text, 'utf8');
+    });
+    for (const [path] of files) {
+      renameSync(staged[replaced]!, path);
+      replaced++;
+    }
+  } catch (err) {
+    files.slice(0, replaced).forEach(([path], i) => {
+      const old = before[i];
+      if (old) writeFileSync(path, old);
+      else rmSync(path, { force: true });
+    });
+    throw err;
+  } finally {
+    for (const path of staged) rmSync(path, { force: true });
+  }
+}
+
 /** Run the full PBIP import pipeline for one page. */
 export async function importPowerBiPage(opts: ImportOptions): Promise<ImportResult> {
   const paths = resolvePbipPaths(opts.pbipPath);
@@ -93,9 +130,28 @@ export async function importPowerBiPage(opts: ImportOptions): Promise<ImportResu
   const model = readTmdlModel(paths.semanticModelDir);
 
   const dashboardId = opts.id ? toDashboardId(opts.id) : toDashboardId(page.displayName);
+  const fixtureName = `${dashboardId}.json`;
+  const outRoot = opts.outDir ?? ROOT;
+  const specPath = join(outRoot, 'dashboards', `${dashboardId}.dashboard.yaml`);
+  const fixturePath = join(outRoot, 'public', 'data', fixtureName);
+  const reportPath = join(
+    outRoot,
+    'docs',
+    'powerbi-importer',
+    'reports',
+    `${dashboardId}.import-report.md`,
+  );
+  const existing = [specPath, fixturePath, reportPath].filter((p) => existsSync(p));
+  if (existing.length > 0 && !opts.dryRun && !opts.force) {
+    throw new Error(
+      `"${dashboardId}" already exists: ${existing.map((p) => relative(outRoot, p)).join(', ')}. Pass --id for a new dashboard, or --force to replace these files.`,
+    );
+  }
+
   const mapped = mapPageToDashboard(page, model, {
     sourcePbip: basename(paths.pbipFile),
     dashboardId,
+    hasCsv: opts.csvDir !== undefined,
   });
 
   if (Object.keys(mapped.panels).length === 0) {
@@ -104,7 +160,6 @@ export async function importPowerBiPage(opts: ImportOptions): Promise<ImportResu
     );
   }
 
-  const fixtureName = `${dashboardId}.json`;
   const rows = buildDatasetRows({
     seedKey: dashboardId,
     model,
@@ -136,56 +191,30 @@ export async function importPowerBiPage(opts: ImportOptions): Promise<ImportResu
     panels: mapped.panels,
   };
 
-  const outRoot = opts.outDir ?? ROOT;
-  const specPath = join(outRoot, 'dashboards', `${dashboardId}.dashboard.yaml`);
-  const fixturePath = join(outRoot, 'public', 'data', fixtureName);
-  const reportPath = join(
-    outRoot,
-    'docs',
-    'powerbi-importer',
-    'reports',
-    `${dashboardId}.import-report.md`,
-  );
-
   const rawYaml = `# yaml-language-server: $schema=./dashboard.schema.json\n${stringify(spec, { lineWidth: 100 })}`;
   const yamlText = await formatYaml(rawYaml, specPath);
 
-  // Validate using the exact repo validator (checkSpecFile)
-  if (opts.dryRun) {
-    const tmp = mkdtempSync(join(tmpdir(), 'pbi-import-'));
-    try {
-      const tmpSpec = join(tmp, `${dashboardId}.dashboard.yaml`);
-      writeFileSync(tmpSpec, yamlText, 'utf8');
-      writeFileSync(join(tmp, fixtureName), JSON.stringify(rows), 'utf8');
-      const checked = checkSpecFile(tmpSpec, tmp);
-      mapped.report.validationErrors = checked.errors;
-    } finally {
-      rmSync(tmp, { recursive: true, force: true });
-    }
-    const reportMarkdown = await formatMarkdown(renderImportReport(mapped.report), reportPath);
-    return {
-      dashboardId,
-      spec,
-      yamlText,
-      reportMarkdown,
-      report: mapped.report,
-      rowsCount: rows.length,
-      writtenFiles: {},
-    };
+  // Validate with the exact repo validator (checkSpecFile) before any output path is touched
+  const fixtureText = JSON.stringify(rows);
+  const tmp = mkdtempSync(join(tmpdir(), 'pbi-import-'));
+  try {
+    const tmpSpec = join(tmp, basename(specPath));
+    writeFileSync(tmpSpec, yamlText, 'utf8');
+    writeFileSync(join(tmp, fixtureName), fixtureText, 'utf8');
+    mapped.report.validationErrors = checkSpecFile(tmpSpec, tmp).errors;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
-
-  mkdirSync(join(outRoot, 'dashboards'), { recursive: true });
-  mkdirSync(join(outRoot, 'public', 'data'), { recursive: true });
-  mkdirSync(join(outRoot, 'docs', 'powerbi-importer', 'reports'), { recursive: true });
-
-  writeFileSync(fixturePath, JSON.stringify(rows), 'utf8');
-  writeFileSync(specPath, yamlText, 'utf8');
-
-  const checked = checkSpecFile(specPath, join(outRoot, 'public', 'data'));
-  mapped.report.validationErrors = checked.errors;
-
   const reportMarkdown = await formatMarkdown(renderImportReport(mapped.report), reportPath);
-  writeFileSync(reportPath, reportMarkdown, 'utf8');
+
+  const writes = !opts.dryRun && mapped.report.validationErrors.length === 0;
+  if (writes) {
+    writeAll([
+      [fixturePath, fixtureText],
+      [specPath, yamlText],
+      [reportPath, reportMarkdown],
+    ]);
+  }
 
   return {
     dashboardId,
@@ -194,6 +223,6 @@ export async function importPowerBiPage(opts: ImportOptions): Promise<ImportResu
     reportMarkdown,
     report: mapped.report,
     rowsCount: rows.length,
-    writtenFiles: { specPath, fixturePath, reportPath },
+    writtenFiles: writes ? { specPath, fixturePath, reportPath } : {},
   };
 }

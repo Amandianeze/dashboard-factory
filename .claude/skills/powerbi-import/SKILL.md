@@ -43,14 +43,16 @@ npm run import:powerbi -- <path-to-.pbip> \
   [--csv-dir <path-to-csv-dir>]
 ```
 
-Use `--dry-run` first to inspect validation without writing files.
+Use `--dry-run` first to inspect validation without writing files. The import writes nothing if
+validation fails, and refuses to replace an existing spec, fixture or report with the same id. Pass
+`--force` only when the user agrees to replace them; otherwise choose another `--id`.
 
 ### 3. Review the import report and clean up
 
 Read `docs/powerbi-importer/reports/<id>.import-report.md`:
 
-- **Approximated**: check unit-scaled `DIVIDE(SUM(...), [_Denominator])` formats, flattened `pivotTable` columns, split grid rows, and complex DAX placeholder fields.
-- **Skipped**: verify decorative shapes/buttons, disconnected navigation/parameter slicers, custom visuals, and unmapped complex DAX measures. Replace any complex DAX placeholder fields with real fields or wait for the Phase 3 semantic layer.
+- **Approximated**: with `--csv-dir`, check every `left empty` entry first (unmatched keys, missing CSVs or columns, invalid numbers): those cells are null. Check `omitted` fields and measures on joined tables. Then check unit-scaled `DIVIDE(SUM(...), [_Denominator])` formats, flattened `pivotTable` columns, split grid rows, and complex DAX placeholder fields.
+- **Skipped**: find measures skipped for a grain mismatch, an unsupported aggregation or a ratio. Also verify decorative shapes/buttons, disconnected navigation/parameter slicers, custom visuals, and unmapped complex DAX measures. Replace any complex DAX placeholder fields with real fields or wait for the Phase 3 semantic layer.
 - **Verify**: run `npm run verify` and visually inspect the dashboard (`npm run dev`, then `#/d/<id>`, or `npm run panel:render -- <id> <panel>`).
 
 ## Code map
@@ -65,4 +67,4 @@ Read `docs/powerbi-importer/reports/<id>.import-report.md`:
 - `scripts/powerbi/build-dataset.ts` — CSV star-schema joiner or seeded `mulberry32` fixture generator
 - `scripts/powerbi/emit.ts` — YAML/report emitter + `checkSpecFile()` verification
 - `scripts/powerbi/pbix_to_pbip.py` — optional macOS/Linux `.pbix` → `.pbip` + CSV pre-converter
-- `tests/unit/powerbi-importer.test.ts` & `tests/unit/powerbi-golden.test.ts` — unit & golden tests
+- `tests/unit/powerbi-importer.test.ts`, `powerbi-values.test.ts` & `powerbi-golden.test.ts` — unit tests, hand-calculated values, golden files

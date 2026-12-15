@@ -18,11 +18,13 @@
 | visual   | tableEx "Sales Breakdown"              | sales_breakdown (table)                  | 3 columns                                    |
 | slicer   | slicer "Region" (Regions.Region)       | filter.region (multiselect on region)    | applies to 5 panel(s)                        |
 
-## Approximated (1)
+## Approximated (3)
 
-| Category | Source | Target             | Detail                                                                              |
-| -------- | ------ | ------------------ | ----------------------------------------------------------------------------------- |
-| dataset  | Sales  | 144 synthetic rows | generated deterministic fixture rows from TMDL column types (no --csv-dir supplied) |
+| Category | Source                    | Target                  | Detail                                                                              |
+| -------- | ------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| visual   | tableEx "Sales Breakdown" | sales_breakdown (table) | lists "Sales" rows; measures are not aggregated per group                           |
+| visual   | tableEx "Sales Breakdown" | sales_breakdown         | omitted: Values "Avg Order Value"                                                   |
+| dataset  | Sales                     | 144 synthetic rows      | generated deterministic fixture rows from TMDL column types (no --csv-dir supplied) |
 
 ## Skipped (0)
 

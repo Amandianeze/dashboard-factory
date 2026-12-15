@@ -4,10 +4,10 @@ id: item-highlighting-2
 title: Item Highlighting II
 description: Imported from Power BI (item-highlighting-2 · Item Highlighting II).
 datasets:
-  dim_customers:
+  fct_summarized_data:
     source: fixture
     path: item-highlighting-2.json
-    description: Denormalized from DIM_Customers via TMDL relationships.
+    description: Denormalized from FCT_Summarized_Data via TMDL relationships.
     fields:
       mode_name_alt: nominal
       customer_name: nominal
@@ -42,7 +42,7 @@ filters:
   - id: country
     label: Country
     type: select
-    dataset: dim_customers
+    dataset: fct_summarized_data
     field: country
     appliesTo:
       - customer_portfolio_analysis
@@ -53,7 +53,7 @@ filters:
   - id: business_line
     label: Business_Line
     type: multiselect
-    dataset: dim_customers
+    dataset: fct_summarized_data
     field: business_line
     appliesTo:
       - customer_portfolio_analysis
@@ -80,7 +80,7 @@ layout:
 panels:
   customer_portfolio_analysis:
     title: Customer Portfolio Analysis
-    dataset: dim_customers
+    dataset: fct_summarized_data
     kind: data-table
     renderer: table
     columns:
@@ -97,7 +97,7 @@ panels:
     limit: 50
   customer_portfolio_analysis_2:
     title: Customer Portfolio Analysis
-    dataset: dim_customers
+    dataset: fct_summarized_data
     kind: data-table
     renderer: table
     columns:
@@ -123,7 +123,7 @@ panels:
     limit: 50
   selected_unselected_by_date:
     title: Selected/Unselected by date
-    dataset: dim_customers
+    dataset: fct_summarized_data
     kind: chart-panel
     renderer: vega-lite
     spec:
@@ -157,7 +157,7 @@ panels:
             format: ",.0f"
   selected_unselected_aggregated:
     title: Selected/Unselected - Aggregated
-    dataset: dim_customers
+    dataset: fct_summarized_data
     kind: chart-panel
     renderer: vega-lite
     spec:
@@ -184,7 +184,7 @@ panels:
             format: ",.0f"
   scatter_chart_highlighting_through_legend_field_section:
     title: Scatter Chart - Highlighting through Legend Field/Section
-    dataset: dim_customers
+    dataset: fct_summarized_data
     kind: chart-panel
     renderer: vega-lite
     spec:

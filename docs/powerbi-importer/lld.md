@@ -55,20 +55,31 @@ npm run import:powerbi -- <path-to-.pbip> \
   [--csv-dir <path-to-exported-csvs>] \
   [--out-dir <repo-root>] \
   [--list-pages] \
-  [--dry-run]
+  [--dry-run] \
+  [--force]
 ```
 
 ### Arguments
 
-| Flag           | Required | Default                           | Behavior                                                                          |
-| -------------- | -------- | --------------------------------- | --------------------------------------------------------------------------------- |
-| `<pbip>`       | yes      | —                                 | Path to `<Name>.pbip` (or its parent directory containing exactly one `.pbip`).   |
-| `--page`       | no       | first visible non-tooltip page    | Match by `displayName` (case-insensitive, trimmed) or `pageId`.                   |
-| `--id`         | no       | slugified `<pageDisplayName>`     | Output dashboard `id` matching `ID_PATTERN` (`/^[a-z][a-z0-9_-]*$/`).             |
-| `--csv-dir`    | no       | none (generate synthetic fixture) | Directory of `<TableName>.csv` files exported from `.pbix` to hydrate rows.       |
-| `--out-dir`    | no       | repository root                   | Root directory for outputs (used by tests to write into a temp dir).              |
-| `--list-pages` | no       | `false`                           | Print visible non-tooltip pages with visual counts and exit without writing.      |
-| `--dry-run`    | no       | `false`                           | Run full parse, map, and Zod/Vega-Lite/Flint validation in memory without writes. |
+| Flag           | Required | Default                           | Behavior                                                                                        |
+| -------------- | -------- | --------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `<pbip>`       | yes      | —                                 | Path to `<Name>.pbip` (or its parent directory containing exactly one `.pbip`).                 |
+| `--page`       | no       | first visible non-tooltip page    | Match by `displayName` (case-insensitive, trimmed) or `pageId`.                                 |
+| `--id`         | no       | slugified `<pageDisplayName>`     | Output dashboard `id` matching `ID_PATTERN` (`/^[a-z][a-z0-9_-]*$/`).                           |
+| `--csv-dir`    | no       | none (generate synthetic fixture) | Directory of `<TableName>.csv` files exported from `.pbix` to hydrate rows.                     |
+| `--out-dir`    | no       | repository root                   | Root directory for outputs (used by tests to write into a temp dir).                            |
+| `--list-pages` | no       | `false`                           | Print visible non-tooltip pages with visual counts and exit without writing.                    |
+| `--dry-run`    | no       | `false`                           | Run full parse, map, and Zod/Vega-Lite/Flint validation in memory without writes.               |
+| `--force`      | no       | `false`                           | Replace an existing spec, fixture or report with the same id. Without it the import is refused. |
+
+### Write safety
+
+1. The import stops before any work if the spec, fixture or report for this `id` already exists.
+   Pass another `--id`, or `--force` to replace them. A dry run is always allowed.
+2. `checkSpecFile()` runs on a copy in a temp directory. If it reports an error, the CLI prints the
+   errors, exits 1 and writes nothing, even with `--force`.
+3. The three files are written together. If one write fails, files already replaced get their old
+   content back.
 
 ### Artifacts produced
 
@@ -155,22 +166,29 @@ TMDL data types map to `FieldType` (`src/spec/schema.ts`):
 
 Follows ADR-002's renderer priority (`kpi` / `table` → `vega-lite` → `flint` → `d3` → `plotly`):
 
-| Power BI `visualType`                                                             | Target `kind` | Target `renderer` | Mapping notes                                                                                                                                                                                                                                           |
-| --------------------------------------------------------------------------------- | ------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `card`, `cardVisual`                                                              | `kpi-card`    | `kpi`             | Primary `Data` / `Values` projection → `field` + `aggregate` + `format`. Multi-measure `cardVisual` splits into one KPI panel per valid measure or takes the primary measure and logs extras as approximated.                                           |
-| `tableEx`, `pivotTable`                                                           | `data-table`  | `table`           | `Values` (tableEx) or `Rows` + `Values` (pivotTable) → `columns[]`. Multi-level row/column hierarchies in `pivotTable` flatten to columns and log as **approximated**.                                                                                  |
-| `lineChart`                                                                       | `chart-panel` | `vega-lite`       | `mark: line`. `Category` → `x`, `Y` → `y` (multi-measure uses Vega-Lite `fold` transform), `Series` → `color`.                                                                                                                                          |
-| `areaChart`, `stackedAreaChart`                                                   | `chart-panel` | `vega-lite`       | `mark: area`.                                                                                                                                                                                                                                           |
-| `clusteredColumnChart`, `columnChart`                                             | `chart-panel` | `vega-lite`       | `mark: bar`, vertical (`x`: category, `y`: measure; `xOffset` for clustered multi-series, stacked for `columnChart`).                                                                                                                                   |
-| `clusteredBarChart`, `barChart`                                                   | `chart-panel` | `vega-lite`       | `mark: bar`, horizontal (`y`: category, `x`: measure).                                                                                                                                                                                                  |
-| `scatterChart`                                                                    | `chart-panel` | `vega-lite`       | `mark: point`. `X` → `x`, `Y` → `y`, `Series`/`Category` → `color`/tooltip, `Size` → `size`.                                                                                                                                                            |
-| `donutChart`, `pieChart`                                                          | `chart-panel` | `vega-lite`       | `mark: { type: arc, innerRadius: 50 }` (donut) or `innerRadius: 0` (pie), `theta` + `color`.                                                                                                                                                            |
-| `lineClusteredColumnComboChart`, `lineStackedColumnComboChart`                    | `chart-panel` | `vega-lite`       | Layered Vega-Lite spec (`layer: [bar, line]`). Dual y-axis (`Y2`) gets `resolve: { scale: { y: independent } }` and logs as **approximated**.                                                                                                           |
-| `waterfallChart`                                                                  | `chart-panel` | `flint`           | `chartType: "Waterfall Chart"`, `encodings: { x, y }`. Requires dataset `semantics`. Breakdown sub-categories logged as **approximated**.                                                                                                               |
-| `slicer`, `listSlicer`, `advancedSlicerVisual`                                    | _(filter)_    | —                 | Mapped to top-level `filters[]` (`select` if single-select config, else `multiselect`) **only if** the slicer column's table connects via active TMDL relationships to the page dataset. Otherwise skipped as disconnected parameter/navigation slicer. |
-| `shape`, `actionButton`, `image`, `textbox`, `bookmarkNavigator`, `pageNavigator` | _(skipped)_   | —                 | Logged under **Skipped (chrome / navigation)**.                                                                                                                                                                                                         |
-| `azureMap`, `shapeMap`, `map`, `filledMap`                                        | _(skipped)_   | —                 | Logged under **Skipped (unsupported map)** — Flint maps fetch external CDN topologies (`.claude/skills/flint/SKILL.md`).                                                                                                                                |
-| Custom visuals (e.g. `textSearchSlicer*`, `ChicletSlicer*`)                       | _(skipped)_   | —                 | Logged under **Skipped (custom visual)**.                                                                                                                                                                                                               |
+| Power BI `visualType`                                                             | Target `kind` | Target `renderer` | Mapping notes                                                                                                                                                                                                                                                                                                                         |
+| --------------------------------------------------------------------------------- | ------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `card`, `cardVisual`                                                              | `kpi-card`    | `kpi`             | Primary `Data` / `Values` projection → `field` + `aggregate` + `format`. Multi-measure `cardVisual` splits into one KPI panel per valid measure or takes the primary measure and logs extras as approximated.                                                                                                                         |
+| `tableEx`, `pivotTable`                                                           | `data-table`  | `table`           | `Values` (tableEx) or `Rows` + `Values` (pivotTable) → `columns[]`. Multi-level row/column hierarchies in `pivotTable` flatten to columns and log as **approximated**. The table lists fact rows, so measures are not aggregated per group; this is logged, and a count, or a second aggregate of a column already shown, is omitted. |
+| `lineChart`                                                                       | `chart-panel` | `vega-lite`       | `mark: line`. `Category` → `x`, `Y` → `y` (several measures: each is aggregated its own way, then folded, so a sum and an average stay distinct), `Series` → `color`.                                                                                                                                                                 |
+| `areaChart`, `stackedAreaChart`                                                   | `chart-panel` | `vega-lite`       | `mark: area`. `areaChart` overlaps its series (`stack: null`, 50% opacity); `stackedAreaChart` stacks them.                                                                                                                                                                                                                           |
+| `clusteredColumnChart`, `columnChart`                                             | `chart-panel` | `vega-lite`       | `mark: bar`, vertical (`x`: category, `y`: measure; `xOffset` for clustered multi-series, stacked for `columnChart`).                                                                                                                                                                                                                 |
+| `clusteredBarChart`, `barChart`                                                   | `chart-panel` | `vega-lite`       | `mark: bar`, horizontal (`y`: category, `x`: measure).                                                                                                                                                                                                                                                                                |
+| `hundredPercentStackedColumnChart`, `hundredPercentStackedBarChart`               | `chart-panel` | `vega-lite`       | As the stacked column or bar chart, with `stack: normalize` on the measure.                                                                                                                                                                                                                                                           |
+| `scatterChart`                                                                    | `chart-panel` | `vega-lite`       | `mark: point`. `X` → `x`, `Y` → `y`, `Series` → `color`, `Category` → `detail`/tooltip. `Size` is omitted and logged.                                                                                                                                                                                                                 |
+| `donutChart`, `pieChart`                                                          | `chart-panel` | `vega-lite`       | `mark: { type: arc, innerRadius: 50 }` (donut) or `innerRadius: 0` (pie), `theta` + `color`.                                                                                                                                                                                                                                          |
+| `lineClusteredColumnComboChart`, `lineStackedColumnComboChart`                    | `chart-panel` | `vega-lite`       | Layered Vega-Lite spec (`layer: [bar, line]`). Dual y-axis (`Y2`) gets `resolve: { scale: { y: independent } }` and logs as **approximated**. A `Series` is omitted and logged.                                                                                                                                                       |
+| `waterfallChart`                                                                  | `chart-panel` | `flint`           | `chartType: "Waterfall Chart"`, `encodings: { x, y }`. Requires dataset `semantics`. Breakdown sub-categories logged as **approximated**. Flint only sums, averages and counts; a waterfall of any other aggregate is skipped.                                                                                                        |
+| `slicer`, `listSlicer`, `advancedSlicerVisual`                                    | _(filter)_    | —                 | Mapped to top-level `filters[]` (`select` if single-select config, else `multiselect`) **only if** the slicer column's table connects via active TMDL relationships to the page dataset. Otherwise skipped as disconnected parameter/navigation slicer.                                                                               |
+| `shape`, `actionButton`, `image`, `textbox`, `bookmarkNavigator`, `pageNavigator` | _(skipped)_   | —                 | Logged under **Skipped (chrome / navigation)**.                                                                                                                                                                                                                                                                                       |
+| `azureMap`, `shapeMap`, `map`, `filledMap`                                        | _(skipped)_   | —                 | Logged under **Skipped (unsupported map)** — Flint maps fetch external CDN topologies (`.claude/skills/flint/SKILL.md`).                                                                                                                                                                                                              |
+| Custom visuals (e.g. `textSearchSlicer*`, `ChicletSlicer*`)                       | _(skipped)_   | —                 | Logged under **Skipped (custom visual)**.                                                                                                                                                                                                                                                                                             |
+
+Every projection that an emitted panel does not show (a second measure beside a legend, an extra
+category level, a `Size` or `Tooltips` field) is listed in one **approximated** entry, `omitted: …`.
+
+`Aggregation` projections map by function code: 0 sum, 1 mean, 2 distinct, 3 min, 4 max, 5 count of
+non-blank values. Any other code (median, standard deviation, variance) is skipped, never summed.
 
 ### 4.2 DAX measure classification (`parse-dax.ts`)
 
@@ -188,12 +206,23 @@ buckets (in order):
    - `AVERAGE(T[C])` → `{ field: c, aggregate: 'mean' }`
    - `MIN(T[C])` → `{ field: c, aggregate: 'min' }`
    - `MAX(T[C])` → `{ field: c, aggregate: 'max' }`
-   - `COUNT(T[C])` / `COUNTA(T[C])` → `{ field: c, aggregate: 'count' }`
+   - `COUNT(T[C])` / `COUNTA(T[C])` → `{ field: c_count, aggregate: 'sum' }`, where `c_count` is 1 for a
+     non-blank cell and null otherwise (`count` would count every row)
    - `DISTINCTCOUNT(T[C])` → `{ field: c, aggregate: 'distinct' }`
-   - `COUNTROWS(T)` → `{ field: <key-or-first-col>, aggregate: 'count' }`
+   - `COUNTROWS(T)` → `{ field: <key-or-first-col>, aggregate: 'count' }` when `T` is the primary fact
+     table, otherwise `distinct` of the key that `T` is joined on
+   - **Grain.** The dataset has one row per primary fact row, so a row of a joined table repeats.
+     `SUM`, `AVERAGE` and `COUNT` over a joined table would be inflated: they are **skipped** as a
+     grain mismatch. `COUNTROWS`, `DISTINCTCOUNT`, `MIN` and `MAX` survive repetition, but cover only
+     the rows that facts refer to, so they log as **approximated**. Example: 8 sales by 3 customers
+     give `COUNTROWS(Customers)` = 3, not 8. A measure on a table with no join path is skipped.
 3. **Unit-scaled wrapper → approximated mapping**
    - Pattern observed in Revenue Analysis Part II: `DIVIDE(SUM(T[C]), [_Denominator])` or
-     `SUM(T[C]) / 1000` where the denominator is a unit-scaling measure or power-of-10 literal.
+     `SUM(T[C]) / 1000` where the denominator is a constant: a power-of-10 literal, or a measure that
+     resolves to one or to a `SWITCH` of them. Any other denominator, whatever its name, makes the
+     measure a ratio (bucket 4).
+   - The trimmed sample packs do not define `[_Denominator]`. That one name is assumed to be unit
+     scaling when the model lacks it, and the report says so.
    - Unwraps to the inner simple aggregate (`{ field: c, aggregate: 'sum' }`), applies compact
      formatting, and logs as **approximated**.
 4. **Complex DAX → flagged (not evaluated)**
@@ -201,9 +230,10 @@ buckets (in order):
      with filter predicates, `VAR ... RETURN` multi-step calculations, `SWITCH`, calculation groups,
      `Arithmetic` / `NativeVisualCalculation` inline projections.
    - **Handling:**
+     - With `--csv-dir`, complex DAX is always skipped: real rows never hold placeholder values.
      - If a chart/table has **at least one mapped measure**, drop the unmappable series/column and
        log its name + DAX snippet under **Skipped / Complex DAX**.
-     - If **all** measures on a visual are complex DAX (common in showcase packs like Part II's YoY
+     - If **all** measures on a visual are complex DAX and the fixture is synthetic (common in showcase packs like Part II's YoY
        variance charts):
        - Attempt a one-hop base-column trace (if the DAX references a single fact column like
          `FCT_Summarized_Data[Revenue]` or a simple measure like `[_Revenue AC]`, bind to a
@@ -270,17 +300,24 @@ Algorithm:
 Because `FilterSpec` requires every filtered panel to share one `dataset`, the importer constructs a
 single denormalized dataset per imported page:
 
-1. Identify the primary fact table from mapped measures/columns (the "many" side of active M:1
-   relationships in `relationships.tmdl`, e.g. `FCT_Summarized_Data`).
-2. Follow active M:1 relationships outward (1–2 hops, e.g. `FCT_Summarized_Data.Customer_ID →
-DIM_Customers.Customer_ID`, `FCT_Summarized_Data.Date → Dim Calendar.Date`) to include referenced
-   dimension and slicer columns.
+1. Identify the primary fact table: the table from which the most tables used on the page can be
+   reached over active many-to-one relationships. Ties go to a table the page uses, then to the one
+   that reaches the most tables overall, then to a fact-like name. Its rows set the dataset's grain.
+2. Follow active many-to-one relationships outward, hop by hop and to any depth (e.g. `Sales →
+Products → Categories`), to include referenced dimension and slicer columns. A slicer on a table
+   with no such path is skipped.
 3. Normalize field names to clean snake_case identifiers (`Start of Month` → `start_of_month`,
    `Customer_Name` → `customer_name`, avoiding collisions with table prefix if needed).
 4. **Row generation:**
-   - **With `--csv-dir`:** read fact + dimension CSVs, perform in-memory left join on the TMDL
-     relationship keys, project only the fields declared in `datasets.<id>.fields`, coerce types
-     (ISO dates, numbers), and write `public/data/<id>.json`.
+   - **With `--csv-dir`:** read fact + dimension CSVs, perform in-memory left joins along the
+     relationship path, project only the fields declared in `datasets.<id>.fields`, coerce types,
+     and write `public/data/<id>.json`. Numbers keep full precision. A midnight timestamp becomes a
+     date; any other time of day is kept.
+   - A cell that cannot be resolved is `null`, **never a sample or 0**, and each affected field gets an
+     **approximated** entry with the reason and row count: no join path, missing CSV or column, no
+     single match for the key (unmatched or duplicated), or a value that is not a valid number or
+     date. A blank source cell is `null` and is not a problem to report.
+   - A missing fact-table CSV stops the import; it does not fall back to synthetic rows.
    - **Without `--csv-dir` (pure `.pbip`):** generate 120–300 deterministic rows using `mulberry32`
      seeded from the dashboard `id` (matching `scripts/generate-fixtures.ts`), respecting temporal
      continuity (`YYYY-MM-DD`), realistic categorical cardinalities (4–12 distinct labels), and
@@ -297,7 +334,7 @@ PBIP cover the entire mapping surface:
 
 | #   | Fixture ID                    | Source PBIP & Page                                                 | Canvas    | Visuals & Slicers                                                                                                    | What it tests                                                                                                                                                   |
 | --- | ----------------------------- | ------------------------------------------------------------------ | --------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0   | `minimal-sales`               | Synthetic minimal PBIP (`tests/fixtures/powerbi/minimal-sales/`)   | 1280×720  | 2 `card`, 1 `lineChart`, 1 `clusteredBarChart`, 1 `tableEx`, 1 `slicer`                                              | 100%-mapped happy path: zero approximations, simple `SUM`/`AVERAGE`/`DISTINCTCOUNT`, pure synthetic fixture generation                                          |
+| 0   | `minimal-sales`               | Synthetic minimal PBIP (`tests/fixtures/powerbi/minimal-sales/`)   | 1280×720  | 2 `card`, 1 `lineChart`, 1 `clusteredBarChart`, 1 `tableEx`, 1 `slicer`                                              | Happy path: every visual mapped, simple `SUM`/`AVERAGE`/`DISTINCTCOUNT`, pure synthetic fixture generation                                                      |
 | 1   | `fp-scenario-v2`              | Part II — `FP - Scenario Selection V2` (`cc861dc3b8d840d085ff`)    | 1920×1080 | 2 `cardVisual`, 2 `clusteredColumnChart`, 2 `pivotTable`, 5 slicers (2 connected, 3 disconnected)                    | KPI cards, multi-series column charts, matrix flattening, `DIVIDE(SUM, [_Denominator])` unwrapping, `Data Bar` skipping, connected vs disconnected slicers      |
 | 2   | `variance-waterfall-extended` | Part II — `Variance Waterfall - Extended` (`b255974c3bcc20f0c0bc`) | 1920×1080 | 1 `waterfallChart`, 1 `clusteredColumnChart`, 1 `pivotTable`, 4 slicers                                              | Flint `Waterfall Chart` + `semantics`, tall-beside-stacked row splitting, `Placeholder v1` skipping, complex YoY DAX reporting                                  |
 | 3   | `item-highlighting-2`         | Part I — `Item Highlighting II` (`098684686b6e89b49de3`)           | 2350×1321 | 1 `scatterChart`, 1 `columnChart`, 1 `donutChart`, 2 `pivotTable`, 5 slicers + 1 custom visual (`textSearchSlicer*`) | Simple `SUM` mapping, scatter + stacked column + donut charts, custom visual skipping, disconnected `DIM_Pages` nav-pane filtering, `\u200e` title sanitization |
@@ -327,16 +364,21 @@ single-page PBIP slices** under `tests/fixtures/powerbi/<fixture-id>/` containin
      chart height clamping.
    - `map-visuals`: every supported `visualType` + skipped chrome/custom/map visuals + disconnected
      slicer filtering + `\u200e` title cleanup.
-2. **Golden tests (`tests/unit/powerbi-golden.test.ts`):**
+2. **Value tests (`tests/unit/powerbi-values.test.ts`):**
+   - Import small generated PBIP + CSV projects and compare emitted rows, KPI values and the data
+     behind each chart's marks with hand-calculated numbers (eight sales, three customers, a
+     two-hop `Sales → Products → Categories` join). A broken join or a zeroed measure fails.
+   - Cover collisions, `--force`, failed validation and a write that fails part-way.
+3. **Golden tests (`tests/unit/powerbi-golden.test.ts`):**
    - Run the full pipeline on all 4 fixtures (`minimal-sales` + the 3 trimmed Part I/II pages) in a
      temp directory.
    - Assert exact match against committed golden `.dashboard.yaml` and `.import-report.md` files.
    - Assert `checkSpecFile()` (`scripts/lib/specs.ts`) returns **0 errors** (Zod schema, cross-refs,
      fixture field check, Vega-Lite compile, Flint `validateChart`).
-3. **Browser render smoke check:**
+4. **Browser render smoke check:**
    - Import one fixture dashboard into `dashboards/` (or verify via `npm run panel:render` /
      Playwright) to confirm zero console errors and readable layout in light and dark themes.
-4. **Harness integration (Phase step 5, after CLI + tests are green):**
+5. **Harness integration (Phase step 5, after CLI + tests are green):**
    - Add `.claude/skills/powerbi-import/SKILL.md` documenting workflow, flags, and post-import
      cleanup of flagged DAX items.
    - Add `.claude/commands/import-template.md` (`/import-template <path-to-.pbip> [page]`).

@@ -112,6 +112,16 @@ export interface TmdlModel {
 
 export type AggregateOp = 'sum' | 'mean' | 'min' | 'max' | 'count' | 'distinct';
 
+/** What a Power BI aggregate asks for: `count` counts rows, `count-values` non-blank values. */
+export type SourceAggregate = AggregateOp | 'count-values';
+
+/** One hop of a join that matches at most one row: `fromColumn` → `toTable[toColumn]`. */
+export interface JoinStep {
+  fromColumn: string;
+  toTable: string;
+  toColumn: string;
+}
+
 export type DaxClassification =
   | {
       kind: 'placeholder';
@@ -121,13 +131,13 @@ export type DaxClassification =
       kind: 'simple';
       table: string;
       column: string;
-      aggregate: AggregateOp;
+      aggregate: SourceAggregate;
     }
   | {
       kind: 'unit-scaled';
       table: string;
       column: string;
-      aggregate: AggregateOp;
+      aggregate: SourceAggregate;
       reason: string;
     }
   | {
@@ -165,4 +175,11 @@ export interface DatasetColumnSpec {
   formatString?: string;
   isPlaceholderMeasure?: boolean;
   signed?: boolean;
+  /**
+   * Set for a COUNT, to the source column's type: the field is 1 where the source cell holds a
+   * valid value, else null, so its sum is the count.
+   */
+  countsValuesOf?: FieldType;
+  /** A panel counts this field's distinct values, so blanks need a note. */
+  countedDistinct?: boolean;
 }

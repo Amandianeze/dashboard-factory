@@ -1,14 +1,14 @@
 /** Classify DAX measure expressions into placeholder, simple aggregate, unit-scaled, or complex. */
-import type { AggregateOp, DaxClassification, TmdlMeasure, TmdlModel } from './types';
+import type { DaxClassification, SourceAggregate, TmdlMeasure, TmdlModel } from './types';
 import { findMeasure } from './parse-tmdl';
 
-const SIMPLE_FN_MAP: Record<string, AggregateOp> = {
+const SIMPLE_FN_MAP: Record<string, SourceAggregate> = {
   SUM: 'sum',
   AVERAGE: 'mean',
   MIN: 'min',
   MAX: 'max',
-  COUNT: 'count',
-  COUNTA: 'count',
+  COUNT: 'count-values',
+  COUNTA: 'count-values',
   DISTINCTCOUNT: 'distinct',
 };
 
@@ -58,9 +58,42 @@ function isPlaceholderExpression(name: string, cleaned: string): string | null {
   return null;
 }
 
-function isUnitDenominator(denomToken: string): boolean {
-  if (/^10+$/.test(denomToken.trim())) return true;
-  return /denom|unit|scale|divisor|thousand|million/i.test(denomToken);
+/** Split DAX call arguments on top-level commas (not those in strings, names or nested calls). */
+function splitArgs(args: string): string[] {
+  const tokens = args.match(/"(?:[^"]|"")*"|'(?:[^']|'')*'|\[[^\]]*\]|[\s\S]/g) ?? [];
+  const out = [''];
+  let depth = 0;
+  for (const t of tokens) {
+    if (t === '(') depth++;
+    if (t === ')') depth--;
+    if (t === ',' && depth === 0) out.push('');
+    else out[out.length - 1] += t;
+  }
+  return out;
+}
+
+/**
+ * Unit scaling divides by a constant: a power of ten, or a SWITCH (or measure) that only yields
+ * powers of ten. Anything else, whatever its name, makes the measure a ratio.
+ */
+function isUnitScale(expression: string, model?: TmdlModel, depth = 0): boolean {
+  const expr = stripDaxComments(expression);
+  if (/^10*$/.test(expr)) return true;
+  if (isMissingDenominator(expr, model)) return true;
+  const ref = /^\[([^\]]+)\]$/.exec(expr);
+  const target = ref && model && findMeasure(model, ref[1]!);
+  if (target) return depth < 3 && isUnitScale(target.expression, model, depth + 1);
+  const call = /^SWITCH\s*\(([\s\S]*)\)$/i.exec(expr);
+  if (!call) return false;
+  // SWITCH(expression, value, result, …[, else])
+  const cases = splitArgs(call[1]!).slice(1);
+  const results = cases.filter((_, i) => i % 2 === 1 || i === cases.length - 1);
+  return results.length > 0 && results.every((r) => isUnitScale(r, model, depth + 1));
+}
+
+/** The sample packs scale by `[_Denominator]`, and their trimmed models leave it undefined. */
+function isMissingDenominator(token: string, model?: TmdlModel): boolean {
+  return token === '[_Denominator]' && !(model && findMeasure(model, '_Denominator'));
 }
 
 /** Trace up to 2 hops through referenced [Measure]s to find an underlying fact table/column. */
@@ -131,13 +164,15 @@ export function classifyDaxMeasure(measure: TmdlMeasure, model?: TmdlModel): Dax
     const table = (divMatch[2] ?? divMatch[3])!;
     const column = divMatch[4]!;
     const denom = divMatch[5]!;
-    if (isUnitDenominator(denom)) {
+    if (isUnitScale(denom, model)) {
       return {
         kind: 'unit-scaled',
         table,
         column,
         aggregate: SIMPLE_FN_MAP[fn]!,
-        reason: `unit-scaling denominator ${denom} dropped; use d3-format compact scaling instead`,
+        reason: isMissingDenominator(denom, model)
+          ? `${denom} is not defined in the model; assumed to be unit scaling and dropped`
+          : `unit-scaling denominator ${denom} dropped; use d3-format compact scaling instead`,
       };
     }
   }
