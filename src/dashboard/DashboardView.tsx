@@ -160,6 +160,7 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
                     description={panel.description}
                     kind={panel.kind}
                     span={span}
+                    resetKey={rowsShown}
                   >
                     {panel.renderer === 'table' && rowsShown.length === 0 ? (
                       noRows

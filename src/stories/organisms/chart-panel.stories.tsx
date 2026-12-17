@@ -204,10 +204,15 @@ const failing = (title: string, patch: Record<string, unknown>): ChartPanelSpec 
   spec: { mark: 'line', encoding: weeklyEncoding, ...patch },
 });
 
-const failed = (panel: HTMLElement) =>
-  waitFor(() => expect(within(panel).getByText('This panel failed to render')).toBeVisible(), {
-    timeout: 15_000,
-  });
+/** The panel shows the error state, with `message` (the first error) as its description. */
+const failed = (panel: HTMLElement, message: string | RegExp) =>
+  waitFor(
+    () => {
+      expect(within(panel).getByText('This panel failed to render')).toBeVisible();
+      expect(within(panel).getByText(message)).toBeVisible();
+    },
+    { timeout: 15_000 },
+  );
 
 /** A tooltip format d3 rejects passes validation; only its own panel fails, its sibling draws. */
 export const InvalidFormat = meta.story({
@@ -220,7 +225,9 @@ export const InvalidFormat = meta.story({
           panel={failing('Broken tooltip', {
             encoding: {
               ...weeklyEncoding,
-              tooltip: [{ field: 'revenue', type: 'quantitative', aggregate: 'sum', format: 'abc' }],
+              tooltip: [
+                { field: 'revenue', type: 'quantitative', aggregate: 'sum', format: 'abc' },
+              ],
             },
           })}
           dataset={salesDataset}
@@ -231,12 +238,15 @@ export const InvalidFormat = meta.story({
     </>
   ),
   play: async ({ canvasElement }) => {
-    await failed(within(canvasElement).getByTestId('panel-broken'));
+    await failed(within(canvasElement).getByTestId('panel-broken'), /invalid format: abc/);
     await drawn({ canvasElement: within(canvasElement).getByTestId('panel-vega-lite') });
   },
 });
 
-/** A Vega runtime error shows the error state, never a blank plot with a confident summary. */
+/**
+ * A Vega runtime error shows the error state, never a blank plot with a confident summary. The
+ * valid tooltip format lets the summary succeed, so only Vega's own error can fail the panel.
+ */
 export const RuntimeError = meta.story({
   render: () => (
     <PanelCell>
@@ -246,7 +256,15 @@ export const RuntimeError = meta.story({
         panel={failing('Broken axis', {
           encoding: {
             ...weeklyEncoding,
-            y: { field: 'revenue', type: 'quantitative', aggregate: 'sum', axis: { format: 'abc' } },
+            y: {
+              field: 'revenue',
+              type: 'quantitative',
+              aggregate: 'sum',
+              axis: { format: 'abc' },
+            },
+            tooltip: [
+              { field: 'revenue', type: 'quantitative', aggregate: 'sum', format: '$,.0f' },
+            ],
           },
         })}
         dataset={salesDataset}
@@ -255,7 +273,7 @@ export const RuntimeError = meta.story({
     </PanelCell>
   ),
   play: async ({ canvasElement }) => {
-    await failed(canvasElement);
+    await failed(canvasElement, /invalid format: abc/);
     await expect(canvasElement.querySelector('[id$="-summary"]')).toBeNull();
   },
 });
@@ -289,7 +307,7 @@ function Recovering() {
 export const Recovers = meta.story({
   render: () => <Recovering />,
   play: async ({ canvasElement }) => {
-    await failed(canvasElement);
+    await failed(canvasElement, /reading 'value'/);
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Drop North' }));
     await drawn({ canvasElement });
   },

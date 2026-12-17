@@ -67,7 +67,7 @@ for navigation cards (Gate 3 deprecation 1 → [nav-card](nav-card.md)) or for n
 
 ## Props and variants
 
-`PanelFrameProps { id, title, description?, kind, span, busy?, actions?, children }`. Today inlined in
+`PanelFrameProps { id, title, description?, kind, span, busy?, actions?, children, resetKey? }`. Today inlined in
 `DashboardView` (markup) and `PanelErrorBoundary` (failure). No variants.
 
 ## States

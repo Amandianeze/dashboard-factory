@@ -87,10 +87,13 @@ export function VegaView({
         if (cancelled) return;
         const drawn = brushName ? withBrushRange(spec, brushName, brushRef.current?.range) : spec;
         // Vega logs dataflow and encode errors and still resolves, which leaves a blank chart:
-        // surface each one as this panel's error instead.
+        // surface the first one as this panel's error (later ones are its knock-on effects).
+        let failed: string | undefined;
         const logger = vega.logger(vega.Warn, undefined, (method, level, args) => {
           console[method](level, ...args);
-          if (method === 'error' && !cancelled) setError(String(args[0]));
+          if (method !== 'error' || cancelled || failed) return;
+          failed = String(args[0]);
+          setError(failed);
         });
         const result = await embed(el, drawn, {
           actions: false,
@@ -98,7 +101,8 @@ export function VegaView({
           logger,
           ...(brushName && { patch: (vg) => hideBrushMarks(vg, brushName) }),
         });
-        if (cancelled) result.finalize();
+        // A failed view drew nothing worth reading, sizing or brushing.
+        if (cancelled || failed) result.finalize();
         else {
           finalize = result.finalize;
           view = result.view;
