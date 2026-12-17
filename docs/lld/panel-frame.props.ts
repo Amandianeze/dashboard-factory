@@ -22,4 +22,6 @@ export interface PanelFrameProps {
   actions?: ReactNode;
   /** The panel body; wrapped in an error boundary that renders EmptyState `error`. */
   children: ReactNode;
+  /** A new value clears a caught error and renders the body again: pass the panel's rows. */
+  resetKey?: unknown;
 }

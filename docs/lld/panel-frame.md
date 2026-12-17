@@ -74,8 +74,8 @@ for navigation cards (Gate 3 deprecation 1 → [nav-card](nav-card.md)) or for n
 
 - **Default:** surface with a hairline border.
 - **Loading:** `busy` sets `aria-busy="true"`; the body holds a [skeleton](skeleton.md).
-- **Error:** the boundary prints "Panel failed to render: …" in `panel.status.error`
-  (→ empty-state `error` with a Retry).
+- **Error:** the boundary renders empty-state `error` ("This panel failed to render" and the
+  message). A new `resetKey` (the panel's rows) clears it, so a filter or data update retries.
 - **Description:** today `title=` on the h2, mouse-only (Gate 3 deprecation 3 → Tooltip on a button holding an [icon](icon.md) `Info`).
 - Hover, focus, disabled: n/a.
 

@@ -8,6 +8,7 @@ import { brushRange, hideBrushMarks, withBrushRange } from './vegaLiteSpec';
 const load = () =>
   Promise.all([import('vega-embed'), import('./vegaChartData')]).then(([embed, reader]) => ({
     embed: embed.default,
+    vega: embed.vega,
     read: reader.vegaChartData,
   }));
 let loading: ReturnType<typeof load> | undefined;
@@ -82,19 +83,25 @@ export function VegaView({
       window.addEventListener('pointercancel', onUp);
     }
     loadVega()
-      .then(async ({ embed, read }) => {
+      .then(async ({ embed, vega, read }) => {
         if (cancelled) return;
         const drawn = brushName ? withBrushRange(spec, brushName, brushRef.current?.range) : spec;
+        // Vega logs dataflow and encode errors and still resolves, which leaves a blank chart:
+        // surface each one as this panel's error instead.
+        const logger = vega.logger(vega.Warn, undefined, (method, level, args) => {
+          console[method](level, ...args);
+          if (method === 'error' && !cancelled) setError(String(args[0]));
+        });
         const result = await embed(el, drawn, {
           actions: false,
           renderer: 'svg',
+          logger,
           ...(brushName && { patch: (vg) => hideBrushMarks(vg, brushName) }),
         });
         if (cancelled) result.finalize();
         else {
           finalize = result.finalize;
           view = result.view;
-          setError(undefined);
           onData?.(read(spec, result.vgSpec, (name) => result.view.data(name)));
           const svg = el.querySelector('svg')?.getBoundingClientRect();
           if (svg) onRendered?.({ width: svg.width, height: svg.height });

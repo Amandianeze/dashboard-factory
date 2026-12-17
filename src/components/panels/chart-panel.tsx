@@ -16,14 +16,6 @@ export type { ChartPanelProps };
 
 export function ChartPanel({ id, span, panel, dataset, rows, brush, empty }: ChartPanelProps) {
   const [showTable, setShowTable] = useState(false);
-  // undefined until the engine draws; null when what it drew can't be read.
-  const [drawn, setDrawn] = useState<ChartData | null>();
-
-  const data = useMemo(
-    () => (drawn === null ? sourceData(rows, dataset?.fields ?? {}) : drawn),
-    [drawn, rows, dataset],
-  );
-  const summary = useMemo(() => data && summarize(data), [data]);
   const hasRows = rows.length > 0;
 
   const toggle = hasRows && (
@@ -48,39 +40,70 @@ export function ChartPanel({ id, span, panel, dataset, rows, brush, empty }: Cha
       kind={panel.kind}
       span={span}
       actions={toggle}
+      resetKey={rows}
     >
       {hasRows ? (
-        <>
-          {/* Stays mounted and sized under the table, so the rows follow filters and resizes. */}
-          <div
-            role="img"
-            aria-labelledby={`panel-${id}-title`}
-            aria-describedby={summary ? `panel-${id}-summary` : undefined}
-            className={cn('chart-fill', showTable && 'invisible')}
-          >
-            <PanelRenderer
-              panel={panel}
-              dataset={dataset}
-              rows={rows}
-              onData={setDrawn}
-              brush={brush}
-            />
-          </div>
-          {summary && (
-            <p id={`panel-${id}-summary`} hidden>
-              {panel.description ? `${panel.description} ` : ''}
-              {summary}
-            </p>
-          )}
-          {showTable && data && (
-            <div className="chart-fill">
-              <DataTable columns={data.columns} rows={data.rows} caption={panel.title} />
-            </div>
-          )}
-        </>
+        <ChartBody
+          id={id}
+          panel={panel}
+          dataset={dataset}
+          rows={rows}
+          brush={brush}
+          showTable={showTable}
+        />
       ) : (
         (empty ?? <EmptyState variant="empty" title="No data yet" />)
       )}
     </PanelFrame>
+  );
+}
+
+/** The chart and its text alternative, inside the frame's error boundary: either can throw. */
+function ChartBody({
+  id,
+  panel,
+  dataset,
+  rows,
+  brush,
+  showTable,
+}: Pick<ChartPanelProps, 'id' | 'panel' | 'dataset' | 'rows' | 'brush'> & { showTable: boolean }) {
+  // undefined until the engine draws; null when what it drew can't be read.
+  const [drawn, setDrawn] = useState<ChartData | null>();
+
+  const data = useMemo(
+    () => (drawn === null ? sourceData(rows, dataset?.fields ?? {}) : drawn),
+    [drawn, rows, dataset],
+  );
+  const summary = useMemo(() => data && summarize(data), [data]);
+
+  return (
+    <>
+      {/* Stays mounted and sized under the table, so the rows follow filters and resizes. */}
+      <div
+        role="img"
+        aria-labelledby={`panel-${id}-title`}
+        aria-describedby={summary ? `panel-${id}-summary` : undefined}
+        className={cn('chart-fill', showTable && 'invisible')}
+      >
+        <PanelRenderer
+          panel={panel}
+          dataset={dataset}
+          rows={rows}
+          onData={setDrawn}
+          brush={brush}
+        />
+      </div>
+      {summary && (
+        <p id={`panel-${id}-summary`} hidden>
+          {panel.description ? `${panel.description} ` : ''}
+          {summary}
+        </p>
+      )}
+      {showTable && data && (
+        <div className="chart-fill">
+          <DataTable columns={data.columns} rows={data.rows} caption={panel.title} />
+        </div>
+      )}
+    </>
   );
 }
