@@ -21,6 +21,7 @@ export function PanelFrame({
   busy,
   actions,
   children,
+  resetKey,
 }: PanelFrameProps) {
   return (
     <section
@@ -49,7 +50,7 @@ export function PanelFrame({
         {actions}
       </div>
       <div className="panel-body">
-        <PanelErrorBoundary>{children}</PanelErrorBoundary>
+        <PanelErrorBoundary resetKey={resetKey}>{children}</PanelErrorBoundary>
       </div>
     </section>
   );
