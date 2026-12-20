@@ -199,7 +199,7 @@ function formatOf(uses: Encoded[]): string {
 export function vegaChartData(
   spec: unknown,
   compiled: unknown,
-  data: (name: string) => Row[],
+  data: (name: string) => Row[] | null,
 ): ChartData | null {
   if (!isObject(compiled) || !Array.isArray(compiled.data)) return null;
   const encoded = encodedFields(spec);
@@ -209,7 +209,7 @@ export function vegaChartData(
   let best: { keys: string[]; rows: Row[] } | undefined;
   for (const name of new Set(drawnDatasets(compiled.marks))) {
     if (!roots.has(name)) continue;
-    const rows = data(name);
+    const rows = data(name) ?? []; // null when a runtime error stopped the dataflow
     const sample = rows[0];
     if (!sample) continue;
     const keys = encoded.map((e) => outputKey(e.def, sample));

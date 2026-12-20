@@ -93,7 +93,7 @@ brushed periods once per drag.
 - **Loading:** engines load lazily; the cell is blank until the chunk arrives (→ Skeleton `chart`).
 - **Empty:** EmptyState `empty` or `filtered` in place of the chart; no Table toggle.
 - **Table:** the chart stays mounted, invisible, under the table so both follow filters.
-- **Error:** frame error boundary; Vega compile errors surface there.
+- **Error:** frame error boundary, which also holds the summary and table; Vega compile and runtime errors surface there.
 - **Overflow:** legends wrap; heatmap keys sit beside the plot (Gate 2, decision 1).
 - Hover: engine tooltips. They are mouse-only; the table carries the same values for keyboards.
 - **Brushable** (interaction source): a crosshair cursor over the plot; drag along x to select.

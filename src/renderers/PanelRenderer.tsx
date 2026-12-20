@@ -53,18 +53,28 @@ export function PanelRenderer({
   }
 }
 
-/** Isolates failures so one broken panel never takes down the dashboard. */
-export class PanelErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
+/**
+ * Isolates failures so one broken panel never takes down the dashboard. A new `resetKey` (the
+ * panel's rows) clears the error, so a filter or data update draws the panel again.
+ */
+export class PanelErrorBoundary extends Component<
+  { children: ReactNode; resetKey?: unknown; title?: string },
+  { error?: Error }
+> {
   state: { error?: Error } = {};
   static getDerivedStateFromError(error: Error) {
     return { error };
+  }
+  componentDidUpdate(prev: { resetKey?: unknown }) {
+    if (this.state.error && prev.resetKey !== this.props.resetKey)
+      this.setState({ error: undefined });
   }
   render() {
     if (this.state.error)
       return (
         <EmptyState
           variant="error"
-          title="This panel failed to render"
+          title={this.props.title ?? 'This panel failed to render'}
           description={this.state.error.message}
         />
       );

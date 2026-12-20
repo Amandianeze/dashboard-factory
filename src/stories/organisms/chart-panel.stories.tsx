@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import preview from '../../../.storybook/preview';
 import type { ChartPanelSpec } from '../../../docs/lld/chart-panel.props';
 import { ChartPanel } from '../../components/panels/chart-panel';
+import { Button } from '../../components/ui/button';
 import { EmptyState } from '../../components/ui/empty-state';
 import { formatInterval, type IntervalFilter, type IntervalValue } from '../../data/transforms';
 import { PanelCell, salesDataset, salesRows } from '../fixtures';
@@ -149,18 +150,16 @@ const weeks: IntervalFilter = {
   dataset: 'sales',
   appliesTo: [],
 };
+const weeklyEncoding = {
+  x: { field: 'date', timeUnit: 'utcyearweek', type: 'temporal', title: null },
+  y: { field: 'revenue', type: 'quantitative', aggregate: 'sum', title: 'Revenue' },
+  color: { field: 'region', type: 'nominal', title: null },
+} as const;
 const weekly: ChartPanelSpec = {
   ...base,
   title: 'Weekly revenue by region',
   renderer: 'vega-lite',
-  spec: {
-    mark: 'line',
-    encoding: {
-      x: { field: 'date', timeUnit: 'utcyearweek', type: 'temporal', title: null },
-      y: { field: 'revenue', type: 'quantitative', aggregate: 'sum', title: 'Revenue' },
-      color: { field: 'region', type: 'nominal', title: null },
-    },
-  },
+  spec: { mark: 'line', encoding: weeklyEncoding },
 };
 
 function Brushable({ initial }: { initial?: IntervalValue }) {
@@ -194,5 +193,122 @@ export const Brushed = meta.story({
 
     await userEvent.dblClick(svg);
     await waitFor(() => expect(range).toHaveTextContent('All weeks'));
+  },
+});
+
+/** A line chart of `revenue`, with `patch` merged into its Vega-Lite spec. */
+const failing = (title: string, patch: Record<string, unknown>): ChartPanelSpec => ({
+  ...base,
+  title,
+  renderer: 'vega-lite',
+  spec: { mark: 'line', encoding: weeklyEncoding, ...patch },
+});
+
+/** The panel shows the error state, with `message` (the first error) as its description. */
+const failed = (panel: HTMLElement, message: string | RegExp) =>
+  waitFor(
+    () => {
+      expect(within(panel).getByText('This panel failed to render')).toBeVisible();
+      expect(within(panel).getByText(message)).toBeVisible();
+    },
+    { timeout: 15_000 },
+  );
+
+/** A tooltip format d3 rejects passes validation; only its own panel fails, its sibling draws. */
+export const InvalidFormat = meta.story({
+  render: () => (
+    <>
+      <PanelCell>
+        <ChartPanel
+          id="broken"
+          span={12}
+          panel={failing('Broken tooltip', {
+            encoding: {
+              ...weeklyEncoding,
+              tooltip: [
+                { field: 'revenue', type: 'quantitative', aggregate: 'sum', format: 'abc' },
+              ],
+            },
+          })}
+          dataset={salesDataset}
+          rows={salesRows}
+        />
+      </PanelCell>
+      <Chart panel={panels.vegaLite!} />
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    await failed(within(canvasElement).getByTestId('panel-broken'), /invalid format: abc/);
+    await drawn({ canvasElement: within(canvasElement).getByTestId('panel-vega-lite') });
+  },
+});
+
+/**
+ * A Vega runtime error shows the error state, never a blank plot with a confident summary. The
+ * valid tooltip format lets the summary succeed, so only Vega's own error can fail the panel.
+ */
+export const RuntimeError = meta.story({
+  render: () => (
+    <PanelCell>
+      <ChartPanel
+        id="runtime"
+        span={12}
+        panel={failing('Broken axis', {
+          encoding: {
+            ...weeklyEncoding,
+            y: {
+              field: 'revenue',
+              type: 'quantitative',
+              aggregate: 'sum',
+              axis: { format: 'abc' },
+            },
+            tooltip: [
+              { field: 'revenue', type: 'quantitative', aggregate: 'sum', format: '$,.0f' },
+            ],
+          },
+        })}
+        dataset={salesDataset}
+        rows={salesRows}
+      />
+    </PanelCell>
+  ),
+  play: async ({ canvasElement }) => {
+    await failed(canvasElement, /invalid format: abc/);
+    await expect(canvasElement.querySelector('[id$="-summary"]')).toBeNull();
+  },
+});
+
+/** Fails on North rows only: a failed panel draws again once its rows change, with no reload. */
+function Recovering() {
+  const [rows, setRows] = useState(salesRows);
+  return (
+    <PanelCell>
+      <ChartPanel
+        id="recovering"
+        span={12}
+        panel={failing('Fails on North', {
+          transform: [
+            {
+              calculate: "datum.region === 'North' ? datum.meta.value : datum.revenue",
+              as: 'revenue',
+            },
+          ],
+        })}
+        dataset={salesDataset}
+        rows={rows}
+      />
+      <Button onClick={() => setRows(salesRows.filter((r) => r.region !== 'North'))}>
+        Drop North
+      </Button>
+    </PanelCell>
+  );
+}
+
+export const Recovers = meta.story({
+  render: () => <Recovering />,
+  play: async ({ canvasElement }) => {
+    await failed(canvasElement, /reading 'value'/);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Drop North' }));
+    await drawn({ canvasElement });
   },
 });
