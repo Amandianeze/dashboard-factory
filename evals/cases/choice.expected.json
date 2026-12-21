@@ -1,0 +1,8 @@
+{
+  "findings": [
+    "choice.pie-slices@pie",
+    "choice.dual-axis@dual",
+    "choice.bar-zero@zero",
+    "choice.sorted-bars@unsorted"
+  ]
+}

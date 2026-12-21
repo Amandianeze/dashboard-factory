@@ -1,0 +1,11 @@
+{
+  "findings": [
+    "layout.kpis-first@k1",
+    "layout.kpis-first@k2",
+    "layout.kpis-first@k3",
+    "layout.kpis-first@k4",
+    "layout.kpi-row-max@dashboard",
+    "layout.panel-count@dashboard",
+    "filters.applies-to-all@d"
+  ]
+}

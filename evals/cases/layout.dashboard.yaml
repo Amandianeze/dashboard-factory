@@ -1,0 +1,119 @@
+# yaml-language-server: $schema=../../dashboards/dashboard.schema.json
+# Golden case: KPIs below a chart, 4 KPIs in a row, 9 panels, and a filter that leaves out `d`.
+version: 1
+id: layout
+title: Layout and filter rules
+datasets:
+  sales:
+    source: fixture
+    path: sales_daily.json
+    fields:
+      date: temporal
+      region: nominal
+      revenue: quantitative
+filters:
+  - id: region
+    label: Region
+    type: multiselect
+    dataset: sales
+    field: region
+    appliesTo: [trend, k1, k2, k3, k4, a, b, c]
+layout:
+  rows:
+    - cells:
+        - { panel: trend, span: 12 }
+    - height: 132
+      cells:
+        - { panel: k1, span: 3 }
+        - { panel: k2, span: 3 }
+        - { panel: k3, span: 3 }
+        - { panel: k4, span: 3 }
+    - cells:
+        - { panel: a, span: 6 }
+        - { panel: b, span: 6 }
+    - cells:
+        - { panel: c, span: 6 }
+        - { panel: d, span: 6 }
+panels:
+  k1:
+    title: Revenue k1
+    dataset: sales
+    kind: kpi-card
+    renderer: kpi
+    field: revenue
+    aggregate: sum
+    format: '$,.0f'
+  k2:
+    title: Revenue k2
+    dataset: sales
+    kind: kpi-card
+    renderer: kpi
+    field: revenue
+    aggregate: sum
+    format: '$,.0f'
+  k3:
+    title: Revenue k3
+    dataset: sales
+    kind: kpi-card
+    renderer: kpi
+    field: revenue
+    aggregate: sum
+    format: '$,.0f'
+  k4:
+    title: Revenue k4
+    dataset: sales
+    kind: kpi-card
+    renderer: kpi
+    field: revenue
+    aggregate: sum
+    format: '$,.0f'
+  trend:
+    title: Weekly revenue trend
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: line
+      encoding:
+        x: { field: date, timeUnit: utcyearweek, type: temporal }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+  a:
+    title: Weekly revenue a
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: line
+      encoding:
+        x: { field: date, timeUnit: utcyearweek, type: temporal }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+  b:
+    title: Weekly revenue b
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: line
+      encoding:
+        x: { field: date, timeUnit: utcyearweek, type: temporal }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+  c:
+    title: Weekly revenue c
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: line
+      encoding:
+        x: { field: date, timeUnit: utcyearweek, type: temporal }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+  d:
+    title: Weekly revenue d
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: line
+      encoding:
+        x: { field: date, timeUnit: utcyearweek, type: temporal }
+        y: { field: revenue, aggregate: sum, type: quantitative }

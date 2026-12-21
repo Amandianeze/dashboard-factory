@@ -5,12 +5,13 @@ rules are in `CLAUDE.md` and `DESIGN.md`.
 
 ## Commands
 
-| Command                         | What it does                                                    |
-| ------------------------------- | --------------------------------------------------------------- |
-| `pnpm run dev`                  | Vite dev server on http://localhost:5173                        |
-| `pnpm run verify`               | Typecheck, lint, tokens, specs, unit and story tests ("done")   |
-| `pnpm run test:e2e`             | Build, render every dashboard in Chromium, panel screenshots    |
-| `pnpm run spec:validate [file]` | Schema, cross-references, catalog props, fixture fields, checks |
+| Command                           | What it does                                                        |
+| --------------------------------- | ------------------------------------------------------------------- |
+| `pnpm run dev`                    | Vite dev server on http://localhost:5173                            |
+| `pnpm run verify`                 | Typecheck, lint, tokens, specs, unit and story tests ("done")       |
+| `pnpm run test:e2e`               | Build, render every dashboard in Chromium, panel screenshots        |
+| `pnpm run spec:validate [file]`   | Schema, cross-references, catalog props, fixture fields, checks     |
+| `pnpm run eval [spec \| run-dir]` | Rubric grader: golden cases in `evals/` (in verify), or grade specs |
 
 Secrets: run commands that need secrets as `op run --env-file=<file> -- <command>`. Never print,
 log or commit a secret.
@@ -19,7 +20,6 @@ log or commit a secret.
 
 These do not exist yet. Do not run them or refer to them as available:
 
-- `pnpm run eval`
 - `verify-<app>`
 - council
 

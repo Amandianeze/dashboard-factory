@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=../../dashboards/dashboard.schema.json
+# Golden case: each panel but `clean` breaks one encoding.*, text.* or tokens.* rule.
+version: 1
+id: encoding-text
+title: Encoding, text and token rules
+datasets:
+  sales:
+    source: fixture
+    path: sales_daily.json
+    fields:
+      date: temporal
+      region: nominal
+      revenue: quantitative
+layout:
+  rows:
+    - cells:
+        - { panel: series, span: 6 }
+        - { panel: local_time, span: 6 }
+    - cells:
+        - { panel: tip, span: 6 }
+        - { panel: generic, span: 6 }
+    - cells:
+        - { panel: themed, span: 6 }
+        - { panel: clean, span: 6 }
+panels:
+  series:
+    title: Revenue by day
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: line
+      encoding:
+        x: { field: date, timeUnit: utcyearweek, type: temporal }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+        color: { field: date, type: nominal }
+  local_time:
+    title: Weekly revenue
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: line
+      encoding:
+        x: { field: date, timeUnit: yearweek, type: temporal }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+  tip:
+    title: Weekly revenue
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: line
+      encoding:
+        x: { field: date, timeUnit: utcyearweek, type: temporal }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+        tooltip:
+          - { field: revenue, aggregate: sum, type: quantitative }
+  generic:
+    title: Revenue chart
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: line
+      encoding:
+        x: { field: date, timeUnit: utcyearweek, type: temporal }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+  themed:
+    title: Weekly revenue
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: line
+      encoding:
+        x: { field: date, timeUnit: utcyearweek, type: temporal }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+      config:
+        font: Georgia
+  clean:
+    title: Weekly revenue by region
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: line
+      encoding:
+        x: { field: date, timeUnit: utcyearweek, type: temporal }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+        color: { field: region, type: nominal }
+        tooltip:
+          - { field: region, type: nominal }
+          - { field: revenue, aggregate: sum, type: quantitative, format: '$,.0f' }
