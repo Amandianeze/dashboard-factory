@@ -28,7 +28,7 @@ slicer, and layout choice — including what was approximated or skipped.
   the importer joins tables along TMDL relationships to emit real denormalized fixture rows; when
   omitted, it generates deterministic seeded fixture rows from TMDL column types.
 - **Deterministic outputs validated by the existing pipeline:** Every generated spec passes
-  `npm run spec:validate` and `npm run verify` with zero manual edits required to compile.
+  `pnpm run spec:validate` and `pnpm run verify` with zero manual edits required to compile.
 
 ### Non-goals (v1)
 
@@ -49,7 +49,7 @@ Layout Repository.pbix`) are out of v1 scope unless converted to PBIR v2.0.0 fir
 ## 2. CLI contract and outputs
 
 ```bash
-npm run import:powerbi -- <path-to-.pbip> \
+pnpm run import:powerbi <path-to-.pbip> \
   [--page "<displayName-or-id>"] \
   [--id <dashboard-id>] \
   [--csv-dir <path-to-exported-csvs>] \
@@ -107,7 +107,7 @@ Pure TypeScript modules under `scripts/powerbi/`, with no browser/React dependen
 
 ```
 scripts/powerbi/
-├── cli.ts              # CLI entrypoint (`npm run import:powerbi`)
+├── cli.ts              # CLI entrypoint (`pnpm run import:powerbi`)
 ├── types.ts            # Internal IR types (PBIP, PBIR, TMDL, ImportReport)
 ├── read-pbip.ts        # Resolve .pbip -> .Report (PBIR v2.0.0) & .SemanticModel (TMDL)
 ├── parse-tmdl.ts       # Parse model.tmdl, relationships.tmdl, tables/*.tmdl
@@ -376,7 +376,7 @@ single-page PBIP slices** under `tests/fixtures/powerbi/<fixture-id>/` containin
    - Assert `checkSpecFile()` (`scripts/lib/specs.ts`) returns **0 errors** (Zod schema, cross-refs,
      fixture field check, Vega-Lite compile, Flint `validateChart`).
 4. **Browser render smoke check:**
-   - Import one fixture dashboard into `dashboards/` (or verify via `npm run panel:render` /
+   - Import one fixture dashboard into `dashboards/` (or verify via `pnpm run panel:render` /
      Playwright) to confirm zero console errors and readable layout in light and dark themes.
 5. **Harness integration (Phase step 5, after CLI + tests are green):**
    - Add `.claude/skills/powerbi-import/SKILL.md` documenting workflow, flags, and post-import

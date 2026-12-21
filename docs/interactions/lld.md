@@ -86,7 +86,7 @@ export const InteractionSpec = z
 | The vega-lite source doesn't already declare `params`                                        | `panel "x" declares its own params; remove them or drop the interaction`        |
 | Every `appliesTo` panel exists, shares the dataset, and isn't the `source`                   | `panel "trend" is the source; a chart doesn't filter itself`                    |
 
-`npm run spec:schema` regenerates `dashboard.schema.json`. The `dashboard-spec` skill gets a short
+`pnpm run spec:schema` regenerates `dashboard.schema.json`. The `dashboard-spec` skill gets a short
 section on `interactions`.
 
 ---
@@ -210,7 +210,7 @@ appears in the filter bar as a range control:
 
 ## 7. Testing
 
-- **Unit** (`npm run verify`): schema rules in §2 (one failing fixture per rule), interval
+- **Unit** (`pnpm run verify`): schema rules in §2 (one failing fixture per rule), interval
   matching, time-unit truncation, engine value → interval mapping, the announcement text.
 - **Stories** (`test:stories`): the range control's play function types a range and checks
   `onChange`; axe passes.
@@ -224,7 +224,7 @@ appears in the filter bar as a range control:
 
 ## 8. Delivery
 
-Two PRs, each passing `npm run verify` and CI:
+Two PRs, each passing `pnpm run verify` and CI:
 
 1. **State and controls:** schema, validation, `FilterState` union, `applyFilters`, the announcement,
    the filter-bar range control and its story, plus `dashboard.schema.json`. Typing a range

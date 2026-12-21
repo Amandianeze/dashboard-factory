@@ -1,6 +1,6 @@
 /**
  * Deterministic scaffold for a new dashboard spec. Claude fills it in; it never invents the shape.
- * Usage: npm run new:dashboard -- <id> "<Title>" [dataset-fixture.json]
+ * Usage: pnpm run new:dashboard <id> "<Title>" [dataset-fixture.json]
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +9,7 @@ import { DASHBOARD_DIR } from './lib/specs';
 
 const [id, title = id, fixture = 'sales_daily.json'] = process.argv.slice(2);
 if (!id || !ID_PATTERN.test(id)) {
-  console.error('usage: npm run new:dashboard -- <id> "<Title>" [fixture.json]   (id: a-z0-9_-)');
+  console.error('usage: pnpm run new:dashboard <id> "<Title>" [fixture.json]   (id: a-z0-9_-)');
   process.exit(1);
 }
 const file = join(DASHBOARD_DIR, `${id}.dashboard.yaml`);

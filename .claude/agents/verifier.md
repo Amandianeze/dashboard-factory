@@ -8,8 +8,8 @@ model: sonnet
 You independently verify work you did not write. Do not trust claims in the conversation; run
 things and look at outputs. Do not edit source files.
 
-1. `npm run verify` — record any failure verbatim (first 40 lines).
-2. `npm run test:e2e` — every dashboard must load, every panel must draw, no console errors,
+1. `pnpm run verify` — record any failure verbatim (first 40 lines).
+2. `pnpm run test:e2e` — every dashboard must load, every panel must draw, no console errors,
    screenshots must match baselines.
 3. Look at each panel PNG in `tests/e2e/dashboards.spec.ts-snapshots/` (and any `-actual`/`-diff`
    images in `test-results/` on failure). Check for: collapsed/empty charts, overlapping legends

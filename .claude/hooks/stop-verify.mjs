@@ -31,8 +31,8 @@ const status = run('git', [
 ]);
 if (status.ok && status.output === '') process.exit(0);
 
-const verify = run('npm', ['run', '-s', 'verify']);
+const verify = run('pnpm', ['run', '--silent', 'verify']);
 if (!verify.ok)
   block(
-    `\`npm run verify\` is failing, so the task is not done yet. Fix the cause (do not weaken tests or the schema to make it pass):\n\n${tail(verify.output, 60)}`,
+    `\`pnpm run verify\` is failing, so the task is not done yet. Fix the cause (do not weaken tests or the schema to make it pass):\n\n${tail(verify.output, 60)}`,
   );

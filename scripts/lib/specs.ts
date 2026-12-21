@@ -27,7 +27,7 @@ export const listSpecFiles = () =>
 export function loadFixture(path: string, fixtureDir = FIXTURE_DIR): Row[] | string {
   const file = join(fixtureDir, path);
   if (!existsSync(file))
-    return `fixture public/data/${path} not found (run npm run data:fixtures?)`;
+    return `fixture public/data/${path} not found (run pnpm run data:fixtures?)`;
   const rows: unknown = JSON.parse(readFileSync(file, 'utf8'));
   return Array.isArray(rows) ? (rows as Row[]) : `fixture ${path} is not an array`;
 }

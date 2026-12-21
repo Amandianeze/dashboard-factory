@@ -29,7 +29,7 @@ Today every dashboard reads a static JSON fixture (`source: 'fixture'`) into bro
 
 1. **Tier 0 harness stabilization is complete** (`scripts/factory/lib.ts` telemetry, `profile-fixture.ts` / `render-panel.ts` headless tooling, model-pinning confound fixes, and ADR-002 benchmark fixtures).
 2. **`factory.yml` calibration runs and the ADR-002 revisit complete** (`docs/factory/phase-4.md` §9.4), so the harness and schema surface under test are not mutated mid-benchmark.
-3. **A formal Phase 3 package LLD gate is approved** (`docs/lld/gate-4.md` § Not done / deferred), adding package LLDs for the `format` module and semantic layer outside `docs/lld/` (e.g. `docs/format/lld.md`, `docs/semantic/lld.md`, following `docs/interactions/lld.md` and `docs/powerbi-importer/lld.md`) so `scripts/catalog/build.ts` and `npm run lld:check` (`scripts/lld/check.ts`) remain strictly clean and unaffected.
+3. **A formal Phase 3 package LLD gate is approved** (`docs/lld/gate-4.md` § Not done / deferred), adding package LLDs for the `format` module and semantic layer outside `docs/lld/` (e.g. `docs/format/lld.md`, `docs/semantic/lld.md`, following `docs/interactions/lld.md` and `docs/powerbi-importer/lld.md`) so `scripts/catalog/build.ts` and `pnpm run lld:check` (`scripts/lld/check.ts`) remain strictly clean and unaffected.
 4. **Zod 4 readiness check passes** (§4.5), ensuring schema extensions do not lock `zod-to-json-schema` into a brittle migration path.
 
 ---
@@ -136,7 +136,7 @@ export const SemanticMeasure = z
   .strict();
 ```
 
-**Backward compatibility:** Existing `DatasetCommon.semantics` and panel-level `D3FormatString` strings remain valid for at least two minor releases (per [ADR-005](../adr/ADR-005-versioning-and-contribution.md) lifecycle recorded in `docs/lld/gate-4.md`), with `npm run spec:validate` emitting non-breaking deprecation notices only after the `format` package LLD is approved.
+**Backward compatibility:** Existing `DatasetCommon.semantics` and panel-level `D3FormatString` strings remain valid for at least two minor releases (per [ADR-005](../adr/ADR-005-versioning-and-contribution.md) lifecycle recorded in `docs/lld/gate-4.md`), with `pnpm run spec:validate` emitting non-breaking deprecation notices only after the `format` package LLD is approved.
 
 ### 3.2 Period-over-period `KpiComparison` offsets (`docs/lld/gate-4.md`)
 
@@ -263,7 +263,7 @@ Line 55 of `scripts/lib/specs.ts` notes:
 if (ds.source !== 'fixture') continue; // api datasets are checked by contract tests (phase 3)
 ```
 
-Phase 3 fulfills that comment without requiring a live backend during `npm run verify`:
+Phase 3 fulfills that comment without requiring a live backend during `pnpm run verify`:
 
 1. **Offline contract fixture validation:** When a `source: 'api'` dataset declares `contractFixture` (stored under `tests/fixtures/api/` or `public/data/`), `checkSpecFile` validates `contractFixture` rows against `ds.fields`, `ds.semantics` / `ds.measures`, and compiles Vega-Lite / Flint panels against that sample just like `source: 'fixture'`.
 2. **Schema & endpoint contract tests (`tests/unit/api-datasets.test.ts`):**
@@ -283,7 +283,7 @@ Phase 3 adds a read-only **Metric Catalog MCP server** (`scripts/mcp/metrics.ts`
 | Tool          | `get_metric_definition`     | Returns exact field/measure ID, `FormatTokenRef`, `KpiCompareTo` defaults, valid grains (`day` \| `week` \| `month`), and Flint `semanticType` so agents never invent format strings or aggregates    |
 | Tool          | `validate_query_plan`       | Dry-runs a `DatasetQuery` against the semantic catalog (checking field existence, valid grain, and `sum`/`mean` quantitative constraints) before writing YAML                                         |
 
-Security & determinism rules: the MCP server is strictly read-only, reads only committed repository files (no live database credentials, no network calls), and has a `--check` build target (`npm run metrics:build -- --check`) mirroring `catalog:build -- --check`.
+Security & determinism rules: the MCP server is strictly read-only, reads only committed repository files (no live database credentials, no network calls), and has a `--check` build target (`pnpm run metrics:build --check`) mirroring `catalog:build -- --check`.
 
 ### 4.5 Zod 4 upgrade readiness
 
@@ -297,7 +297,7 @@ Before adding new Phase 3 unions (`FormatSpec`, `KpiCompareTo`, `SemanticMeasure
    - Replace deprecated `z.ZodIssueCode.custom` in `crossReferences` (`src/spec/schema.ts` line 304) and `formatZod` (`src/spec/validate.ts` line 9) via a small helper module when migrating.
 2. **JSON Schema generation (`scripts/export-schema.ts`):**
    - `zod-to-json-schema@3.25.2` targets Zod v3 internals; Zod 4 ships built-in `z.toJSONSchema()`.
-   - When upgrading `zod` to v4 (`zod/v4` or `zod@4.x`), swap `zodToJsonSchema` in `scripts/export-schema.ts` to `z.toJSONSchema(DashboardSpec, ...)` and diff `dashboards/dashboard.schema.json` to guarantee editor YAML autocomplete (`yaml-language-server`) and `npm run spec:schema -- --check` stay identical or strictly compatible.
+   - When upgrading `zod` to v4 (`zod/v4` or `zod@4.x`), swap `zodToJsonSchema` in `scripts/export-schema.ts` to `z.toJSONSchema(DashboardSpec, ...)` and diff `dashboards/dashboard.schema.json` to guarantee editor YAML autocomplete (`yaml-language-server`) and `pnpm run spec:schema --check` stay identical or strictly compatible.
 
 ---
 
@@ -305,12 +305,12 @@ Before adding new Phase 3 unions (`FormatSpec`, `KpiCompareTo`, `SemanticMeasure
 
 Once the §1 deferral gates are cleared, Phase 3 lands in four incremental, independently verifiable PRs:
 
-| Step   | Scope                                                                                                             | Primary files touched                                                                                                                                           | Gate / check                                              |
-| ------ | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| **3A** | Package LLDs for `format` and `semantic-layer` + `FormatTokenRef` resolution                                      | `docs/format/lld.md`, `docs/semantic/lld.md`, `src/spec/d3Format.ts`, `src/theme/generated/themes.ts` consumers                                                 | Package LLD gate + `npm run lld:check` + `npm run verify` |
-| **3B** | Semantic measures + `KpiCompareTo` period offsets + client `transforms.ts` parity                                 | `src/spec/schema.ts`, `docs/lld/kpi-value.props.ts`, `src/data/transforms.ts`, `src/renderers/{KpiCard,FlintChart,VegaLiteChart,PlotlyChart,vegaChartData}.ts*` | `npm run spec:schema` + unit & e2e invariance tests       |
-| **3C** | Typed `source: 'api'` contract (`DatasetQuery`, auth, LRU/TTL cache, abort, `contractFixture` in `spec:validate`) | `src/spec/schema.ts`, `src/data/useDatasets.ts`, `scripts/lib/specs.ts`, `tests/unit/api-datasets.test.ts`                                                      | Mock API contract suite + `npm run verify`                |
-| **3D** | Power BI complex DAX bridge + Metric Catalog MCP + Zod 4 migration                                                | `scripts/powerbi/parse-dax.ts`, `scripts/powerbi/map-visuals.ts`, `scripts/mcp/metrics.ts`, `.mcp.json`, `scripts/export-schema.ts`                             | Power BI golden tests + MCP smoke test + `npm run verify` |
+| Step   | Scope                                                                                                             | Primary files touched                                                                                                                                           | Gate / check                                                |
+| ------ | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **3A** | Package LLDs for `format` and `semantic-layer` + `FormatTokenRef` resolution                                      | `docs/format/lld.md`, `docs/semantic/lld.md`, `src/spec/d3Format.ts`, `src/theme/generated/themes.ts` consumers                                                 | Package LLD gate + `pnpm run lld:check` + `pnpm run verify` |
+| **3B** | Semantic measures + `KpiCompareTo` period offsets + client `transforms.ts` parity                                 | `src/spec/schema.ts`, `docs/lld/kpi-value.props.ts`, `src/data/transforms.ts`, `src/renderers/{KpiCard,FlintChart,VegaLiteChart,PlotlyChart,vegaChartData}.ts*` | `pnpm run spec:schema` + unit & e2e invariance tests        |
+| **3C** | Typed `source: 'api'` contract (`DatasetQuery`, auth, LRU/TTL cache, abort, `contractFixture` in `spec:validate`) | `src/spec/schema.ts`, `src/data/useDatasets.ts`, `scripts/lib/specs.ts`, `tests/unit/api-datasets.test.ts`                                                      | Mock API contract suite + `pnpm run verify`                 |
+| **3D** | Power BI complex DAX bridge + Metric Catalog MCP + Zod 4 migration                                                | `scripts/powerbi/parse-dax.ts`, `scripts/powerbi/map-visuals.ts`, `scripts/mcp/metrics.ts`, `.mcp.json`, `scripts/export-schema.ts`                             | Power BI golden tests + MCP smoke test + `pnpm run verify`  |
 
 ---
 
@@ -320,5 +320,5 @@ When Phase 3 steps 3A–3D are eventually built, acceptance requires:
 
 1. **Zero regressions on existing dashboards:** `revenue-overview` and `sp500-today` render byte-identical numbers, KPI deltas, and Playwright Linux screenshot baselines (`tests/e2e/interactions.spec.ts` and `dashboards.spec.ts`).
 2. **Transform parity:** Property/unit tests confirm `DatasetQuery` pushdown and client `transforms.ts` produce identical groups, aggregates, UTC Sunday-split weeks, and partial-period filtering.
-3. **LLD & catalog integrity:** `npm run lld:check`, `npm run catalog:build -- --check`, `npm run spec:schema -- --check`, `npm run spec:validate`, and `npm run verify` all pass with zero warnings.
+3. **LLD & catalog integrity:** `pnpm run lld:check`, `pnpm run catalog:build --check`, `pnpm run spec:schema --check`, `pnpm run spec:validate`, and `pnpm run verify` all pass with zero warnings.
 4. **Power BI bridge honesty:** Any DAX construct outside `simple`, `unit-scaled`, `RatioMeasureExpr`, or `PeriodOffsetExpr` continues to be logged verbatim in `docs/powerbi-importer/reports/<id>.import-report.md` and is never silently approximated.

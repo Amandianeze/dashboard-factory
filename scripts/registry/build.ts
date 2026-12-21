@@ -1,8 +1,8 @@
 /**
  * Registry build (ADR-004): catalog items → registry/registry.json → `shadcn build` → public/r/.
  *
- *   npm run registry:build            # write registry.json and build public/r with shadcn
- *   npm run registry:build -- --check # fail if registry.json is stale (verify; no shadcn run)
+ *   pnpm run registry:build            # write registry.json and build public/r with shadcn
+ *   pnpm run registry:build --check # fail if registry.json is stale (verify; no shadcn run)
  *
  * Every built catalog item becomes `@factory/<id>`. Its files are the transitive closure of its
  * entry modules' relative imports, installed under `factory/` with repo paths preserved, so the
@@ -181,7 +181,7 @@ async function main() {
   const current = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
   if (check) {
     if (current !== text) {
-      console.error(`✗ registry: ${REGISTRY_JSON} is stale; run \`npm run registry:build\``);
+      console.error(`✗ registry: ${REGISTRY_JSON} is stale; run \`pnpm run registry:build\``);
       process.exit(1);
     }
     console.log(`✓ registry: ${registry.items.length} items, registry.json up to date`);
@@ -190,7 +190,7 @@ async function main() {
   mkdirSync(dirname(path), { recursive: true });
   if (current !== text) writeFileSync(path, text);
   // shadcn inlines every file's content into public/r/<name>.json (one per item) plus registry.json.
-  execFileSync('npx', ['--no-install', 'shadcn', 'build', REGISTRY_JSON, '--output', 'public/r'], {
+  execFileSync('pnpm', ['exec', 'shadcn', 'build', REGISTRY_JSON, '--output', 'public/r'], {
     cwd: ROOT,
     stdio: 'inherit',
   });

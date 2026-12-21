@@ -3,7 +3,7 @@
  * samples row 0), this checks EVERY row against declared (or inferred) field types and reports
  * cardinality, nulls, ranges, negatives, label lengths, distinct values (<= 20), partial UTC
  * calendar periods, and row counts.
- * Usage: npm run data:profile [-- <dashboards/<id>.dashboard.yaml | public/data/<file>.json> ...]
+ * Usage: pnpm run data:profile [<dashboards/<id>.dashboard.yaml | public/data/<file>.json> ...]
  * Exit code 1 when any target is missing/invalid or any declared field is missing or mistyped.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -59,7 +59,7 @@ for (const arg of targets) {
     }
     const parsed = parseDashboardYaml(readFileSync(file, 'utf8'));
     if (!parsed.ok) {
-      console.error(`✗ ${rel}: spec invalid; run npm run spec:validate`);
+      console.error(`✗ ${rel}: spec invalid; run pnpm run spec:validate`);
       failed++;
       continue;
     }

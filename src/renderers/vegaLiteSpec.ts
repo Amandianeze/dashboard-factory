@@ -8,7 +8,7 @@ import type { ThemeName } from '../theme/generated/themes';
  * Build the full Vega-Lite spec for a panel: inject data, container sizing and the token theme.
  * `brush` names the interval selection the runtime adds when the panel is an interaction source
  * (docs/interactions/lld.md §4); its look comes from the theme's `selection.interval` config.
- * Shared by the runtime renderer and by `npm run spec:validate` (which compiles every panel).
+ * Shared by the runtime renderer and by `pnpm run spec:validate` (which compiles every panel).
  */
 export function buildVegaLiteSpec(
   panel: VegaLitePanel,

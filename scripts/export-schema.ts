@@ -1,6 +1,6 @@
 /**
  * Export the Zod spec schema as JSON Schema for editor autocomplete in YAML files
- * (yaml-language-server) and for any non-TS tooling. Usage: npm run spec:schema [-- --check]   (--check fails if stale; part of verify)
+ * (yaml-language-server) and for any non-TS tooling. Usage: pnpm run spec:schema [--check]   (--check fails if stale; part of verify)
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ const out = join(DASHBOARD_DIR, 'dashboard.schema.json');
 const text = JSON.stringify(schema, null, 2) + '\n';
 if (process.argv.includes('--check')) {
   if (readFileSync(out, 'utf8') !== text) {
-    console.error('✗ dashboards/dashboard.schema.json is stale; run `npm run spec:schema`');
+    console.error('✗ dashboards/dashboard.schema.json is stale; run `pnpm run spec:schema`');
     process.exit(1);
   }
   console.log('✓ dashboards/dashboard.schema.json up to date');

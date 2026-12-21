@@ -49,23 +49,23 @@ Known properties to preserve or consciously change:
 - `tools:` is the permission boundary. Read-only agents get `Read, Glob, Grep, Bash` and no
   Edit/Write; say in the prompt what they must not do.
 - Description = when to delegate to it. Make it specific and say what it returns.
-- Commands should name the agent and the exact npm commands, in order, ending in a verify step.
+- Commands should name the agent and the exact pnpm commands, in order, ending in a verify step.
 
 ## Changing a skill (`.claude/skills/*/SKILL.md`)
 
 - Frontmatter `description` must say what it covers and **when to load it**.
 - Keep it short; link to code (e.g. `RankedBars.tsx`) instead of pasting it.
-- Anything a script can do belongs in `scripts/` with an npm command; the skill explains when to run it.
+- Anything a script can do belongs in `scripts/` with a package script; the skill explains when to run it.
 - Error tables must quote real validator messages from `src/spec/schema.ts` / `validate.ts`.
 
 ## Settings (`.claude/settings.json`)
 
-Allowlist narrowly (`Bash(npm run:*)`, specific git reads, and normal `Bash(git push:*)` per
+Allowlist narrowly (`Bash(pnpm run:*)`, specific git reads, and normal `Bash(git push:*)` per
 owner preference). `deny` keeps force pushes (`git push --force`, `git push -f`), `.env*` reads,
-and `npm publish` off. New npm scripts are already covered by `npm run:*`.
+and `npm publish` / `pnpm publish` off. New package scripts are already covered by `pnpm run:*`.
 
 ## After any harness change
 
 1. Update the matching line in `CLAUDE.md` (Harness section) if a guarantee or list changed.
-2. Re-test the hook with a payload; run `npm run verify`.
+2. Re-test the hook with a payload; run `pnpm run verify`.
 3. Say what you changed and what you did not verify.

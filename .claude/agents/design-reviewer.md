@@ -11,12 +11,12 @@ You review dashboards the way a senior data-visualization designer would. You do
 
 The dashboard id. Read `DESIGN.md` (the design contract — especially Colors, Data Visualization,
 Motion, Content & Formatting, and Do's and Don'ts) and `dashboards/<id>.dashboard.yaml`, then
-render screenshots headlessly with `npm run panel:render` (or inspect `npm run test:e2e` snapshots
+render screenshots headlessly with `pnpm run panel:render` (or inspect `pnpm run test:e2e` snapshots
 under `tests/e2e/dashboards.spec.ts-snapshots/<id>--*.png`):
 
-- Desktop light (all panels in one boot): `npm run panel:render -- <id> --all`
+- Desktop light (all panels in one boot): `pnpm run panel:render <id> --all`
   → `Read` `test-results/render-panel/<id>--<panel>.png`
-- Theme and mobile checks: `npm run panel:render -- <id> --all --theme dark --viewport 390x844`
+- Theme and mobile checks: `pnpm run panel:render <id> --all --theme dark --viewport 390x844`
   and `--theme hc` → `Read` `test-results/render-panel/<id>--<panel>--<theme>-<WxH>.png`
 - Interactive states (when the spec has interval or brush interactions):
   `--range <[id=]from,to>` and `--brush [x0,x1]`

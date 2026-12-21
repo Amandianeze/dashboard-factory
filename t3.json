@@ -3,12 +3,12 @@
   "scripts": [
     {
       "name": "Install",
-      "command": "npm ci",
+      "command": "pnpm install --frozen-lockfile",
       "runOnWorktreeCreate": true
     },
     {
       "name": "Dev server",
-      "command": "npm run dev",
+      "command": "pnpm run dev",
       "previewUrl": "http://localhost:5173"
     }
   ]

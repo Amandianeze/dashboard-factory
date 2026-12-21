@@ -28,17 +28,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       # Same gates as verify for what gets published: catalog coverage and registry freshness.
-      - run: npm run lld:check
-      - run: npm run catalog:build -- --check
-      - run: npm run registry:build
+      - run: pnpm run lld:check
+      - run: pnpm run catalog:build --check
+      - run: pnpm run registry:build
       # Storybook copies public/ (fixtures and the freshly built public/r) into its output.
-      - run: npm run storybook:build
+      - run: pnpm run storybook:build
       # The catalog agents read (and MCP clients fetch) sits next to the registry: /catalog.json.
       - run: cp catalog.json storybook-static/catalog.json
       - uses: actions/configure-pages@v6

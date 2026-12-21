@@ -8,32 +8,32 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 
 ## Commands
 
-| Command                                    | What it does                                                                                |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `npm run dev`                              | Vite dev server (index lists every dashboard; `#/d/<id>` opens one)                         |
-| `npm run verify`                           | typecheck, lint, no-raw-values, tokens, specs, unit tests ("done")                          |
-| `npm run spec:validate [-- file]`          | Schema, cross-refs, catalog props, fixture fields, VL + Flint checks                        |
-| `npm run test:e2e`                         | Builds, renders every dashboard in Chromium, per-panel screenshots                          |
-| `npm run new:dashboard -- <id> "<Title>"`  | Scaffold a new spec (always use this; never start from a blank)                             |
-| `npm run import:powerbi -- <pbip>`         | Convert a Power BI `.pbip` (PBIR v2 + TMDL) page into a spec + import report                |
-| `npm run factory:run -- <brief>`           | Headless `/new-dashboard` run of `briefs/<id>.brief.md`, graded; evidence → `factory-runs/` |
-| `npm run factory:check` / `factory:report` | Validate briefs (in `verify`) / per-brief cost and per-renderer tables from runs            |
-| `npm run factory:collect`                  | Download past `factory.yml` dispatches' evidence to `factory-runs/collected/` (`gh`)        |
-| `npm run spec:schema`                      | Regenerate `dashboards/dashboard.schema.json` after schema changes                          |
-| `npm run catalog:build [-- --check]`       | LLD front matter → `catalog.json`, panel `kind` enum, taxonomy tables                       |
-| `npm run lld:check`                        | LLD front matter (tokens, files, ADRs) and template sections, all items                     |
-| `npm run registry:build [-- --check]`      | Catalog → `registry/registry.json` → `shadcn build` → `public/r/` (`@factory`)              |
-| `npm run storybook` / `storybook:build`    | Storybook 10 on :6006 (MCP at `/mcp`) / static build in `storybook-static/`                 |
-| `npm run test:stories`                     | Every story as a browser test: renders, play function, axe (in `verify`)                    |
-| `npm run data:fixtures`                    | Regenerate deterministic fixture data in `public/data/`                                     |
-| `npm run data:profile [-- spec\|json]`     | Check every fixture row against declared/inferred types, distincts, partial periods         |
-| `npm run panel:render -- <dash> [panels]`  | Render panels in Chromium (`--all`, `--theme`, `--viewport`, `--range`, `--brush`)          |
-| `npm run tokens:build [-- --check]`        | DTCG `tokens/` → `src/theme/generated/` (CSS vars, themes, engines)                         |
-| `npm run tokens:validate`                  | Contrast, CVD separability, ramps, references; writes contrast matrix                       |
-| `npm run lint:no-raw-values`               | Fail on colours/lengths outside `src/theme/` (`raw-ok:` to justify)                         |
-| `npm run design:build` / `design:check`    | DESIGN.md front matter from tokens / fresh + DTCG round-trip                                |
-| `npm run design:lint` / `design:diff`      | @google/design.md lint + section order / regressions vs `master`                            |
-| `npm run design:taste -- "Do …"`           | Add a reviewed rule to Do's and Don'ts on a taste/* branch, for a PR                        |
+| Command                                     | What it does                                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `pnpm run dev`                              | Vite dev server (index lists every dashboard; `#/d/<id>` opens one)                         |
+| `pnpm run verify`                           | typecheck, lint, no-raw-values, tokens, specs, unit tests ("done")                          |
+| `pnpm run spec:validate [file]`             | Schema, cross-refs, catalog props, fixture fields, VL + Flint checks                        |
+| `pnpm run test:e2e`                         | Builds, renders every dashboard in Chromium, per-panel screenshots                          |
+| `pnpm run new:dashboard <id> "<Title>"`     | Scaffold a new spec (always use this; never start from a blank)                             |
+| `pnpm run import:powerbi <pbip>`            | Convert a Power BI `.pbip` (PBIR v2 + TMDL) page into a spec + import report                |
+| `pnpm run factory:run <brief>`              | Headless `/new-dashboard` run of `briefs/<id>.brief.md`, graded; evidence → `factory-runs/` |
+| `pnpm run factory:check` / `factory:report` | Validate briefs (in `verify`) / per-brief cost and per-renderer tables from runs            |
+| `pnpm run factory:collect`                  | Download past `factory.yml` dispatches' evidence to `factory-runs/collected/` (`gh`)        |
+| `pnpm run spec:schema`                      | Regenerate `dashboards/dashboard.schema.json` after schema changes                          |
+| `pnpm run catalog:build [--check]`          | LLD front matter → `catalog.json`, panel `kind` enum, taxonomy tables                       |
+| `pnpm run lld:check`                        | LLD front matter (tokens, files, ADRs) and template sections, all items                     |
+| `pnpm run registry:build [--check]`         | Catalog → `registry/registry.json` → `shadcn build` → `public/r/` (`@factory`)              |
+| `pnpm run storybook` / `storybook:build`    | Storybook 10 on :6006 (MCP at `/mcp`) / static build in `storybook-static/`                 |
+| `pnpm run test:stories`                     | Every story as a browser test: renders, play function, axe (in `verify`)                    |
+| `pnpm run data:fixtures`                    | Regenerate deterministic fixture data in `public/data/`                                     |
+| `pnpm run data:profile [spec\|json]`        | Check every fixture row against declared/inferred types, distincts, partial periods         |
+| `pnpm run panel:render <dash> [panels]`     | Render panels in Chromium (`--all`, `--theme`, `--viewport`, `--range`, `--brush`)          |
+| `pnpm run tokens:build [--check]`           | DTCG `tokens/` → `src/theme/generated/` (CSS vars, themes, engines)                         |
+| `pnpm run tokens:validate`                  | Contrast, CVD separability, ramps, references; writes contrast matrix                       |
+| `pnpm run lint:no-raw-values`               | Fail on colours/lengths outside `src/theme/` (`raw-ok:` to justify)                         |
+| `pnpm run design:build` / `design:check`    | DESIGN.md front matter from tokens / fresh + DTCG round-trip                                |
+| `pnpm run design:lint` / `design:diff`      | @google/design.md lint + section order / regressions vs `master`                            |
+| `pnpm run design:taste "Do …"`              | Add a reviewed rule to Do's and Don'ts on a taste/* branch, for a PR                        |
 
 ## Architecture
 
@@ -77,8 +77,8 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 ## Rules
 
 - Read `DESIGN.md` before any UI or chart work; it is the design contract (values, rationale,
-  Do's and Don'ts). Its front matter is generated: change `tokens/`, then `npm run design:build`.
-  Do's and Don'ts change only via `npm run design:taste` and a PR (a hook blocks direct edits).
+  Do's and Don'ts). Its front matter is generated: change `tokens/`, then `pnpm run design:build`.
+  Do's and Don'ts change only via `pnpm run design:taste` and a PR (a hook blocks direct edits).
 - Look before you build: check `catalog.json` before creating any component or panel type. A
   panel's `kind` must be a built organism there; a new item needs an LLD and an approval gate.
 - Components style with Tailwind utilities that reference token variables only
@@ -101,15 +101,15 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   screenshot baselines, `dist/`).
   A hook blocks it and names the right command.
 - Never weaken a test, the schema, or a validation rule to make checks pass. Fix the cause.
-- No `eslint-disable` comments: `noInlineConfig` makes them inert and `npm run lint` fails on them. Fix the code.
-- A task is done when `npm run verify` passes. For visual changes also run `npm run test:e2e`
+- No `eslint-disable` comments: `noInlineConfig` makes them inert and `pnpm run lint` fails on them. Fix the code.
+- A task is done when `pnpm run verify` passes. For visual changes also run `pnpm run test:e2e`
   and look at the panel screenshots; update baselines only for intended changes.
 
 ## Harness
 
 - Hooks (`.claude/settings.json`): edits are formatted, linted, type-checked, LLD-checked and
   spec-validated immediately; finishing (and mutating subagents `spec-author` / `chart-builder`)
-  is blocked while `npm run verify` fails; generated paths are write-protected.
+  is blocked while `pnpm run verify` fails; generated paths are write-protected.
 - Subagents (`.claude/agents/`): `spec-author` (brief → spec), `chart-builder` (implements panels
   and D3 components), `design-reviewer` (chart choice, tokens, layout), `verifier` (runs everything,
   inspects screenshots, reports). `spec-author` and `verifier` pin `model: sonnet`; `chart-builder`
@@ -126,7 +126,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   `/verify`, `/catalog [need]`.
 - MCP (`.mcp.json`): Playwright (look at the running app), Context7 (current library docs),
   shadcn (search and add `@factory` registry items), Storybook (components and stories, needs
-  `npm run storybook`).
+  `pnpm run storybook`).
 
 ## Roadmap (not built yet)
 

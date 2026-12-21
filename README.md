@@ -6,15 +6,15 @@ by Claude Code. Phase 1 of the harness/software-factory design.
 ## Quick start
 
 ```bash
-npm install
-npx playwright install chromium   # once, for browser render tests
-npm run dev                        # http://localhost:5173 → open "Revenue overview"
-npm run verify                     # typecheck + lint + spec validation + unit tests
-npm run test:e2e                   # build, render every dashboard, per-panel screenshot diffs
+pnpm install
+pnpm exec playwright install chromium   # once, for browser render tests
+pnpm run dev                            # http://localhost:5173 → open "Revenue overview"
+pnpm run verify                         # typecheck + lint + spec validation + unit tests
+pnpm run test:e2e                       # build, render every dashboard, per-panel screenshot diffs
 ```
 
 Screenshot baselines are per-OS (`*-chromium-linux.png` ships with the repo for Linux CI). On
-macOS, run `npm run test:e2e -- --update-snapshots` once to create local `*-darwin.png` baselines
+macOS, run `pnpm run test:e2e --update-snapshots` once to create local `*-darwin.png` baselines
 (gitignored: compare and update the committed ones in Docker, see the `visual-baselines` skill).
 The Linux baselines need Inter: in that container, run
 `apt-get update && apt-get install -y fonts-inter` before Playwright, as CI does.
@@ -25,7 +25,7 @@ The Linux baselines need Inter: in that container, run
 2. `src/spec/schema.ts` (Zod) validates it, including cross-references: panels exist and are
    placed, every referenced field is declared, filters target panels on the same dataset, D3 props
    match the component catalog, format strings are valid.
-3. `npm run spec:validate` also checks fixture data has the declared fields and compiles every
+3. `pnpm run spec:validate` also checks fixture data has the declared fields and compiles every
    Vega-Lite panel.
 4. The app bundles every spec, validates it at load, and renders each panel through
    `PanelRenderer` (kpi / vega-lite / d3 / plotly). Vega and Plotly are lazy-loaded chunks.
@@ -40,7 +40,7 @@ in `.claude/`:
 | -------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `hooks/guard-paths.mjs` (PreToolUse)         | Blocks edits to generated files and names the right command                                 |
 | `hooks/post-edit.mjs` (PostToolUse)          | Prettier, ESLint, `tsc`, spec validation on every edit; failures go straight back to Claude |
-| `hooks/stop-verify.mjs` (Stop, SubagentStop) | Claude can't finish while `npm run verify` fails                                            |
+| `hooks/stop-verify.mjs` (Stop, SubagentStop) | Claude can't finish while `pnpm run verify` fails                                           |
 | `agents/spec-author.md`                      | Brief → validated spec                                                                      |
 | `agents/chart-builder.md`                    | New D3 charts, renderer/schema changes                                                      |
 | `agents/design-reviewer.md`                  | Chart choice, layout, formatting, honesty review from screenshots                           |

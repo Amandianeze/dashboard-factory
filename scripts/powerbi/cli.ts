@@ -2,7 +2,7 @@
  * CLI entrypoint for the Power BI (.pbip) importer.
  *
  * Usage:
- *   npm run import:powerbi -- <path-to-.pbip> [options]
+ *   pnpm run import:powerbi <path-to-.pbip> [options]
  *
  * Options:
  *   --page <name-or-id>   Import a specific page (default: first visible non-tooltip page)
@@ -40,7 +40,7 @@ function parseArgs(argv: string[]) {
     else if (arg === '--help' || arg === '-h') {
       console.log(
         [
-          'Usage: npm run import:powerbi -- <path-to-.pbip> [options]',
+          'Usage: pnpm run import:powerbi <path-to-.pbip> [options]',
           '',
           'Options:',
           '  --page <name-or-id>   Select a specific report page',

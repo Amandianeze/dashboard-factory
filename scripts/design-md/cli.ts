@@ -1,14 +1,14 @@
 /**
  * DESIGN.md tooling. DESIGN.md = generated YAML front matter (from tokens/) + curated prose.
  *
- *   npm run design:build              rewrite the front matter from tokens; the prose is kept
- *   npm run design:check              front matter is current, and `export --format dtcg`
+ *   pnpm run design:build              rewrite the front matter from tokens; the prose is kept
+ *   pnpm run design:check              front matter is current, and `export --format dtcg`
  *                                     round-trips to the semantic tier
- *   npm run design:lint               @google/design.md lint, plus section order and the custom
+ *   pnpm run design:lint               @google/design.md lint, plus section order and the custom
  *                                     sections; fails on any error or warning
- *   npm run design:diff [-- <ref>]    compare with DESIGN.md at <ref> (default: master); fails on
+ *   pnpm run design:diff [<ref>]    compare with DESIGN.md at <ref> (default: master); fails on
  *                                     a regression (more errors or warnings than before)
- *   npm run design:taste -- "Do …"    learn-taste: add an accepted review rule to Do's and Don'ts
+ *   pnpm run design:taste "Do …"    learn-taste: add an accepted review rule to Do's and Don'ts
  *                                     on a new taste/<slug> branch and commit it, for a PR
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -21,7 +21,7 @@ import { COLORS, ROUNDED, SPACING, TYPOGRAPHY, buildFrontMatter } from './frontm
 
 const FILE = 'DESIGN.md';
 const HEADER =
-  '# Generated from tokens/ by `npm run design:build`. Edit tokens/, not this block; the prose below is hand-written.';
+  '# Generated from tokens/ by `pnpm run design:build`. Edit tokens/, not this block; the prose below is hand-written.';
 
 /** Standard sections in the order the spec requires, then our custom sections. */
 export const SECTIONS = [
@@ -75,7 +75,7 @@ export async function check(text = read()): Promise<string[]> {
   const problems: string[] = [];
   const expected = splitDesignMd(await renderFile(splitDesignMd(text).body)).front;
   if (splitDesignMd(text).front !== expected)
-    problems.push(`${FILE} front matter is stale: run \`npm run design:build\``);
+    problems.push(`${FILE} front matter is stale: run \`pnpm run design:build\``);
 
   const set = resolveSet('light', 'comfortable');
   const want = (p: string) => set.tokens.get(p)!.resolved;

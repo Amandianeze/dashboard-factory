@@ -1,8 +1,8 @@
 /**
  * Snapshot the latest S&P 500 (^GSPC) session from Yahoo Finance: 5-minute OHLCV bars plus session
- * metadata. The snapshot is committed; `npm run data:fixtures` derives fixtures from it, so renders
+ * metadata. The snapshot is committed; `pnpm run data:fixtures` derives fixtures from it, so renders
  * stay reproducible until the snapshot is refreshed on purpose.
- * Usage: npm run data:yahoo
+ * Usage: pnpm run data:yahoo
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

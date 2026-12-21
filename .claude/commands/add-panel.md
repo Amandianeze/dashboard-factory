@@ -10,7 +10,7 @@ Add a panel to an existing dashboard. Arguments: $ARGUMENTS
    `vega-lite` → `flint` → `d3` catalog → `plotly`), declare any new dataset fields, place the
    panel in the layout (keep spans ≤ 12 per row), and add it to relevant filters' `appliesTo`.
 3. If a new D3 component is needed, use the **chart-builder** subagent.
-4. `npm run spec:validate -- dashboards/<id>.dashboard.yaml`, then `npm run verify`.
-5. Run `npm run test:e2e -- --update-snapshots` (remember: macOS writes gitignored `*-darwin.png`;
+4. `pnpm run spec:validate dashboards/<id>.dashboard.yaml`, then `pnpm run verify`.
+5. Run `pnpm run test:e2e --update-snapshots` (remember: macOS writes gitignored `*-darwin.png`;
    committed Linux CI baselines follow the `visual-baselines` skill), look at the new panel's
    screenshot, and report.

@@ -1,5 +1,5 @@
 # Factory runs (docs/factory/phase-4.md §5): committed briefs through /new-dashboard, headless, in
-# the same container as CI, then graded by `npm run factory:run`. Manual only: each run spends API
+# the same container as CI, then graded by `pnpm run factory:run`. Manual only: each run spends API
 # money (capped per run; `repeat` runs each brief up to 10 times). The Claude job has a read-only token; the opt-in draft PR is opened by
 # a separate job after the run, from the run's own changes.patch.
 name: Factory run
@@ -87,24 +87,25 @@ jobs:
       run:
         shell: bash
     env:
-      # design:diff inside the graded `npm run verify` compares DESIGN.md with the commit the run
+      # design:diff inside the graded `pnpm run verify` compares DESIGN.md with the commit the run
       # started from (it passes silently without a base; ci.yml sets one too).
       DESIGN_DIFF_BASE: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false # the agent gets no git credential
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
+          cache: pnpm
       - name: Install Inter
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends fonts-inter
           test "$(fc-match -f '%{family[0]}' 'Inter:weight=semibold')" = Inter
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile
       # Pinned: needs --permission-prompts (2.1.259+). Bump deliberately, like the Playwright image.
       - run: npm install -g @anthropic-ai/claude-code@2.1.339 && claude --version
       - name: Factory run
@@ -114,10 +115,10 @@ jobs:
           BUDGET: ${{ inputs.max_budget_usd }}
         run: |
           [ -n "$ANTHROPIC_API_KEY" ] || { echo "::error::Add the ANTHROPIC_API_KEY repository secret first"; exit 1; }
-          npm run factory:run -- "$BRIEF" --max-budget-usd "$BUDGET"
+          pnpm run factory:run "$BRIEF" --max-budget-usd "$BUDGET"
       - name: Summary
         if: ${{ !cancelled() }}
-        run: npm run -s factory:report >> "$GITHUB_STEP_SUMMARY"
+        run: pnpm run --silent factory:report >> "$GITHUB_STEP_SUMMARY"
       # Logs mask secrets; artifacts don't. If the key reached any output, upload nothing.
       - name: Keep the API key out of the artifact
         if: ${{ !cancelled() }}
@@ -135,7 +136,7 @@ jobs:
           name: factory-${{ matrix.brief }}-${{ matrix.attempt }}
           path: factory-runs/
           if-no-files-found: warn
-          # The ADR-002 revisit reads runs across dispatches (`npm run factory:collect`).
+          # The ADR-002 revisit reads runs across dispatches (`pnpm run factory:collect`).
           retention-days: 90
 
   report:
@@ -147,17 +148,18 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v7
         with:
           pattern: factory-*
           path: all-runs
       # Every brief's run in one table, for the ADR-002 revisit.
-      - run: npm run -s factory:report -- all-runs >> "$GITHUB_STEP_SUMMARY"
+      - run: pnpm run --silent factory:report all-runs >> "$GITHUB_STEP_SUMMARY"
 
   draft-pr:
     name: Draft PR ${{ matrix.brief }}

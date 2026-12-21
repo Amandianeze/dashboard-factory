@@ -1,7 +1,7 @@
 /*
  * Every value comes from a CSS custom property in theme/generated/tokens.css (generated from
  * tokens/). Raw values here are limited to layout mechanics (0, 100%, flex/grid keywords).
- * `npm run lint:no-raw-values` enforces it.
+ * `pnpm run lint:no-raw-values` enforces it.
  */
 *,
 *::before,

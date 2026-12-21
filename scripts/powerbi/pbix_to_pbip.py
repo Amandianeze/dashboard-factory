@@ -3,7 +3,7 @@
 Optional pre-converter: convert .pbix files to Power BI Project (.pbip) format on macOS/Linux.
 
 Requires Python 3.10+ with `pbixray` installed (`pip install pbixray`).
-Not required by `npm run verify` or CI; the TypeScript importer (`npm run import:powerbi`)
+Not required by `pnpm run verify` or CI; the TypeScript importer (`pnpm run import:powerbi`)
 consumes `.pbip` folders directly.
 
 Usage:

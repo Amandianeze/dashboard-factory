@@ -5,12 +5,12 @@ rules are in `CLAUDE.md` and `DESIGN.md`.
 
 ## Commands
 
-| Command                           | What it does                                                    |
-| --------------------------------- | --------------------------------------------------------------- |
-| `npm run dev`                     | Vite dev server on http://localhost:5173                        |
-| `npm run verify`                  | Typecheck, lint, tokens, specs, unit and story tests ("done")   |
-| `npm run test:e2e`                | Build, render every dashboard in Chromium, panel screenshots    |
-| `npm run spec:validate [-- file]` | Schema, cross-references, catalog props, fixture fields, checks |
+| Command                         | What it does                                                    |
+| ------------------------------- | --------------------------------------------------------------- |
+| `pnpm run dev`                  | Vite dev server on http://localhost:5173                        |
+| `pnpm run verify`               | Typecheck, lint, tokens, specs, unit and story tests ("done")   |
+| `pnpm run test:e2e`             | Build, render every dashboard in Chromium, panel screenshots    |
+| `pnpm run spec:validate [file]` | Schema, cross-references, catalog props, fixture fields, checks |
 
 Secrets: run commands that need secrets as `op run --env-file=<file> -- <command>`. Never print,
 log or commit a secret.
@@ -19,7 +19,6 @@ log or commit a secret.
 
 These do not exist yet. Do not run them or refer to them as available:
 
-- pnpm commands
 - `pnpm run eval`
 - `verify-<app>`
 - council
@@ -29,7 +28,7 @@ These do not exist yet. Do not run them or refer to them as available:
 1. Read `CLAUDE.md`, then the files the task touches.
 2. State the goal, the files you will change and what is out of scope.
 3. Make the change.
-4. Run `npm run verify`. For visual changes, also run `npm run test:e2e` and look at the
+4. Run `pnpm run verify`. For visual changes, also run `pnpm run test:e2e` and look at the
    screenshots.
 5. Report the result with evidence (see Evidence).
 

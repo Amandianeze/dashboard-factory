@@ -2,13 +2,13 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
     "allow": [
-      "Bash(npm run:*)",
-      "Bash(npm test:*)",
-      "Bash(npx tsc:*)",
-      "Bash(npx eslint:*)",
-      "Bash(npx prettier:*)",
-      "Bash(npx vitest:*)",
-      "Bash(npx playwright test:*)",
+      "Bash(pnpm run:*)",
+      "Bash(pnpm test:*)",
+      "Bash(pnpm exec tsc:*)",
+      "Bash(pnpm exec eslint:*)",
+      "Bash(pnpm exec prettier:*)",
+      "Bash(pnpm exec vitest:*)",
+      "Bash(pnpm exec playwright test:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git push:*)",
@@ -19,7 +19,8 @@
       "Read(./.env.*)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
-      "Bash(npm publish:*)"
+      "Bash(npm publish:*)",
+      "Bash(pnpm publish:*)"
     ]
   },
   "hooks": {

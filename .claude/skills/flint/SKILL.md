@@ -59,7 +59,7 @@ Flint's KPI Card. Avoid Map/Choropleth: they fetch topology from public CDNs at 
 
 ## Validation
 
-`npm run spec:validate` runs Flint's `validateChart` on every Flint panel with the full fixture at
+`pnpm run spec:validate` runs Flint's `validateChart` on every Flint panel with the full fixture at
 a 560×300 cell, then compiles the result with Vega-Lite. Every Flint `warning` or `error` fails
 validation (unknown chart type, unsupported channel, missing field, truncated categories). Fix the
 spec; do not filter warnings out.
@@ -86,7 +86,7 @@ spec; do not filter warnings out.
 
 ## Debugging
 
-`npm run panel:render -- <dash> <panel>` writes the Flint output as Vega-Lite
+`pnpm run panel:render <dash> <panel>` writes the Flint output as Vega-Lite
 (`<dash>--<panel>.vl.json`, compiled at the real panel size) and the Vega spec. Compare the
 `svg box` against the `body box`: an svg taller than the body means the legend or labels did not
 fit; try a wider/taller cell before touching the theme.
@@ -98,5 +98,5 @@ fit; try a wider/taller cell before touching the theme.
 - `src/renderers/FlintChart.tsx` — measures the cell, lazy-loads Flint, renders via `VegaView`.
 - `scripts/tokens/engines.ts` (`flintTheme`) — the token-derived Flint theme (extends `datawrapper` for behaviour; every ink and type value comes from tokens). Generated per theme into `src/theme/generated/engines.ts`.
 - Known limit: Flint 1.0.1 hard-codes candlestick up/down colours; `flintSpec.ts` remaps them to `color.data.positive/negative` (`HARDCODED_INKS`).
-- Known limit: Flint 1.0.1 sizes banded charts (heatmap cells) to the full height without reserving room for a key above them, so a top legend overflows the panel. The theme puts colour keys beside the plot (`variants` with `when: { markChannel: 'color' }` in `scripts/tokens/engines.ts`); keep it when changing legend policy, and check with `npm run panel:render -- revenue-overview heatmap` (svg box height ≤ body box height).
+- Known limit: Flint 1.0.1 sizes banded charts (heatmap cells) to the full height without reserving room for a key above them, so a top legend overflows the panel. The theme puts colour keys beside the plot (`variants` with `when: { markChannel: 'color' }` in `scripts/tokens/engines.ts`); keep it when changing legend policy, and check with `pnpm run panel:render revenue-overview heatmap` (svg box height ≤ body box height).
 - `scripts/lib/specs.ts` — semantic-type and `validateChart` checks.

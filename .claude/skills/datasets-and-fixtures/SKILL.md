@@ -6,7 +6,7 @@ description: How to add or change a dataset or fixture — deterministic generat
 # Datasets and fixtures
 
 Fixtures in `public/data/*.json` are **generated**; never edit them (a hook blocks it). Change
-`scripts/generate-fixtures.ts`, then `npm run data:fixtures`.
+`scripts/generate-fixtures.ts`, then `pnpm run data:fixtures`.
 
 ## Adding or changing a fixture
 
@@ -18,13 +18,13 @@ Fixtures in `public/data/*.json` are **generated**; never edit them (a hook bloc
 3. Cover whole periods. Vega-Lite weeks start on Sunday: start on a Sunday and use a multiple of
    7 days, or the first/last bucket looks like a drop.
 4. Write the file with `writeFileSync`, `JSON.stringify` (compact), and log the row count.
-5. `npm run data:fixtures`, then declare the dataset in the spec:
+5. `pnpm run data:fixtures`, then declare the dataset in the spec:
    `source: fixture`, `path`, and `fields` with the right `quantitative | temporal | nominal | ordinal`.
 
 ## Profile before charting
 
 ```
-npm run data:profile [-- dashboards/<id>.dashboard.yaml | public/data/<file>.json ...]
+pnpm run data:profile [dashboards/<id>.dashboard.yaml | public/data/<file>.json ...]
 ```
 
 Accepts dashboard specs, raw `public/data/<file>.json` fixtures, or mixed arguments (no arguments

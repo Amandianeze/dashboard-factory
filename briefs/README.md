@@ -1,6 +1,6 @@
 # Factory briefs
 
-Each `<id>.brief.md` is a dashboard request that `npm run factory:run -- <id>` sends through
+Each `<id>.brief.md` is a dashboard request that `pnpm run factory:run <id>` sends through
 `/new-dashboard` headlessly, then grades (design: [`docs/factory/phase-4.md`](../docs/factory/phase-4.md)).
 
 ```markdown
@@ -15,7 +15,7 @@ expect: # optional, checked after the run
 Who it is for, what it supports, and the questions it answers, written as a person would ask.
 ```
 
-`npm run factory:check` (part of `verify`) validates every brief. Write briefs as requests, not
+`pnpm run factory:check` (part of `verify`) validates every brief. Write briefs as requests, not
 specs: the run is testing how well the harness turns a request into a dashboard.
 
 `expect` never names renderers: the run chooses them, and the choice is recorded for ADR-002

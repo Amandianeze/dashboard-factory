@@ -2,8 +2,8 @@
  * Dashboard Spec — the single source of truth for every dashboard.
  *
  * A dashboard is a YAML file in /dashboards validated by this schema. Code is generated or written
- * *from* specs; never the other way round. When you change this file, run `npm run spec:schema`
- * to regenerate dashboards/dashboard.schema.json (editor autocomplete) and `npm run spec:validate`.
+ * *from* specs; never the other way round. When you change this file, run `pnpm run spec:schema`
+ * to regenerate dashboards/dashboard.schema.json (editor autocomplete) and `pnpm run spec:validate`.
  */
 import { z } from 'zod';
 import { D3FormatString } from './d3Format';
