@@ -47,7 +47,7 @@ in `.claude/`:
 | `agents/verifier.md`                         | Independent PASS/FAIL with screenshot evidence                                              |
 | `skills/`                                    | `dashboard-spec`, `vega-lite`, `d3-react`, `plotly` reference                               |
 | `commands/`                                  | `/new-dashboard <brief>`, `/add-panel <id> <what>`, `/verify`                               |
-| `.mcp.json`                                  | Playwright MCP (look at the running app) and Context7 (current library docs)                |
+| `.mcp.json`                                  | Playwright MCP (look at the running app), shadcn and Storybook; Context7 comes from user scope |
 
 Try: `/new-dashboard A product-mix dashboard for the merchandising team: which products drive
 revenue in each region, and how has the mix shifted week over week?`

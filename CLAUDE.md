@@ -124,7 +124,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   Project rules, `DESIGN.md` and the ADRs override them.
 - Commands: `/new-dashboard <brief>`, `/add-panel <dashboard-id> <what>`, `/import-template <pbip|pbix>`,
   `/verify`, `/catalog [need]`.
-- MCP (`.mcp.json`): Playwright (look at the running app), Context7 (current library docs),
+- MCP (`.mcp.json`): Playwright (look at the running app),
   shadcn (search and add `@factory` registry items), Storybook (components and stories, needs
   `npm run storybook`).
 
