@@ -102,14 +102,16 @@ only declares the interaction. `spec:validate` compiles the source with that par
 - `panel "p" is not placed in layout.rows` / `unknown panel` → every panel exactly once in layout.
 - `row spans must total 12 or less`.
 - `kind "x" renders with …, not "y"` → the kind and renderer disagree; KPIs are `kpi-card`, charts
-  are `chart-panel`. `Invalid enum value` on `kind` → not a built panel organism in `catalog.json`.
+  are `chart-panel`. `Invalid option: expected one of …` on `kind` → not a built panel organism in `catalog.json`.
 - `invalid d3-format specifier` → quote it: `format: '$,.0f'`. Unquoted commas inside `{ ... }`
   silently split the value.
 - `omit data` / `omit width/height` → remove them from the Vega-Lite spec.
 - `unknown D3 chart` → use a chart name from `src/components/d3/charts.ts`, or ask chart-builder
   to add one.
 - `Vega-Lite compile failed` → the VL spec is invalid; read the message, check the `vega-lite` skill.
-- `missing from fixture rows` → declared field does not exist in the data.
+- `missing from fixture rows` → declared field does not exist in the data. `N rows missing the key`
+  / `N values do not fit "<type>"` → some rows break the declared field; every row is checked.
+  Run `npm run data:profile` to see the field's values.
 - `can't be an interaction source` / `is not the x field` / `x timeUnit … can't be brushed` → see
   Interactions above: brush a single-view vega-lite panel on its x field.
 - `Flint warning/error (code)` → the Flint panel is invalid or will draw badly; see the `flint`

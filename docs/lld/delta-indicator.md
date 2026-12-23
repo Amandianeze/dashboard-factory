@@ -7,7 +7,6 @@ biLevel: object
 status: beta
 renderEngine: react
 package: '@factory/panels'
-registryItem: '@factory/delta-indicator'
 figmaNode: null
 tokens:
   - kpi.delta.positive.text

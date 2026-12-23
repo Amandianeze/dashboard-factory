@@ -17,7 +17,6 @@ panel:
   renderers:
     - table
 package: '@factory/panels'
-registryItem: '@factory/data-table'
 figmaNode: null
 tokens:
   - table.bg

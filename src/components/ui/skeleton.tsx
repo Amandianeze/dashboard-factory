@@ -19,6 +19,7 @@ export function Skeleton({ variant, count = 3 }: SkeletonProps) {
   return (
     <div aria-hidden data-variant={variant} data-testid="skeleton" className={cn(LAYOUT[variant])}>
       {variant === 'kpi' && (
+        // raw-ok: one line of the KPI value's own font (a relative unit, not a fixed length)
         <div className="skeleton-shape h-[1lh] w-(--skeleton-kpi-width) max-w-full [font:var(--kpi-value-typography-font)]" />
       )}
       {variant === 'chart' && <div className="skeleton-shape size-full" />}

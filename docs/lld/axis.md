@@ -9,7 +9,6 @@ renderEngine: vega-lite
 composes: []
 source: [scripts/tokens/engines.ts]
 package: '@factory/panels'
-registryItem: '@factory/axis'
 figmaNode: null
 tokens:
   [

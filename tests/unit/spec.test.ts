@@ -1,7 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { checkSpecFile, listSpecFiles } from '../../scripts/lib/specs';
+import { checkSpecFile, designDonts, listSpecFiles, loadFixture } from '../../scripts/lib/specs';
+import type { Row } from '../../src/data/transforms';
 import { validateDashboard } from '../../src/spec/validate';
 
 const files = listSpecFiles();
@@ -73,6 +76,22 @@ describe('cross-reference validation', () => {
     expect(errorsFor(s).join('\n')).toMatch(/row spans must total 12 or less/);
   });
 
+  it('still reports the other errors when a span is not a whole number', () => {
+    const s = example();
+    s.layout.rows[0].cells[0].span = 6.5;
+    s.layout.rows[0].cells.push({ panel: 'nope', span: 12 });
+    const errors = errorsFor(s).join('\n');
+    expect(errors).toMatch(/cells\.0\.span: expected a whole number/);
+    expect(errors).toMatch(/row spans must total 12 or less/);
+    expect(errors).toMatch(/unknown panel "nope"/);
+  });
+
+  it('rejects a span that is a hair below a whole number', () => {
+    const s = example();
+    s.layout.rows[0].cells[0].span = 3.999999999999999;
+    expect(errorsFor(s).join('\n')).toMatch(/cells\.0\.span: expected a whole number/);
+  });
+
   it('rejects invalid d3-format specifiers (e.g. an unquoted "$, .0f" in flow YAML)', () => {
     const s = example();
     s.panels.revenue_total.format = '$, .0f';
@@ -126,6 +145,9 @@ describe('cross-reference validation', () => {
       s = withInteraction();
       s.panels.trend.spec.encoding.x.timeUnit = 'yearweek';
       expect(errs(s)).toMatch(/x timeUnit "yearweek" can't be brushed/);
+      s = withInteraction();
+      s.panels.trend.spec.encoding.x.timeUnit = 'toString';
+      expect(errs(s)).toMatch(/x timeUnit "toString" can't be brushed/);
     });
     it('rejects targets that are unknown, the source itself, or on another dataset', () => {
       expect(errs(withInteraction({ appliesTo: ['nope'] }))).toMatch(/unknown panel "nope"/);
@@ -137,5 +159,272 @@ describe('cross-reference validation', () => {
       s.panels.heatmap.dataset = 'other';
       expect(errs(s)).toMatch(/panel "heatmap" uses dataset "other", not "sales"/);
     });
+  });
+});
+
+describe('names that are also Object.prototype properties', () => {
+  const firstPanel = (s: { panels: Record<string, Record<string, unknown>> }) =>
+    Object.values(s.panels)[0]!;
+
+  it('reports "constructor" as an unknown dataset instead of throwing', () => {
+    const s = example();
+    firstPanel(s).dataset = 'constructor';
+    expect(errorsFor(s).join('\n')).toMatch(/unknown dataset "constructor"/);
+  });
+
+  it('reports "constructor" as an undeclared field', () => {
+    const s = example();
+    s.filters[0].field = 'constructor';
+    expect(errorsFor(s).join('\n')).toMatch(/field "constructor" is not declared in "sales"/);
+  });
+
+  it('reports "constructor" as an unknown panel and an unknown D3 chart', () => {
+    const s = example();
+    s.filters[0].appliesTo = ['constructor'];
+    expect(errorsFor(s).join('\n')).toMatch(/unknown panel "constructor"/);
+    const d3 = example();
+    const panel = Object.values<Record<string, unknown>>(d3.panels).find(
+      (p) => p.renderer === 'd3',
+    )!;
+    panel.component = 'constructor';
+    expect(errorsFor(d3).join('\n')).toMatch(/unknown D3 chart "constructor"/);
+  });
+});
+
+describe("DESIGN.md Don'ts that factory grading enforces (designDonts)", () => {
+  const sales = loadFixture('sales_daily.json') as Row[];
+  /** The example with its `trend` panel's Vega-Lite spec replaced, drawn from `rows`. */
+  const errorsWithTrend = (spec: Record<string, unknown>, rows = sales) => {
+    const s = example();
+    s.panels.trend.spec = spec;
+    s.interactions = [];
+    const r = validateDashboard(s);
+    if (!r.ok) throw new Error(r.errors.join('\n'));
+    return designDonts(r.spec, () => rows);
+  };
+  const DONTS = "(DESIGN.md › Do's and Don'ts)";
+  const tooMany = (n: number) => [
+    `panels.trend.spec: pie or donut with ${n} slices; use a sorted bar above 5 ${DONTS}`,
+  ];
+  const dual = [
+    `panels.trend.spec: dual y-axes (2 on one plot) need an ADR; use two panels or index both series ${DONTS}`,
+  ];
+  const y = (field: string) => ({ field, aggregate: 'sum', type: 'quantitative' });
+  const pie = (slices: string) => ({
+    mark: { type: 'arc', innerRadius: 40 },
+    encoding: { theta: y('revenue'), color: { field: slices, type: 'nominal' } },
+  });
+  /**
+   * Six products, in `orders` order; the last sells `last`. Not spread from a fixture row: Vega
+   * keeps its tuple id on a row it has read, and six rows with one id are one row to it.
+   */
+  const six = (last = 1): Row[] =>
+    [1, 1, 1, 1, 1, last].map((revenue, i) => ({ product: `p${i}`, orders: i, revenue }));
+
+  it('refuses dual y-axes on one plot', async () => {
+    const x = { field: 'date', type: 'temporal' };
+    const layer = [
+      { mark: 'bar', encoding: { x, y: y('revenue') } },
+      { mark: 'line', encoding: { x, y: y('orders') } },
+    ];
+    expect(await errorsWithTrend({ layer, resolve: { scale: { y: 'independent' } } })).toEqual(
+      dual,
+    );
+    expect(await errorsWithTrend({ layer, resolve: { axis: { y: 'independent' } } })).toEqual(dual);
+    // Vega-Lite gives two axes without being asked when the y fields cannot share a scale.
+    const byRegion = { mark: 'point', encoding: { x, y: { field: 'region', type: 'nominal' } } };
+    expect(await errorsWithTrend({ layer: [layer[0], byRegion] })).toEqual(dual);
+    // One shared axis, a second axis that is not drawn, and two plots with an axis each are fine.
+    expect(await errorsWithTrend({ layer })).toEqual([]);
+    const hidden = { mark: 'line', encoding: { x, y: { ...y('orders'), axis: null } } };
+    expect(
+      await errorsWithTrend({ layer: [layer[0], hidden], resolve: { axis: { y: 'independent' } } }),
+    ).toEqual([]);
+    expect(
+      await errorsWithTrend({ vconcat: layer, resolve: { scale: { y: 'independent' } } }),
+    ).toEqual([]);
+    // Faceted: Vega puts a row's left and right axes in groups beside the cells.
+    const row = { row: { field: 'region', type: 'nominal' } };
+    expect(await errorsWithTrend({ facet: row, spec: { layer } })).toEqual([]);
+    expect(
+      await errorsWithTrend({
+        facet: row,
+        spec: { layer, resolve: { axis: { y: 'independent' } } },
+      }),
+    ).toEqual(dual);
+  });
+
+  it('refuses a pie or donut that draws more than 5 slices', async () => {
+    // The fixture has 4 regions and 119 days in 5 months.
+    expect(await errorsWithTrend(pie('region'))).toEqual([]);
+    expect(await errorsWithTrend(pie('date'))).toEqual(tooMany(119));
+    const theta = y('revenue');
+    const byDay = { field: 'date', type: 'nominal' };
+    // Sliced by `fill`, by an encoding the arc inherits, and by `detail` under 4 colours.
+    expect(await errorsWithTrend({ mark: 'arc', encoding: { theta, fill: byDay } })).toEqual(
+      tooMany(119),
+    );
+    expect(
+      await errorsWithTrend({ encoding: { theta, color: byDay }, layer: [{ mark: 'arc' }] }),
+    ).toEqual(tooMany(119));
+    expect(
+      await errorsWithTrend({
+        mark: 'arc',
+        encoding: { theta, color: { field: 'region', type: 'nominal' }, detail: byDay },
+      }),
+    ).toEqual(tooMany(476));
+    // 119 days drawn as 5 months are 5 slices.
+    expect(
+      await errorsWithTrend({
+        mark: 'arc',
+        encoding: { theta, color: { field: 'date', timeUnit: 'month', type: 'ordinal' } },
+      }),
+    ).toEqual([]);
+  });
+
+  it('counts the slices of one pie: across its layers, apart from other pies', async () => {
+    const byProduct = { field: 'product', type: 'nominal' };
+    // One pie of six on one angle scale, drawn as two layers of three: wedge i spans i to i + 1.
+    const wedges = six().map((r, i) => ({ ...r, orders: i, revenue: i + 1 }));
+    const half = (filter: string) => ({
+      transform: [{ filter }],
+      mark: 'arc',
+      encoding: {
+        theta: { field: 'orders', type: 'quantitative', stack: null, scale: { domain: [0, 6] } },
+        theta2: { field: 'revenue' },
+        color: byProduct,
+      },
+    });
+    expect(
+      await errorsWithTrend(
+        { layer: [half('datum.orders < 3'), half('datum.orders >= 3')] },
+        wedges,
+      ),
+    ).toEqual(tooMany(6));
+    // A second layer that outlines the same four wedges (for hover) adds no slice.
+    const donut = pie('product');
+    const outline = { ...donut, mark: { ...donut.mark, fillOpacity: 0, stroke: 'black' } };
+    expect(await errorsWithTrend({ layer: [donut, outline] })).toEqual([]);
+    // Also when the outline gets its angles another way (a share of the total, for a tooltip):
+    // the same five wedges, with angles that differ in the last bits.
+    const five = [25, 12, 30, 34, 20].map((revenue, i) => ({ product: `p${i}`, revenue }));
+    const shares = {
+      transform: [
+        { joinaggregate: [{ op: 'sum', field: 'revenue', as: 'total' }] },
+        { calculate: 'datum.revenue / datum.total', as: 'share' },
+      ],
+      mark: outline.mark,
+      encoding: { theta: { field: 'share', type: 'quantitative' }, color: byProduct },
+    };
+    expect(
+      await errorsWithTrend(
+        { layer: [donut, shares], resolve: { scale: { theta: 'independent' } } },
+        five,
+      ),
+    ).toEqual([]);
+    // Four pies of 4 slices (one per region of the fixture) are not a pie of 16.
+    expect(
+      await errorsWithTrend({
+        ...pie('product'),
+        encoding: { ...pie('product').encoding, facet: { field: 'region', type: 'nominal' } },
+      }),
+    ).toEqual([]);
+  });
+
+  it('counts only wedges a reader sees as slices of a pie', async () => {
+    // A product that sold nothing has no wedge.
+    expect(await errorsWithTrend(pie('product'), six(0))).toEqual([]);
+    expect(await errorsWithTrend(pie('product'), six())).toEqual(tooMany(6));
+    // A radial plot (radius by value) is not a pie: its arcs are not on one ring.
+    const radial = {
+      mark: { type: 'arc', innerRadius: 20 },
+      encoding: {
+        theta: { field: 'revenue', type: 'quantitative', stack: true },
+        radius: {
+          field: 'orders',
+          type: 'quantitative',
+          scale: { type: 'sqrt', zero: true, rangeMin: 20 },
+        },
+        color: { field: 'product', type: 'nominal' },
+      },
+    };
+    expect(await errorsWithTrend(radial, six())).toEqual([]);
+  });
+
+  it('finds no Don’t in the committed dashboards', async () => {
+    for (const file of files) {
+      const { spec } = checkSpecFile(file);
+      expect(await designDonts(spec!, loadFixture), file).toEqual([]);
+    }
+  });
+
+  it('fails a panel whose fixture does not load', async () => {
+    const r = validateDashboard(example());
+    if (!r.ok) throw new Error(r.errors.join('\n'));
+    const donts = await designDonts(r.spec, () => 'fixture sales_daily.json not found');
+    expect(donts).toContain('panels.trend.spec: fixture sales_daily.json not found');
+  });
+});
+
+describe('fixture rows (every row, not a sample)', () => {
+  const source = listSpecFiles().find((f) => f.includes('revenue-overview'))!;
+  /** The example spec checked against a copy of its fixture with `edit` applied to the rows. */
+  const errorsWith = (edit: (rows: Row[]) => void) => {
+    const dir = mkdtempSync(join(tmpdir(), 'fixture-rows-'));
+    const spec = join(dir, 'revenue-overview.dashboard.yaml');
+    copyFileSync(source, spec);
+    const rows = structuredClone(loadFixture('sales_daily.json') as Row[]);
+    edit(rows);
+    writeFileSync(join(dir, 'sales_daily.json'), JSON.stringify(rows));
+    return checkSpecFile(spec, dir).errors;
+  };
+
+  it('passes the committed fixture', () => {
+    expect(errorsWith(() => {})).toEqual([]);
+  });
+
+  it('reports a declared field missing from a row after the first', () => {
+    const errors = errorsWith((rows) => delete rows[7]!.revenue);
+    expect(errors).toEqual(['datasets.sales.fields.revenue: 1 rows missing the key']);
+  });
+
+  it('reports a value that does not fit the declared type in any row', () => {
+    const errors = errorsWith((rows) => (rows.at(-1)!.orders = 'twelve'));
+    expect(errors).toEqual([
+      'datasets.sales.fields.orders: 1 values do not fit "quantitative" (e.g. "twelve")',
+    ]);
+  });
+
+  it('reports a row that is not an object', () => {
+    const errors = errorsWith((rows) => ((rows as unknown[])[3] = null));
+    expect(errors).toContain(
+      'datasets.sales: fixture sales_daily.json must be an array of row objects',
+    );
+  });
+
+  it('reports a fixture that cannot be read as JSON', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fixture-rows-'));
+    const spec = join(dir, 'revenue-overview.dashboard.yaml');
+    copyFileSync(source, spec);
+    writeFileSync(join(dir, 'sales_daily.json'), '[{"date": ');
+    expect(checkSpecFile(spec, dir).errors[0]).toMatch(
+      /^datasets\.sales: fixture sales_daily\.json could not be read as JSON/,
+    );
+  });
+
+  it('reports a value that cannot be turned into text', () => {
+    const errors = errorsWith((rows) => (rows[5]!.region = { toString: 17 }));
+    expect(errors).toContain(
+      'datasets.sales.fields.region: 1 values do not fit "nominal" (e.g. {"toString":17})',
+    );
+  });
+
+  it('accepts a date in the first century', () => {
+    expect(errorsWith((rows) => (rows.at(-1)!.date = '0099-01-01'))).toEqual([]);
+  });
+
+  it('still names a field that no row has', () => {
+    const errors = errorsWith((rows) => rows.forEach((r) => delete r.orders));
+    expect(errors).toEqual(['datasets.sales.fields.orders: missing from fixture rows']);
   });
 });

@@ -12,7 +12,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 | ------------------------------------------ | ------------------------------------------------------------------------------------------- |
 | `npm run dev`                              | Vite dev server (index lists every dashboard; `#/d/<id>` opens one)                         |
 | `npm run verify`                           | typecheck, lint, no-raw-values, tokens, specs, unit tests ("done")                          |
-| `npm run spec:validate [-- file]`          | Schema, cross-refs, catalog props, fixture fields, VL + Flint checks                        |
+| `npm run spec:validate [-- file]`          | Schema, cross-refs, catalog props, every fixture row, VL + Flint checks                     |
 | `npm run test:e2e`                         | Builds, renders every dashboard in Chromium, per-panel screenshots                          |
 | `npm run new:dashboard -- <id> "<Title>"`  | Scaffold a new spec (always use this; never start from a blank)                             |
 | `npm run import:powerbi -- <pbip>`         | Convert a Power BI `.pbip` (PBIR v2 + TMDL) page into a spec + import report                |
@@ -22,7 +22,6 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 | `npm run spec:schema`                      | Regenerate `dashboards/dashboard.schema.json` after schema changes                          |
 | `npm run catalog:build [-- --check]`       | LLD front matter → `catalog.json`, panel `kind` enum, taxonomy tables                       |
 | `npm run lld:check`                        | LLD front matter (tokens, files, ADRs) and template sections, all items                     |
-| `npm run registry:build [-- --check]`      | Catalog → `registry/registry.json` → `shadcn build` → `public/r/` (`@factory`)              |
 | `npm run storybook` / `storybook:build`    | Storybook 10 on :6006 (MCP at `/mcp`) / static build in `storybook-static/`                 |
 | `npm run test:stories`                     | Every story as a browser test: renders, play function, axe (in `verify`)                    |
 | `npm run data:fixtures`                    | Regenerate deterministic fixture data in `public/data/`                                     |
@@ -42,11 +41,10 @@ Never build a dashboard by hand-writing a page; write or change its spec.
     src/spec/validate.ts          ← schema + D3 chart props validation, YAML parsing
     docs/lld/<id>.md              ← catalog items: front matter is the contract; body per _template.md
     docs/lld/<id>.props.ts        ← the item's props interface (components import it)
-    docs/adr/                     ← ADR-001 tokens · 002 chart layer · 003 primitives/icons · 004 distribution · 005 versioning
+    docs/adr/                     ← ADR-001 tokens · 002 chart layer · 003 primitives/icons · 004 distribution · 005 versioning · 006 backend/semantic
     catalog.json                  ← generated: every catalog item (agents read this before building)
-    src/components/{ui,panels}/   ← catalog components (Base UI + cva; Tailwind utilities over token vars)
+    src/components/{ui,panels}/   ← catalog components (Base UI + cva; Tailwind utilities over token vars; no shadcn)
     src/stories/<level>/<id>.stories.tsx ← one story file per built item (CSF Factories); coverage-checked
-    registry/registry.json        ← generated @factory shadcn registry; public/r/ is its build (CI → Pages)
     docs/taxonomy.md              ← UI ladder × BI ladder, panel kinds, gap and deprecation lists
     src/components/d3/charts.ts   ← D3 chart contracts (props schema, field props), no React
     src/components/d3/registry.tsx← chart name → React component (TS enforces completeness)
@@ -85,7 +83,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   (`bg-(--button-primary-bg)`, `[font:var(--x-typography-font)]`); Tailwind's default theme is not
   loaded, so `p-3`, `text-sm` and even `m-0` or `top-0` generate nothing (write `m-[0]`, `top-[0]`). Put `tabular-nums!` (important) next to a font
   shorthand: the shorthand resets `font-variant-numeric`.
-- A built catalog item needs an LLD, a story and a registry entry; `catalog:build` fails otherwise.
+- A built catalog item needs an LLD and a story; `catalog:build` fails otherwise.
 - Every field a panel references must be declared in its dataset's `fields`. Validation enforces it.
 - Quote every d3-format string in YAML (`format: '$,.0f'`): commas split flow mappings.
 - Prefer block-style YAML for nested Vega-Lite specs; Prettier mangles long flow mappings.
@@ -97,7 +95,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 - Keep `src/data/transforms.ts` and `*Figure.ts` / `*Spec.ts` builders pure and unit-tested.
 - Scripts locate the repo with `ROOT` from `scripts/lib/root.ts`, never `process.cwd()` (lint fails on it).
 - Never edit generated files (`dashboard.schema.json`, `public/data/*`, `src/theme/generated/*`,
-  `catalog.json`, `src/spec/generated/*`, `registry/registry.json`, `public/r/*`, `public/favicon.svg`, `docs/tokens/contrast-matrix.md`,
+  `catalog.json`, `src/spec/generated/*`, `public/favicon.svg`, `docs/tokens/contrast-matrix.md`,
   screenshot baselines, `dist/`).
   A hook blocks it and names the right command.
 - Never weaken a test, the schema, or a validation rule to make checks pass. Fix the cause.
@@ -107,8 +105,9 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 
 ## Harness
 
-- Hooks (`.claude/settings.json`): edits are formatted, linted, type-checked, LLD-checked and
-  spec-validated immediately; finishing (and mutating subagents `spec-author` / `chart-builder`)
+- Hooks (`.claude/settings.json`): after each `Edit`, `MultiEdit` or `Write`, the file is formatted
+  (the file types Prettier handles) and gets the lint, type, LLD, token and spec checks that fit its
+  path and type; finishing (and mutating subagents `spec-author` / `chart-builder`)
   is blocked while `npm run verify` fails; generated paths are write-protected.
 - Subagents (`.claude/agents/`): `spec-author` (brief → spec), `chart-builder` (implements panels
   and D3 components), `design-reviewer` (chart choice, tokens, layout), `verifier` (runs everything,
@@ -124,17 +123,21 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   Project rules, `DESIGN.md` and the ADRs override them.
 - Commands: `/new-dashboard <brief>`, `/add-panel <dashboard-id> <what>`, `/import-template <pbip|pbix>`,
   `/verify`, `/catalog [need]`.
-- MCP (`.mcp.json`): Playwright (look at the running app),
-  shadcn (search and add `@factory` registry items), Storybook (components and stories, needs
-  `npm run storybook`).
+- MCP (`.mcp.json`): Playwright (look at the running app), Context7 (current library docs),
+  Storybook (components and stories, needs `npm run storybook`).
 
 ## Roadmap (not built yet)
 
-- Design system Phase 7: `theme` pack & `useHostTheme()` host theming, and ADR-002 engine
+- Design system Phase 7: `theme` pack & `useHostTheme()` host theming (e.g. Fabric Apps via Rayfin CLI / portals), and ADR-002 engine
   error-rate telemetry (needs Factory Phase 4 runs). Interactions v2: Plotly brush sources and
   point (click-to-pick) selections. (Phases 0–6, Gate 5a chart text alternatives, the Power BI
   importer, the P2 catalog gaps, and brush → filter v1 (`docs/interactions/lld.md`) are complete.)
-- Factory Phase 3: semantic layer + typed API; `source: api` datasets; metric catalog exposed over MCP.
+- Factory Phase 3 (`docs/factory/phase-3.md`, `ADR-006`): **OpenMetadata** data catalog (MCP/REST)
+  for backend discovery & semantic synthesis (open-source Apache Ossie over SQLite, DuckDB,
+  PostgreSQL, or GraphQL, or Power BI Semantic Models via `apache/ossie-converters`, no Fabric
+  lock-in) paired with **Storybook** (`catalog.json` / MCP) to assemble the frontend via YAML spec;
+  typed `source: api` datasets, optional Power BI / Fabric Apps / Rayfin CLI synergies, and local
+  metric catalog over MCP.
 - Factory Phase 4 (in progress, `docs/factory/phase-4.md`): briefs, `factory:run`, telemetry and
   the manual `factory.yml` workflow (with `repeat`) and `factory:collect` are built; first real
   runs, then the ADR-002 revisit at about 10 runs per brief.

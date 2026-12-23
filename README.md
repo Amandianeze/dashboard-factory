@@ -14,8 +14,11 @@ npm run test:e2e                   # build, render every dashboard, per-panel sc
 ```
 
 Screenshot baselines are per-OS (`*-chromium-linux.png` ships with the repo for Linux CI). On
-macOS, run `npm run test:e2e -- --update-snapshots` once to create local `*-darwin.png` baselines
-(gitignored: compare and update the committed ones in Docker, see the `visual-baselines` skill).
+macOS, create local `*-darwin.png` baselines one dashboard at a time:
+`npx playwright test -g '(^| )<dashboard-id> renders every panel$' --update-snapshots`. They are
+gitignored; compare and update the committed ones in Docker (see the `visual-baselines` skill).
+Never run `--update-snapshots` without the `-g` pattern: an unscoped run can create or replace
+baselines across the whole suite.
 The Linux baselines need Inter: in that container, run
 `apt-get update && apt-get install -y fonts-inter` before Playwright, as CI does.
 
@@ -36,25 +39,32 @@ The Linux baselines need Inter: in that container, run
 Open the folder in Claude Code. `CLAUDE.md` explains the architecture and rules; the harness lives
 in `.claude/`:
 
-| Piece                                        | What it does                                                                                |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `hooks/guard-paths.mjs` (PreToolUse)         | Blocks edits to generated files and names the right command                                 |
-| `hooks/post-edit.mjs` (PostToolUse)          | Prettier, ESLint, `tsc`, spec validation on every edit; failures go straight back to Claude |
-| `hooks/stop-verify.mjs` (Stop, SubagentStop) | Claude can't finish while `npm run verify` fails                                            |
-| `agents/spec-author.md`                      | Brief → validated spec                                                                      |
-| `agents/chart-builder.md`                    | New D3 charts, renderer/schema changes                                                      |
-| `agents/design-reviewer.md`                  | Chart choice, layout, formatting, honesty review from screenshots                           |
-| `agents/verifier.md`                         | Independent PASS/FAIL with screenshot evidence                                              |
-| `skills/`                                    | `dashboard-spec`, `vega-lite`, `d3-react`, `plotly` reference                               |
-| `commands/`                                  | `/new-dashboard <brief>`, `/add-panel <id> <what>`, `/verify`                               |
-| `.mcp.json`                                  | Playwright MCP (look at the running app), shadcn and Storybook; Context7 comes from user scope |
+| Piece                                        | What it does                                                                                                                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hooks/guard-paths.mjs` (PreToolUse)         | Blocks edits to generated files and names the right command                                                                                                                           |
+| `hooks/post-edit.mjs` (PostToolUse)          | After each `Edit`, `MultiEdit` or `Write`: Prettier (the file types it handles), then ESLint, `tsc`, spec, token and LLD checks by path and type; failures go straight back to Claude |
+| `hooks/stop-verify.mjs` (Stop, SubagentStop) | Claude can't finish while `npm run verify` fails                                                                                                                                      |
+| `agents/spec-author.md`                      | Brief → validated spec                                                                                                                                                                |
+| `agents/chart-builder.md`                    | New D3 charts, renderer/schema changes                                                                                                                                                |
+| `agents/design-reviewer.md`                  | Chart choice, layout, formatting, honesty review from screenshots                                                                                                                     |
+| `agents/verifier.md`                         | Independent PASS/FAIL with screenshot evidence                                                                                                                                        |
+| `skills/`                                    | `dashboard-spec`, `vega-lite`, `d3-react`, `plotly` reference                                                                                                                         |
+| `commands/`                                  | `/new-dashboard <brief>`, `/add-panel <id> <what>`, `/verify`                                                                                                                         |
+| `.mcp.json`                                  | Playwright MCP (look at the running app) and Context7 (current library docs)                                                                                                          |
 
 Try: `/new-dashboard A product-mix dashboard for the merchandising team: which products drive
 revenue in each region, and how has the mix shifted week over week?`
 
 ## Next phases
 
-- **2 — Design language:** DTCG tokens → Style Dictionary → CSS vars, Vega-Lite config, Plotly
+- **2 — Design language:** DTCG tokens → custom resolver (ADR-001) → CSS vars, Vega-Lite config, Plotly
   template; chart-grammar rules; cross-panel interactions.
-- **3 — Backend:** semantic layer + typed API, `source: api` datasets, metric catalog over MCP.
+- **3 — Data catalog, backend & semantic portability:** **OpenMetadata** data catalog (MCP/REST)
+  so the factory discovers data and synthesizes its own semantic model — either open-source
+  (**Apache Ossie** over SQLite, DuckDB, PostgreSQL, or GraphQL) or a **Power BI Semantic Model**
+  (bidirectional conversion via `apache/ossie-converters`, no Fabric lock-in) — then connects to
+  **Storybook** (`catalog.json` / MCP) to assemble the frontend via YAML spec, plus optional
+  Power BI / Fabric Apps / Rayfin CLI integration, typed `source: api` datasets, and metric catalog
+  over MCP (`docs/factory/phase-3.md`,
+  `docs/adr/ADR-006-open-backend-and-semantic-interoperability.md`).
 - **4 — Factory automation:** headless `claude -p` runs in CI from committed briefs, PR per dashboard.

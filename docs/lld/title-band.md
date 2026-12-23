@@ -10,7 +10,6 @@ composes: []
 source:
   - src/components/ui/title-band.tsx
 package: '@factory/ui'
-registryItem: '@factory/title-band'
 figmaNode: null
 tokens:
   [

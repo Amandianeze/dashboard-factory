@@ -4,9 +4,9 @@
       "command": "npx",
       "args": ["-y", "@playwright/mcp@latest"]
     },
-    "shadcn": {
+    "context7": {
       "command": "npx",
-      "args": ["shadcn@4.23.0", "mcp"]
+      "args": ["-y", "@upstash/context7-mcp@latest"]
     },
     "storybook": {
       "type": "http",

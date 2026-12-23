@@ -9,7 +9,6 @@ renderEngine: d3
 composes: []
 source: [src/components/d3/RankedBars.tsx, src/components/d3/charts.ts]
 package: '@factory/panels'
-registryItem: '@factory/ranked-bars'
 figmaNode: null
 tokens:
   - chart.label.typography

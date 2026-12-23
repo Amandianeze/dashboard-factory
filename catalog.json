@@ -14,7 +14,6 @@
       "composes": [],
       "source": ["src/components/ui/badge.tsx"],
       "package": "@factory/ui",
-      "registryItem": "@factory/badge",
       "figmaNode": null,
       "tokens": [
         "badge.bg",
@@ -55,10 +54,6 @@
         "file": "src/stories/atoms/badge.stories.tsx",
         "title": "Atoms/Badge",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-badge--docs"
-      },
-      "registry": {
-        "name": "@factory/badge",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/badge.json"
       }
     },
     {
@@ -72,7 +67,6 @@
       "composes": [],
       "source": ["src/components/ui/button.tsx"],
       "package": "@factory/ui",
-      "registryItem": "@factory/button",
       "figmaNode": null,
       "tokens": [
         "button.primary.bg",
@@ -126,10 +120,6 @@
         "file": "src/stories/atoms/button.stories.tsx",
         "title": "Atoms/Button",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-button--docs"
-      },
-      "registry": {
-        "name": "@factory/button",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/button.json"
       }
     },
     {
@@ -143,7 +133,6 @@
       "composes": [],
       "source": ["src/components/ui/delta-indicator.tsx"],
       "package": "@factory/panels",
-      "registryItem": "@factory/delta-indicator",
       "figmaNode": null,
       "tokens": [
         "kpi.delta.positive.text",
@@ -174,10 +163,6 @@
         "file": "src/stories/atoms/delta-indicator.stories.tsx",
         "title": "Atoms/DeltaIndicator",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-deltaindicator--docs"
-      },
-      "registry": {
-        "name": "@factory/delta-indicator",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/delta-indicator.json"
       }
     },
     {
@@ -191,7 +176,6 @@
       "composes": [],
       "source": ["src/components/ui/formatted-value.tsx", "src/renderers/KpiCard.tsx"],
       "package": "@factory/format",
-      "registryItem": "@factory/formatted-value",
       "figmaNode": null,
       "tokens": [
         "kpi.value.typography",
@@ -222,10 +206,6 @@
         "file": "src/stories/atoms/formatted-value.stories.tsx",
         "title": "Atoms/FormattedValue",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-formattedvalue--docs"
-      },
-      "registry": {
-        "name": "@factory/formatted-value",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/formatted-value.json"
       }
     },
     {
@@ -239,7 +219,6 @@
       "composes": [],
       "source": ["src/components/ui/icon.tsx"],
       "package": "@factory/ui",
-      "registryItem": "@factory/icon",
       "figmaNode": null,
       "tokens": ["icon.size.sm", "icon.size.md", "icon.size.lg", "icon.stroke-width"],
       "props": "./icon.props.ts",
@@ -264,10 +243,6 @@
         "file": "src/stories/atoms/icon.stories.tsx",
         "title": "Atoms/Icon",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-icon--docs"
-      },
-      "registry": {
-        "name": "@factory/icon",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/icon.json"
       }
     },
     {
@@ -281,7 +256,6 @@
       "composes": [],
       "source": ["src/components/ui/input.tsx"],
       "package": "@factory/ui",
-      "registryItem": "@factory/input",
       "figmaNode": null,
       "tokens": [
         "input.bg",
@@ -325,10 +299,6 @@
         "file": "src/stories/atoms/input.stories.tsx",
         "title": "Atoms/Input",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-input--docs"
-      },
-      "registry": {
-        "name": "@factory/input",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/input.json"
       }
     },
     {
@@ -342,7 +312,6 @@
       "composes": [],
       "source": ["src/components/ui/label.tsx"],
       "package": "@factory/ui",
-      "registryItem": "@factory/label",
       "figmaNode": null,
       "tokens": [
         "label.text",
@@ -374,10 +343,6 @@
         "file": "src/stories/atoms/label.stories.tsx",
         "title": "Atoms/Label",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-label--docs"
-      },
-      "registry": {
-        "name": "@factory/label",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/label.json"
       }
     },
     {
@@ -391,7 +356,6 @@
       "composes": [],
       "source": ["src/components/ui/select.tsx", "src/dashboard/FilterBar.tsx"],
       "package": "@factory/ui",
-      "registryItem": "@factory/select",
       "figmaNode": null,
       "tokens": [
         "chip.bg",
@@ -435,10 +399,6 @@
         "file": "src/stories/atoms/select.stories.tsx",
         "title": "Atoms/Select",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-select--docs"
-      },
-      "registry": {
-        "name": "@factory/select",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/select.json"
       }
     },
     {
@@ -457,8 +417,7 @@
       },
       "lld": "docs/lld/separator.md",
       "fullLld": false,
-      "story": null,
-      "registry": null
+      "story": null
     },
     {
       "id": "skeleton",
@@ -471,7 +430,6 @@
       "composes": [],
       "source": ["src/components/ui/skeleton.tsx"],
       "package": "@factory/ui",
-      "registryItem": "@factory/skeleton",
       "figmaNode": null,
       "tokens": [
         "skeleton.bg",
@@ -519,10 +477,6 @@
         "file": "src/stories/atoms/skeleton.stories.tsx",
         "title": "Atoms/Skeleton",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-skeleton--docs"
-      },
-      "registry": {
-        "name": "@factory/skeleton",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/skeleton.json"
       }
     },
     {
@@ -536,7 +490,6 @@
       "composes": [],
       "source": ["src/components/panels/sparkline.tsx"],
       "package": "@factory/panels",
-      "registryItem": "@factory/sparkline",
       "figmaNode": null,
       "tokens": [
         "sparkline.width",
@@ -569,10 +522,6 @@
         "file": "src/stories/atoms/sparkline.stories.tsx",
         "title": "Atoms/Sparkline",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-sparkline--docs"
-      },
-      "registry": {
-        "name": "@factory/sparkline",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/sparkline.json"
       }
     },
     {
@@ -586,7 +535,6 @@
       "composes": [],
       "source": ["src/components/ui/tooltip.tsx"],
       "package": "@factory/ui",
-      "registryItem": "@factory/tooltip",
       "figmaNode": null,
       "tokens": [
         "tooltip.bg",
@@ -629,10 +577,6 @@
         "file": "src/stories/atoms/tooltip.stories.tsx",
         "title": "Atoms/Tooltip",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/atoms-tooltip--docs"
-      },
-      "registry": {
-        "name": "@factory/tooltip",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/tooltip.json"
       }
     },
     {
@@ -648,8 +592,7 @@
       "gap": { "priority": "P3", "reason": "Units live in panel titles, e.g. 'Change (points)'." },
       "lld": "docs/lld/unit-label.md",
       "fullLld": false,
-      "story": null,
-      "registry": null
+      "story": null
     },
     {
       "id": "axis",
@@ -662,7 +605,6 @@
       "composes": [],
       "source": ["scripts/tokens/engines.ts"],
       "package": "@factory/panels",
-      "registryItem": "@factory/axis",
       "figmaNode": null,
       "tokens": [
         "chart.label.typography",
@@ -697,10 +639,6 @@
         "file": "src/stories/molecules/axis.stories.tsx",
         "title": "Molecules/Axis",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/molecules-axis--docs"
-      },
-      "registry": {
-        "name": "@factory/axis",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/axis.json"
       }
     },
     {
@@ -714,7 +652,6 @@
       "composes": [],
       "source": ["src/components/ui/empty-state.tsx"],
       "package": "@factory/ui",
-      "registryItem": "@factory/empty-state",
       "figmaNode": null,
       "tokens": [
         "empty-state.title.text",
@@ -746,10 +683,6 @@
         "file": "src/stories/molecules/empty-state.stories.tsx",
         "title": "Molecules/EmptyState",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/molecules-emptystate--docs"
-      },
-      "registry": {
-        "name": "@factory/empty-state",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/empty-state.json"
       }
     },
     {
@@ -763,7 +696,6 @@
       "composes": ["label", "input", "icon"],
       "source": ["src/components/ui/field.tsx"],
       "package": "@factory/ui",
-      "registryItem": "@factory/field",
       "figmaNode": null,
       "tokens": [
         "field.gap",
@@ -796,10 +728,6 @@
         "file": "src/stories/molecules/field.stories.tsx",
         "title": "Molecules/Field",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/molecules-field--docs"
-      },
-      "registry": {
-        "name": "@factory/field",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/field.json"
       }
     },
     {
@@ -813,7 +741,6 @@
       "composes": [],
       "source": ["src/components/panels/filter-chip.tsx", "src/styles.css"],
       "package": "@factory/panels",
-      "registryItem": "@factory/filter-chip",
       "figmaNode": null,
       "tokens": [
         "chip.bg",
@@ -864,10 +791,6 @@
         "file": "src/stories/molecules/filter-chip.stories.tsx",
         "title": "Molecules/FilterChip",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/molecules-filterchip--docs"
-      },
-      "registry": {
-        "name": "@factory/filter-chip",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/filter-chip.json"
       }
     },
     {
@@ -881,7 +804,6 @@
       "composes": ["formatted-value", "delta-indicator"],
       "source": ["src/components/panels/kpi-value.tsx"],
       "package": "@factory/panels",
-      "registryItem": "@factory/kpi-value",
       "figmaNode": null,
       "tokens": [
         "kpi.value.typography",
@@ -909,10 +831,6 @@
         "file": "src/stories/molecules/kpi-value.stories.tsx",
         "title": "Molecules/KpiValue",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/molecules-kpivalue--docs"
-      },
-      "registry": {
-        "name": "@factory/kpi-value",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/kpi-value.json"
       }
     },
     {
@@ -926,7 +844,6 @@
       "composes": [],
       "source": ["scripts/tokens/engines.ts"],
       "package": "@factory/panels",
-      "registryItem": "@factory/legend",
       "figmaNode": null,
       "tokens": [
         "chart.label.typography",
@@ -958,10 +875,6 @@
         "file": "src/stories/molecules/legend.stories.tsx",
         "title": "Molecules/Legend",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/molecules-legend--docs"
-      },
-      "registry": {
-        "name": "@factory/legend",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/legend.json"
       }
     },
     {
@@ -975,7 +888,6 @@
       "composes": [],
       "source": ["src/components/ui/nav-card.tsx", "src/styles.css"],
       "package": "@factory/ui",
-      "registryItem": "@factory/nav-card",
       "figmaNode": null,
       "tokens": [
         "nav-card.bg",
@@ -1012,10 +924,6 @@
         "file": "src/stories/molecules/nav-card.stories.tsx",
         "title": "Molecules/NavCard",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/molecules-navcard--docs"
-      },
-      "registry": {
-        "name": "@factory/nav-card",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/nav-card.json"
       }
     },
     {
@@ -1029,7 +937,6 @@
       "composes": ["tooltip", "button", "icon"],
       "source": ["src/components/panels/panel-frame.tsx", "src/renderers/PanelRenderer.tsx"],
       "package": "@factory/panels",
-      "registryItem": "@factory/panel-frame",
       "figmaNode": null,
       "tokens": [
         "panel.bg",
@@ -1066,10 +973,6 @@
         "file": "src/stories/molecules/panel-frame.stories.tsx",
         "title": "Molecules/PanelFrame",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/molecules-panelframe--docs"
-      },
-      "registry": {
-        "name": "@factory/panel-frame",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/panel-frame.json"
       }
     },
     {
@@ -1085,8 +988,7 @@
       "gap": { "priority": "P3", "reason": "CRUD list pages need it; no screen does yet." },
       "lld": "docs/lld/search-box.md",
       "fullLld": false,
-      "story": null,
-      "registry": null
+      "story": null
     },
     {
       "id": "title-band",
@@ -1099,7 +1001,6 @@
       "composes": [],
       "source": ["src/components/ui/title-band.tsx"],
       "package": "@factory/ui",
-      "registryItem": "@factory/title-band",
       "figmaNode": null,
       "tokens": [
         "page.title.typography",
@@ -1129,10 +1030,6 @@
         "file": "src/stories/molecules/title-band.stories.tsx",
         "title": "Molecules/TitleBand",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/molecules-titleband--docs"
-      },
-      "registry": {
-        "name": "@factory/title-band",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/title-band.json"
       }
     },
     {
@@ -1151,8 +1048,7 @@
       },
       "lld": "docs/lld/app-header.md",
       "fullLld": false,
-      "story": null,
-      "registry": null
+      "story": null
     },
     {
       "id": "chart-panel",
@@ -1177,7 +1073,6 @@
       ],
       "panel": { "renderers": ["vega-lite", "flint", "d3", "plotly"] },
       "package": "@factory/panels",
-      "registryItem": "@factory/chart-panel",
       "figmaNode": null,
       "tokens": [
         "chart.label.typography",
@@ -1215,10 +1110,6 @@
         "file": "src/stories/organisms/chart-panel.stories.tsx",
         "title": "Organisms/ChartPanel",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/organisms-chartpanel--docs"
-      },
-      "registry": {
-        "name": "@factory/chart-panel",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/chart-panel.json"
       }
     },
     {
@@ -1233,7 +1124,6 @@
       "source": ["src/components/panels/data-table.tsx", "src/renderers/PanelRenderer.tsx"],
       "panel": { "renderers": ["table"] },
       "package": "@factory/panels",
-      "registryItem": "@factory/data-table",
       "figmaNode": null,
       "tokens": [
         "table.bg",
@@ -1277,10 +1167,6 @@
         "file": "src/stories/organisms/data-table.stories.tsx",
         "title": "Organisms/DataTable",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/organisms-datatable--docs"
-      },
-      "registry": {
-        "name": "@factory/data-table",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/data-table.json"
       }
     },
     {
@@ -1294,7 +1180,6 @@
       "composes": ["filter-chip", "select", "skeleton"],
       "source": ["src/dashboard/FilterBar.tsx"],
       "package": "@factory/panels",
-      "registryItem": "@factory/filter-bar",
       "figmaNode": null,
       "tokens": [
         "filter.gap",
@@ -1326,10 +1211,6 @@
         "file": "src/stories/organisms/filter-bar.stories.tsx",
         "title": "Organisms/FilterBar",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/organisms-filterbar--docs"
-      },
-      "registry": {
-        "name": "@factory/filter-bar",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/filter-bar.json"
       }
     },
     {
@@ -1344,7 +1225,6 @@
       "source": ["src/renderers/KpiCard.tsx"],
       "panel": { "renderers": ["kpi"] },
       "package": "@factory/panels",
-      "registryItem": "@factory/kpi-card",
       "figmaNode": null,
       "tokens": ["kpi.value.typography", "kpi.value.text", "panel.status.text", "sparkline.gap"],
       "newTokens": ["kpi.label.typography"],
@@ -1371,10 +1251,6 @@
         "file": "src/stories/organisms/kpi-card.stories.tsx",
         "title": "Organisms/KpiCard",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/organisms-kpicard--docs"
-      },
-      "registry": {
-        "name": "@factory/kpi-card",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/kpi-card.json"
       }
     },
     {
@@ -1388,7 +1264,6 @@
       "composes": [],
       "source": ["src/components/d3/RankedBars.tsx", "src/components/d3/charts.ts"],
       "package": "@factory/panels",
-      "registryItem": "@factory/ranked-bars",
       "figmaNode": null,
       "tokens": [
         "chart.label.typography",
@@ -1425,10 +1300,6 @@
         "file": "src/stories/organisms/ranked-bars.stories.tsx",
         "title": "Organisms/RankedBars",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/organisms-rankedbars--docs"
-      },
-      "registry": {
-        "name": "@factory/ranked-bars",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/ranked-bars.json"
       }
     },
     {
@@ -1447,8 +1318,7 @@
       },
       "lld": "docs/lld/sidebar.md",
       "fullLld": false,
-      "story": null,
-      "registry": null
+      "story": null
     },
     {
       "id": "crud-list-template",
@@ -1466,8 +1336,7 @@
       },
       "lld": "docs/lld/crud-list-template.md",
       "fullLld": false,
-      "story": null,
-      "registry": null
+      "story": null
     },
     {
       "id": "dashboard-template",
@@ -1480,7 +1349,6 @@
       "composes": ["title-band", "filter-bar", "kpi-card", "chart-panel", "skeleton"],
       "source": ["src/dashboard/DashboardView.tsx"],
       "package": "@factory/panels",
-      "registryItem": "@factory/dashboard-template",
       "figmaNode": null,
       "tokens": [
         "page.bg",
@@ -1515,10 +1383,6 @@
         "file": "src/stories/templates/dashboard-template.stories.tsx",
         "title": "Templates/DashboardTemplate",
         "url": "https://amandianeze.github.io/dashboard-factory/?path=/docs/templates-dashboardtemplate--docs"
-      },
-      "registry": {
-        "name": "@factory/dashboard-template",
-        "url": "https://amandianeze.github.io/dashboard-factory/r/dashboard-template.json"
       }
     },
     {
@@ -1537,8 +1401,7 @@
       },
       "lld": "docs/lld/detail-template.md",
       "fullLld": false,
-      "story": null,
-      "registry": null
+      "story": null
     },
     {
       "id": "settings-template",
@@ -1553,8 +1416,7 @@
       "gap": { "priority": "P3", "reason": "Product UI; no settings page exists yet." },
       "lld": "docs/lld/settings-template.md",
       "fullLld": false,
-      "story": null,
-      "registry": null
+      "story": null
     }
   ]
 }
