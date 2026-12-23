@@ -7,6 +7,7 @@
 [Transforms](../../src/data/transforms.ts) ·
 [Dataset loader](../../src/data/useDatasets.ts) ·
 [ADR-002: Chart authoring layer](../adr/ADR-002-chart-authoring-layer.md) ·
+[ADR-006: Open backend & semantic interoperability](../adr/ADR-006-open-backend-and-semantic-interoperability.md) ·
 [Gate 1: token architecture](../tokens/gate-1.md) ·
 [Gate 4: LLD system](../lld/gate-4.md) ·
 [Interactions LLD](../interactions/lld.md) ·
@@ -77,6 +78,61 @@ export interface DatasetQuery {
 5. **Two-tier execution mode (`capability`):**
    - `raw`: Endpoint returns `Row[]` (filtered or full); client executes `transforms.ts` identically to fixtures (smallest step for initial API endpoints).
    - `pushdown`: Endpoint accepts `DatasetQuery` (`POST` or canonical query params) per panel or batched per dashboard and returns pre-aggregated `Row[]` keyed by the panel's requested `measures` and `groupBy`. Panels whose engine still computes transforms natively (e.g. Vega-Lite `transform` / `bin` / `timeUnit`, or Flint templates) receive the lowest common grain declared by the panel rather than double-aggregating.
+
+### 2.3 Open-source backend sources (`SQLite`, `DuckDB`, `PostgreSQL`, `GraphQL`)
+
+A core architectural boundary of Dashboard Factory ([ADR-006](../adr/ADR-006-open-backend-and-semantic-interoperability.md)) is that the **underlying data backend stays open-source and self-hostable** — never locked into Microsoft Fabric or any single cloud BI ecosystem. The Phase 3 backend query layer compiles `DatasetQuery` against four first-class open-source backend adapters:
+
+| Backend source | Role & sweet spot                                                                                   | `DatasetQuery` execution strategy                                                                                                                       | Parity notes                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SQLite**     | Embedded, single-file relational store for local dev, edge/desktop apps, and small operational data | Parameterized SQL builder (`WHERE IN`, `GROUP BY`, `ORDER BY`, `LIMIT`) over `raw` or `pushdown` mode                                                   | Express UTC day/week/month bucketing with explicit UTC date expressions matching `periodStart` / Sunday-split `utcyearweek`; preserve `NULL` aggregates (never `0`) |
+| **DuckDB**     | Embedded analytical OLAP engine for fast aggregations, Parquet/CSV/Iceberg files, and CI parity     | Columnar SQL pushdown (`GROUP BY`, window/period-offset CTEs, ratio aggregates after grouping); ideal reference engine for offline contract tests       | Align `date_trunc` / Sunday-split week logic to `periodStart` (`src/data/transforms.ts`); supports high-cardinality scans without shipping raw rows to browser      |
+| **PostgreSQL** | Production multi-user relational/analytical database with indexing, views, and RBAC/RLS             | Parameterized SQL pushdown with CTEs for `PeriodOffsetExpr` and `RatioMeasureExpr`; supports connection pooling and role-scoped queries                 | Enforce `AT TIME ZONE 'UTC'` on all temporal bucketing and interval predicates; return `meta.partialPeriods` / `meta.asOf` from query metadata                      |
+| **GraphQL**    | Schema-typed API gateway for federated services and operational backends without direct SQL         | Typed GraphQL query/variable compiler mapping `where`, `intervals`, `groupBy`, `measures`, `orderBy`, and `limit` onto declared schema fields/resolvers | Supports `raw` mode (fetch typed nodes + client `transforms.ts`) when a GraphQL server lacks server-side group-by, and `pushdown` mode for analytical resolvers     |
+
+```mermaid
+flowchart LR
+  subgraph Sources["Open-Source Data Sources"]
+    SQLite["SQLite"]
+    DuckDB["DuckDB"]
+    Postgres["PostgreSQL"]
+    GraphQL["GraphQL"]
+  end
+
+  OM["OpenMetadata Data Catalog (MCP + REST)"]
+  Ossie["Apache Ossie Semantic Model (YAML/JSON)"]
+  PBIModel["Power BI Semantic Model (.pbip / TMDL)"]
+  OtherBI["Other BI Semantic Models"]
+  Compiler["Semantic & Query Compiler (DatasetQuery)"]
+  SB["Storybook UI/Viz Catalog (MCP + catalog.json)"]
+  Spec["DashboardSpec (dashboards/*.dashboard.yaml)"]
+
+  SQLite & DuckDB & Postgres & GraphQL --> OM
+  OM -->|"Schemas, lineage & glossary"| Ossie
+  OM -->|"Synthesize / sync"| PBIModel
+  Ossie <-->|"apache/ossie-converters"| PBIModel
+  Ossie <-->|"apache/ossie-converters"| OtherBI
+
+  Ossie --> Compiler
+  Compiler --> SQLite & DuckDB & Postgres & GraphQL
+  Compiler -.->|"Optional live DAX / RLS"| PBIModel
+
+  Ossie -->|"Measures, grains & formats"| Spec
+  SB -->|"Components, renderers & tokens"| Spec
+  Spec -->|"source: api"| Compiler
+```
+
+Backend connection details and credentials live **only** in server configuration / environment variables — never inside `dashboards/*.dashboard.yaml` specs, `catalog.json`, or `run.json`. Dashboard specs reference only relative `/api/...` endpoints and declared semantic dataset/measure IDs.
+
+### 2.4 Data catalog discovery & dual-catalog factory loop (`OpenMetadata` ↔ `Storybook`)
+
+Dashboard Factory operates as a **two-catalog assembly line** ([ADR-006](../adr/ADR-006-open-backend-and-semantic-interoperability.md)):
+
+1. **Discover via OpenMetadata (Data Catalog):** The factory connects to **OpenMetadata** (via its MCP server `{OMURL}/mcp` or REST API) to inspect database/API services (**SQLite**, **DuckDB**, **PostgreSQL**, **GraphQL**, and cataloged **Power BI** assets): table schemas, primary/foreign-key joins, column profiles, data quality checks, lineage, and business glossary terms.
+2. **Synthesize the backend semantic model:** From that catalog metadata plus a dashboard brief, the factory builds its own governed semantic model targeting either:
+   - **Open-source semantic model:** an **Apache Ossie** YAML/JSON model backed by SQLite, DuckDB, PostgreSQL, or GraphQL (executed via the `DatasetQuery` compiler), **or**
+   - **Power BI Semantic Model:** a `.pbip`/TMDL semantic model emitted via `apache/ossie-converters` (or authored via Power BI Modeling MCP) for teams standardizing on Power BI / Fabric.
+3. **Connect to Storybook (UI & Visualization Catalog) to build the frontend via spec:** Once the semantic model defines the available measures, dimensions, temporal grains, polarity, and format tokens, the factory queries **Storybook** (`http://localhost:6006/mcp`) and `catalog.json` to select the right built panel organisms (`kpi-card`, `data-table`, `chart-panel`), chart engines ([ADR-002](../adr/ADR-002-chart-authoring-layer.md)), and DTCG tokens, then emits a validated `dashboards/<id>.dashboard.yaml` spec.
 
 ---
 
@@ -186,6 +242,24 @@ export const KpiCompareTo = z.union([
 
 This ensures Power BI pages like `fp-scenario-v2` and `variance-waterfall-extended` (`docs/powerbi-importer/lld.md` §5) retain genuine YoY/margin semantics once Phase 3 lands, while keeping client-side evaluation strictly limited to safe, deterministic declarative ASTs (never `eval` or arbitrary DAX).
 
+### 3.4 Apache Ossie semantic interchange & Power BI / Fabric synergies
+
+To keep Dashboard Factory's semantic layer vendor-neutral while maximizing synergy with Power BI and Microsoft Fabric ([ADR-006](../adr/ADR-006-open-backend-and-semantic-interoperability.md)), Phase 3 adopts **Apache Ossie** (incubating — formerly Open Semantic Interchange / OSI) as the canonical interchange format for repository semantic models:
+
+1. **One open semantic definition, any backend or BI tool:**
+   - Datasets, relationships, dimensions, `SemanticMeasure` definitions, grains, and format metadata can be authored or exported as **Apache Ossie** YAML/JSON alongside the open-source backend adapters (**SQLite**, **DuckDB**, **PostgreSQL**, **GraphQL**).
+   - Using `apache/ossie-converters` (and thin factory adapters), any backend-backed semantic model in Dashboard Factory can be converted to or from **Power BI Semantic Models** (`.pbip`/TMDL), Fabric Semantic Views, and other Ossie-compliant BI semantic layers (e.g., Snowflake Semantic Views) without re-implementing metric definitions.
+   - Constructs outside Apache Ossie's portable core (advanced DAX calculation groups, custom visual-level hacks, engine-specific RLS scripts) are preserved as explicit extensions or flagged in conversion reports rather than silently lost.
+2. **Synergies with Power BI, Fabric Apps, and Rayfin CLI (without Fabric lock-in):**
+   - **Power BI & Power BI Semantic Models:**
+     - _Migrate in:_ `npm run import:powerbi` imports `.pbip` (PBIR v2.0.0 + TMDL) layouts and visuals; in Phase 3, TMDL tables, relationships, and supported measures also convert into Apache Ossie definitions so the imported dashboard can immediately run on DuckDB, PostgreSQL, SQLite, or GraphQL.
+     - _Export out:_ Teams who author open semantic models in Dashboard Factory can emit `.pbip`/TMDL Power BI Semantic Models via Apache Ossie so Power BI Desktop and self-service analysts share identical metrics.
+     - _Optional live Power BI query adapter:_ Organizations already running governed Power BI Semantic Models may optionally wire a Power BI DAX/RLS adapter behind `/api/...` (using Phase 3 `auth: 'bearer'` for Entra ID tokens) while keeping the dashboard spec completely agnostic to whether rows come from DuckDB, PostgreSQL, GraphQL, or Power BI.
+   - **Fabric Apps & Rayfin CLI:**
+     - **Fabric Apps** scaffolded and deployed via Microsoft's **Rayfin CLI** (`@microsoft/rayfin`, `npx rayfin up`) share Dashboard Factory's code-first, AI-agent-friendly architecture.
+     - Dashboard Factory's `@factory/*` npm packages ([ADR-004](../adr/ADR-004-catalog-distribution.md)), spec-driven panels, Phase 7 host theming (`useHostTheme()`), and host auth hook (`getAuthHeaders` in §4.2) are designed to drop cleanly into a Rayfin-managed Fabric App when teams want Fabric workspace hosting, Entra ID auth, or transactional write-back workflows.
+     - **Architectural boundary:** Unlike native Fabric Apps—which default to Fabric-managed BaaS, OneLake, and Power BI Semantic Models—Dashboard Factory keeps its core data storage (**SQLite**, **DuckDB**, **PostgreSQL**, **GraphQL**) and semantic contract (**Apache Ossie**) 100% open-source and runnable outside Microsoft Fabric.
+
 ---
 
 ## 4. Typed API dataset contract (`source: 'api'`)
@@ -270,20 +344,26 @@ Phase 3 fulfills that comment without requiring a live backend during `npm run v
    - Validates `DatasetQuery` serialization, response envelope parsing, `AbortError` suppression, TTL cache hits/evictions, auth header injection, and parity between `transforms.ts` client execution and mock `pushdown` endpoint responses.
    - Ensures `source: 'api'` specs without `contractFixture` still pass cross-reference validation (`fields`, `measures`, `filters`, `interactions`) while emitting a clear contract-test requirement in CI when live endpoints are registered.
 
-### 4.4 MCP metric catalog exposure (`.mcp.json`)
+### 4.4 MCP data & metric catalog exposure (`.mcp.json`)
 
-Today `.mcp.json` configures three MCP servers: `playwright`, `context7`, and `storybook` (`http://localhost:6006/mcp`). When agents author dashboards (`/new-dashboard`, `spec-author`), they discover UI components via `catalog.json` / Storybook MCP, but have no structured catalog for approved business metrics, dimensions, and grain rules.
+Today `.mcp.json` configures three MCP servers: `playwright`, `context7`, and `storybook` (`http://localhost:6006/mcp`). When agents author dashboards (`/new-dashboard`, `spec-author`), they discover UI and visualization components via `catalog.json` and the **Storybook MCP**, but have no structured catalog for upstream data sources, table joins, or approved business metrics.
 
-Phase 3 adds a read-only **Metric Catalog MCP server** (`scripts/mcp/metrics.ts`, registered in `.mcp.json` under `metrics` using stdio transport):
+Phase 3 completes the **two-catalog MCP topology** by pairing **OpenMetadata MCP** (upstream data catalog) with a read-only **Metric Catalog MCP server** (`scripts/mcp/metrics.ts`) alongside **Storybook MCP**:
 
-| MCP primitive | Name / URI                  | Payload & grounding                                                                                                                                                                                   |
-| ------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Resource      | `factory://metrics/catalog` | Generated metric & dataset index compiled from `dashboards/*.dashboard.yaml` + semantic catalog definitions (names, descriptions, `fields`, `measures`, `format` tokens, allowed `grain`, `polarity`) |
-| Tool          | `list_datasets`             | Lists available fixture and `source: 'api'` datasets, declared fields, semantic types, and supported query mode (`raw` \| `pushdown`)                                                                 |
-| Tool          | `get_metric_definition`     | Returns exact field/measure ID, `FormatTokenRef`, `KpiCompareTo` defaults, valid grains (`day` \| `week` \| `month`), and Flint `semanticType` so agents never invent format strings or aggregates    |
-| Tool          | `validate_query_plan`       | Dry-runs a `DatasetQuery` against the semantic catalog (checking field existence, valid grain, and `sum`/`mean` quantitative constraints) before writing YAML                                         |
+1. **OpenMetadata MCP (`{OMURL}/mcp`, configured in `.mcp.json` via env-backed URL/token when connected):**
+   - Exposes OpenMetadata's unified metadata graph (tables, columns, PK/FK relationships, data quality/profiles, lineage, glossary terms, and service metadata for SQLite, DuckDB, PostgreSQL, GraphQL, and Power BI).
+   - Used by the factory during discovery to understand how to connect to backend sources and synthesize a new Apache Ossie or Power BI semantic model.
+2. **Factory Metric Catalog MCP (`scripts/mcp/metrics.ts`, registered in `.mcp.json` under `metrics` using stdio transport):**
+   - Strictly read-only over committed repository files (Apache Ossie semantic models + `dashboards/*.dashboard.yaml`), so offline CI and deterministic `factory:run` benchmarks work without live database or OpenMetadata credentials.
 
-Security & determinism rules: the MCP server is strictly read-only, reads only committed repository files (no live database credentials, no network calls), and has a `--check` build target (`npm run metrics:build -- --check`) mirroring `catalog:build -- --check`.
+| MCP primitive | Name / URI                  | Payload & grounding                                                                                                                                                                                                                                         |
+| ------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resource      | `factory://metrics/catalog` | Generated metric & dataset index compiled from `dashboards/*.dashboard.yaml` + Apache Ossie semantic catalog definitions (names, descriptions, OpenMetadata FQNs, `fields`, `measures`, `format` tokens, `grain`, `polarity`, backend adapter capabilities) |
+| Tool          | `list_datasets`             | Lists available fixture and `source: 'api'` datasets, declared fields, semantic types, OpenMetadata lineage references, and supported query mode (`raw` \| `pushdown`)                                                                                      |
+| Tool          | `get_metric_definition`     | Returns exact field/measure ID, `FormatTokenRef`, `KpiCompareTo` defaults, valid grains (`day` \| `week` \| `month`), and Flint `semanticType` so agents pair metrics with Storybook components without guessing                                            |
+| Tool          | `validate_query_plan`       | Dry-runs a `DatasetQuery` against the semantic catalog (checking field existence, valid grain, and `sum`/`mean` quantitative constraints) before writing YAML                                                                                               |
+
+Security & determinism rules: the local `metrics` MCP server is strictly read-only, reads only committed repository files (no live database credentials, no network calls), and has a `--check` build target (`npm run metrics:build -- --check`) mirroring `catalog:build -- --check`. Live OpenMetadata MCP access is opt-in via host environment variables and never embeds credentials in `.mcp.json` or dashboard specs.
 
 ### 4.5 Zod 4 upgrade readiness
 
@@ -305,12 +385,12 @@ Before adding new Phase 3 unions (`FormatSpec`, `KpiCompareTo`, `SemanticMeasure
 
 Once the §1 deferral gates are cleared, Phase 3 lands in four incremental, independently verifiable PRs:
 
-| Step   | Scope                                                                                                             | Primary files touched                                                                                                                                           | Gate / check                                              |
-| ------ | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| **3A** | Package LLDs for `format` and `semantic-layer` + `FormatTokenRef` resolution                                      | `docs/format/lld.md`, `docs/semantic/lld.md`, `src/spec/d3Format.ts`, `src/theme/generated/themes.ts` consumers                                                 | Package LLD gate + `npm run lld:check` + `npm run verify` |
-| **3B** | Semantic measures + `KpiCompareTo` period offsets + client `transforms.ts` parity                                 | `src/spec/schema.ts`, `docs/lld/kpi-value.props.ts`, `src/data/transforms.ts`, `src/renderers/{KpiCard,FlintChart,VegaLiteChart,PlotlyChart,vegaChartData}.ts*` | `npm run spec:schema` + unit & e2e invariance tests       |
-| **3C** | Typed `source: 'api'` contract (`DatasetQuery`, auth, LRU/TTL cache, abort, `contractFixture` in `spec:validate`) | `src/spec/schema.ts`, `src/data/useDatasets.ts`, `scripts/lib/specs.ts`, `tests/unit/api-datasets.test.ts`                                                      | Mock API contract suite + `npm run verify`                |
-| **3D** | Power BI complex DAX bridge + Metric Catalog MCP + Zod 4 migration                                                | `scripts/powerbi/parse-dax.ts`, `scripts/powerbi/map-visuals.ts`, `scripts/mcp/metrics.ts`, `.mcp.json`, `scripts/export-schema.ts`                             | Power BI golden tests + MCP smoke test + `npm run verify` |
+| Step   | Scope                                                                                                                                                                                   | Primary files touched                                                                                                                                                 | Gate / check                                                            |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| **3A** | Package LLDs for `format` and `semantic-layer` (including Apache Ossie mapping) + `FormatTokenRef` resolution                                                                           | `docs/format/lld.md`, `docs/semantic/lld.md`, `src/spec/d3Format.ts`, `src/theme/generated/themes.ts` consumers                                                       | Package LLD gate + `npm run lld:check` + `npm run verify`               |
+| **3B** | Semantic measures + `KpiCompareTo` period offsets + client `transforms.ts` parity                                                                                                       | `src/spec/schema.ts`, `docs/lld/kpi-value.props.ts`, `src/data/transforms.ts`, `src/renderers/{KpiCard,FlintChart,VegaLiteChart,PlotlyChart,vegaChartData}.ts*`       | `npm run spec:schema` + unit & e2e invariance tests                     |
+| **3C** | Typed `source: 'api'` contract + open-source backend adapters (SQLite, DuckDB, PostgreSQL, GraphQL) + auth/cache/abort/contracts                                                        | `src/spec/schema.ts`, `src/data/useDatasets.ts`, `scripts/lib/specs.ts`, backend adapters, `tests/unit/api-datasets.test.ts`                                          | Mock & embedded (SQLite/DuckDB) contract suite + `verify`               |
+| **3D** | OpenMetadata catalog discovery & semantic synthesis, Apache Ossie ↔ Power BI TMDL converters, complex DAX bridge, Metric Catalog MCP, optional Power BI/Rayfin host seam, Zod 4 upgrade | `scripts/powerbi/parse-dax.ts`, `scripts/powerbi/map-visuals.ts`, OpenMetadata/Ossie synthesis CLI, `scripts/mcp/metrics.ts`, `.mcp.json`, `scripts/export-schema.ts` | Power BI, OpenMetadata & Ossie golden tests + MCP smoke test + `verify` |
 
 ---
 

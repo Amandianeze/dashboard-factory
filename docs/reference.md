@@ -1,0 +1,295 @@
+# Dashboard Factory — Reference
+
+Operational reference verified against `package.json`, `src/`, `scripts/`, `.claude/`, `.mcp.json`,
+`.storybook/`, and `.github/workflows/`.
+
+## 1. Directory map
+
+| Path                                                  | Purpose                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dashboards/`                                         | Committed YAML dashboard specs (`revenue-overview.dashboard.yaml`, `sp500-today.dashboard.yaml`) and generated `dashboard.schema.json`.                                                                                                                                                           |
+| `briefs/`                                             | Factory Phase 4 dashboard request briefs (`market-session`, `product-mix`, `regional-margin`).                                                                                                                                                                                                    |
+| `tokens/`                                             | DTCG 2025.10 design tokens (`primitive/`, `dataviz/`, `motion.tokens.json`, `semantic/`, `density/`, `component/`) and `format.json`.                                                                                                                                                             |
+| `src/spec/`                                           | Zod dashboard schema (`schema.ts`), YAML + D3 validator (`validate.ts`), format validator (`d3Format.ts`), types (`types.ts`), and generated `generated/panel-kinds.ts`.                                                                                                                          |
+| `src/dashboard/`                                      | Spec loader (`registry.ts`), `DashboardView.tsx`, and `FilterBar.tsx`.                                                                                                                                                                                                                            |
+| `src/renderers/`                                      | `PanelRenderer.tsx` switch, `PanelErrorBoundary`, and adapters (`KpiCard`, `VegaLiteChart`, `FlintChart`, `D3Chart`, `PlotlyChart`, `VegaView`, pure `*Spec`/`*Figure` builders).                                                                                                                 |
+| `src/components/ui/`                                  | Product UI atoms and molecules (14 components: Base UI + `cva` + Tailwind token utilities).                                                                                                                                                                                                       |
+| `src/components/panels/`                              | Analytics panel components (`chart-panel`, `data-table`, `filter-chip`, `kpi-value`, `panel-frame`, `sparkline`).                                                                                                                                                                                 |
+| `src/components/d3/`                                  | D3 chart contract (`charts.ts`), component map (`registry.tsx`), and bespoke charts (`RankedBars.tsx`).                                                                                                                                                                                           |
+| `src/data/`                                           | Dataset loader (`useDatasets.ts`), pure filter/aggregate/interval transforms (`transforms.ts`), and chart text-alternative summaries (`chartData.ts`).                                                                                                                                            |
+| `src/theme/`                                          | `ThemeProvider.tsx`, `ThemePicker.tsx`, utilities-only `tailwind.css`, and `generated/` (`tokens.css`, `themes.ts`, `engines.ts`, `figma-variables.json`).                                                                                                                                        |
+| `src/foundations/`                                    | `#/foundations` page rendering all themes, palettes, type scale, and density spacing.                                                                                                                                                                                                             |
+| `src/stories/`                                        | 26 CSF Factories Storybook stories (`atoms/`, `molecules/`, `organisms/`, `templates/`), one per built catalog item.                                                                                                                                                                              |
+| `scripts/`                                            | Deterministic codegen, validation, fixture generation, Power BI importer (`powerbi/`), token build (`tokens/`), catalog/LLD (`catalog/`, `lld/`), `DESIGN.md` (`design-md/`), code inventory (`inventory/`), and factory runner (`factory/`).                                                     |
+| `docs/`                                               | ADRs (`adr/`), component LLDs + `.props.ts` (`lld/`), design docs (`factory/`, `interactions/`, `powerbi-importer/`), generated `tokens/contrast-matrix.md`, `taxonomy.md`, audits (`inventory/`, `design-md/`, `reviews/`), and this doc set (`overview.md`, `architecture.md`, `reference.md`). |
+| `public/`                                             | Static assets served by Vite and Storybook: generated `data/*.json` fixtures, and generated `favicon.svg`.                                                                                                                                                                                        |
+| `tests/unit/`                                         | 13 Vitest unit test suites (Node environment).                                                                                                                                                                                                                                                    |
+| `tests/e2e/`                                          | 4 Playwright suites (`dashboards`, `chart-alternatives`, `interactions`, `themes`) and committed Linux screenshot baselines (`*-snapshots/`).                                                                                                                                                     |
+| `tests/fixtures/`                                     | Fixture slices for Power BI golden tests (`powerbi/`, 4 projects) and factory runner unit tests (`factory/sample-run/`).                                                                                                                                                                          |
+| `.claude/`                                            | Claude Code harness: `settings.json`, `hooks/`, `agents/`, `commands/`, and `skills/`.                                                                                                                                                                                                            |
+| `.storybook/`                                         | Storybook 10 (`@storybook/react-vite`) config with `addon-docs`, `addon-a11y`, `addon-vitest`, and `addon-mcp`.                                                                                                                                                                                   |
+| `.github/workflows/`                                  | `ci.yml` (PR merge gate), `pages.yml` (Storybook + catalog deploy), and `factory.yml` (manual headless factory runs).                                                                                                                                                                             |
+| `CLAUDE.md`, `DESIGN.md`, `README.md`, `catalog.json` | Root workspace guide, design contract (generated front matter + prose), project README, and generated catalog (34 items).                                                                                                                                                                         |
+
+**Gitignored build/runtime directories:** `dist/`, `storybook-static/`, `factory-runs/`,
+`test-results/`, `playwright-report/`.
+
+## 2. npm scripts (grouped by purpose)
+
+All 38 scripts defined in `package.json`:
+
+### Development and build
+
+| Script    | Command                      | Purpose                                                                       |
+| --------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| `dev`     | `vite`                       | Start Vite dev server (`http://localhost:5173`; `#/d/<id>`, `#/foundations`). |
+| `build`   | `tsc --noEmit && vite build` | Type-check and build production bundle into `dist/`.                          |
+| `preview` | `vite preview`               | Serve the `dist/` production build locally.                                   |
+
+### Formatting, linting, and type-checking
+
+| Script               | Command                                             | Purpose                                                                                                                                      |
+| -------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `typecheck`          | `tsc --noEmit`                                      | Run TypeScript strict type-checking across `src`, `scripts`, `tests`, `docs/lld`, `.storybook`, and root configs.                            |
+| `lint`               | `eslint --max-warnings 0 .`                         | Run ESLint with `noInlineConfig: true` (disallows `eslint-disable`), D3 DOM-mutation bans in `src/`, and `process.cwd()` bans in `scripts/`. |
+| `lint:no-raw-values` | `tsx scripts/inventory/code-inventory.ts --check`   | Fail on raw design values outside `src/theme/` unless justified with `raw-ok: <reason>` (or `raw-ok: {token.path}`).                         |
+| `inventory:code`     | `tsx scripts/inventory/code-inventory.ts --summary` | Regenerate `docs/inventory/code-inventory.csv` and print category counts.                                                                    |
+| `format`             | `prettier --write .`                                | Format repository files with Prettier (`.prettierrc.json`).                                                                                  |
+| `format:check`       | `prettier --check .`                                | Check Prettier formatting without modifying files.                                                                                           |
+
+### Testing and verification
+
+| Script         | Command                          | Purpose                                                                                                                                           |
+| -------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `verify`       | _(15 chained checks; see §4)_    | Fast "done" gate covering types, lint, tokens, `DESIGN.md`, LLDs, catalog, schema, specs, briefs, unit tests, and Storybook tests.                |
+| `test`         | `vitest run --project unit`      | Run all 13 unit test files in `tests/unit/` (Node environment).                                                                                   |
+| `test:watch`   | `vitest --project unit`          | Watch mode for unit tests.                                                                                                                        |
+| `test:stories` | `vitest run --project storybook` | Run all 26 Storybook stories in headless Playwright Chromium (render, play functions, and axe a11y).                                              |
+| `test:e2e`     | `playwright test`                | Build app, serve on `:4173`, render every dashboard/theme in Chromium, test interactions and chart text alternatives, and diff screenshots.       |
+| `panel:render` | `tsx scripts/render-panel.ts`    | Render one panel (`-- <dash> <panel> [--filter id=a,b]`) in Chromium; outputs PNG + compiled Vega/Vega-Lite JSON in `test-results/render-panel/`. |
+
+### Dashboard specs and Power BI import
+
+| Script           | Command                         | Purpose                                                                                                                                                                               |
+| ---------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new:dashboard`  | `tsx scripts/new-dashboard.ts`  | Scaffold `dashboards/<id>.dashboard.yaml` (`-- <id> "<Title>" [fixture.json]`).                                                                                                       |
+| `spec:validate`  | `tsx scripts/validate-specs.ts` | Validate all specs (or `-- path ...`): Zod schema, cross-refs, D3 props, every fixture row, Flint semantics/validator, and Vega-Lite compile.                                         |
+| `spec:schema`    | `tsx scripts/export-schema.ts`  | Export `dashboards/dashboard.schema.json` from `src/spec/schema.ts` (`-- --check` fails if stale).                                                                                    |
+| `import:powerbi` | `tsx scripts/powerbi/cli.ts`    | Convert a Power BI `.pbip` (PBIR v2.0.0 + TMDL) page into a spec, fixture JSON, and Markdown import report (`--list-pages`, `--dry-run`, `--page`, `--id`, `--csv-dir`, `--out-dir`). |
+
+### Data fixtures
+
+| Script          | Command                            | Purpose                                                                                                                   |
+| --------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `data:fixtures` | `tsx scripts/generate-fixtures.ts` | Deterministically regenerate `public/data/sales_daily.json`, `sp500_intraday.json`, and `sp500_session.json`.             |
+| `data:yahoo`    | `tsx scripts/fetch-yahoo-sp500.ts` | Fetch latest S&P 500 (`^GSPC`) 1d/5m bars into `scripts/snapshots/yahoo-gspc-1d-5m.json`.                                 |
+| `data:profile`  | `tsx scripts/profile-fixture.ts`   | Check every row of fixture datasets against declared field types and print cardinality, nulls, ranges, and label lengths. |
+
+### Design tokens and `DESIGN.md`
+
+| Script            | Command                              | Purpose                                                                                                                                          |
+| ----------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tokens:build`    | `tsx scripts/tokens/build.ts`        | Validate tokens and generate `src/theme/generated/*` + `public/favicon.svg` (`-- --check` fails if stale).                                       |
+| `tokens:validate` | `tsx scripts/tokens/validate.ts`     | Validate parity, tiers, orphans, WCAG contrast, CVD separation, ramps, and formats; writes `docs/tokens/contrast-matrix.md` unless `-- --quiet`. |
+| `design:build`    | `tsx scripts/design-md/cli.ts build` | Regenerate `DESIGN.md` YAML front matter from `tokens/`, keeping prose intact.                                                                   |
+| `design:check`    | `tsx scripts/design-md/cli.ts check` | Verify `DESIGN.md` front matter freshness and DTCG export round-trip against `tokens/`.                                                          |
+| `design:lint`     | `tsx scripts/design-md/cli.ts lint`  | Run `@google/design.md` linter plus required section order checks (fails on errors or warnings).                                                 |
+| `design:diff`     | `tsx scripts/design-md/cli.ts diff`  | Compare `DESIGN.md` against `<ref>` (default `DESIGN_DIFF_BASE` or `master`); fail on regressions.                                               |
+| `design:taste`    | `tsx scripts/design-md/cli.ts taste` | Add a `"Do ..."` or `"Don't ..."` rule to `DESIGN.md` on a new `taste/<slug>` branch and commit it for PR review.                                |
+
+### Catalog and Storybook
+
+| Script            | Command                                       | Purpose                                                                                                                                                      |
+| ----------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lld:check`       | `tsx scripts/lld/check.ts`                    | Validate `docs/lld/*.md` front matter, cross-file references, and required `_template.md` body sections.                                                     |
+| `catalog:build`   | `tsx scripts/catalog/build.ts`                | Build `catalog.json`, `src/spec/generated/panel-kinds.ts`, and the catalog block in `docs/taxonomy.md`; checks story coverage (`-- --check` fails if stale). |
+| `storybook`       | `storybook dev -p 6006`                       | Start Storybook 10 dev server on `:6006` (MCP endpoint at `/mcp`).                                                                                           |
+| `storybook:build` | `storybook build -o storybook-static --quiet` | Build static Storybook site into `storybook-static/`.                                                                                                        |
+
+### Factory runs (Phase 4)
+
+| Script            | Command                               | Purpose                                                                                                                                                                                          |
+| ----------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `factory:check`   | `tsx scripts/factory/check-briefs.ts` | Validate `briefs/*.brief.md` front matter, filename match, and fixture existence.                                                                                                                |
+| `factory:run`     | `tsx scripts/factory/run-brief.ts`    | Run one brief headlessly through `/new-dashboard` via `claude -p`, grade it, and write evidence to `factory-runs/<runId>/` (supports `--dry-run`, `--model`, `--max-budget-usd`, `--max-turns`). |
+| `factory:report`  | `tsx scripts/factory/report.ts`       | Aggregate `run.json` + validation telemetry into Markdown tables for Runs, Setups, By brief, and Spec validation by renderer (`--model`, `--claude-code`, `<dir>...`).                           |
+| `factory:collect` | `tsx scripts/factory/collect.ts`      | Download completed `factory.yml` workflow artifacts via `gh` into `factory-runs/collected/<dispatchId>/` (`--limit`, `--repo`).                                                                  |
+
+## 3. Generated files and rebuild commands
+
+Do not hand-edit generated files. Most are write-protected by `.claude/hooks/guard-paths.mjs` and
+checked for freshness by `npm run verify`.
+
+| Generated path                                                                      | Source of truth                                                                         | Rebuild command                                       | Committed?                                | Hook-protected?                        |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------- | -------------------------------------- |
+| `dashboards/dashboard.schema.json`                                                  | `src/spec/schema.ts`                                                                    | `npm run spec:schema`                                 | Yes                                       | Yes                                    |
+| `src/theme/generated/tokens.css`, `themes.ts`, `engines.ts`, `figma-variables.json` | `tokens/**`                                                                             | `npm run tokens:build`                                | Yes                                       | Yes                                    |
+| `public/favicon.svg`                                                                | `tokens/**`                                                                             | `npm run tokens:build`                                | Yes                                       | Yes                                    |
+| `docs/tokens/contrast-matrix.md`                                                    | `tokens/**`                                                                             | `npm run tokens:validate`                             | Yes                                       | Yes                                    |
+| `DESIGN.md` _(front matter only)_                                                   | `tokens/**`                                                                             | `npm run design:build`                                | Yes                                       | Do's & Don'ts only (outside `taste/*`) |
+| `catalog.json`                                                                      | `docs/lld/*.md`, `src/stories/`                                                         | `npm run catalog:build`                               | Yes                                       | Yes                                    |
+| `src/spec/generated/panel-kinds.ts`                                                 | `docs/lld/*.md`                                                                         | `npm run catalog:build`                               | Yes                                       | Yes                                    |
+| `docs/taxonomy.md` _(between `catalog:begin`/`catalog:end` markers)_                | `docs/lld/*.md`                                                                         | `npm run catalog:build`                               | Yes                                       | No (checked by `verify`)               |
+| `public/data/*.json`                                                                | `scripts/generate-fixtures.ts` + `scripts/snapshots/yahoo-gspc-1d-5m.json` (or `.pbip`) | `npm run data:fixtures` (or `npm run import:powerbi`) | Yes (repo fixtures)                       | Yes                                    |
+| `scripts/snapshots/yahoo-gspc-1d-5m.json`                                           | Yahoo Finance (`^GSPC`)                                                                 | `npm run data:yahoo`                                  | Yes                                       | No                                     |
+| `docs/inventory/code-inventory.csv`                                                 | `src/`, `index.html`, `public/favicon.svg`, `dashboards/`                               | `npm run inventory:code`                              | Yes                                       | No                                     |
+| `tests/e2e/*-snapshots/*.png`                                                       | Rendered app in Chromium                                                                | `npm run test:e2e -- --update-snapshots`              | Linux PNGs yes; `*-darwin.png` gitignored | Yes                                    |
+| `dist/`                                                                             | `src/`, `dashboards/`, `public/`                                                        | `npm run build`                                       | No (gitignored)                           | Yes                                    |
+| `storybook-static/`                                                                 | `.storybook/`, `src/`, `public/`                                                        | `npm run storybook:build`                             | No (gitignored)                           | No                                     |
+| `factory-runs/`                                                                     | Headless factory runs / CI downloads                                                    | `npm run factory:run` / `npm run factory:collect`     | No (gitignored)                           | No                                     |
+| `test-results/`                                                                     | Playwright diffs & single-panel renders                                                 | `npm run test:e2e` / `npm run panel:render`           | No (gitignored)                           | No                                     |
+
+## 4. Running, testing, and verifying
+
+### Prerequisites and local run
+
+- **Node:** version pinned in `.nvmrc` (`26`).
+- **Install:** `npm install`, plus `npx playwright install chromium` once for browser tests
+  (`test:stories`, `test:e2e`, `panel:render`). Optionally set `PW_CHROMIUM_PATH` to use a
+  preinstalled Chromium binary.
+- **App:** `npm run dev` opens the index at `http://localhost:5173`. Open `#/d/<id>` for a
+  dashboard or `#/foundations` for tokens. Override theme/density via `?theme=light|dark|hc` and
+  `?density=comfortable|compact`.
+- **Storybook:** `npm run storybook` serves Storybook 10 on `http://localhost:6006` (and exposes the
+  Storybook MCP server at `http://localhost:6006/mcp`).
+
+### `npm run verify` (the fast "done" gate)
+
+Runs 15 commands sequentially and stops on the first failure:
+
+1. `npm run typecheck`
+2. `npm run lint`
+3. `npm run lint:no-raw-values`
+4. `npm run tokens:validate -- --quiet`
+5. `npm run tokens:build -- --check`
+6. `npm run design:check`
+7. `npm run design:lint`
+8. `npm run design:diff` _(compares against `DESIGN_DIFF_BASE` or `master`)_
+9. `npm run lld:check`
+10. `npm run catalog:build -- --check`
+11. `npm run spec:schema -- --check`
+12. `npm run spec:validate`
+13. `npm run factory:check`
+14. `npm run test` _(unit suites under `tests/unit/`)_
+15. `npm run test:stories` _(26 Storybook stories in headless Chromium)_
+
+### `npm run test:stories`
+
+Configured in `vite.config.ts` as the Vitest `storybook` project (`@storybook/addon-vitest` +
+`@vitest/browser-playwright` on headless Chromium). Every story renders inside the real
+`ThemeProvider` (`.storybook/preview.tsx`), executes its `play` function, and fails on any axe-core
+accessibility violation (`a11y: { test: 'error' }`). Included in `npm run verify`.
+
+### `npm run test:e2e`
+
+Configured in `playwright.config.ts`:
+
+- Starts `npm run build && npm run preview -- --port 4173 --strictPort` (reused locally when not in
+  `CI`), viewport `1440×1000`, `toHaveScreenshot: { maxDiffPixels: 0, threshold: 0.05 }`.
+- Runs 4 suites in `tests/e2e/`:
+  - `dashboards.spec.ts` — loads every valid dashboard, verifies every panel draws with zero alerts
+    or console errors, and compares per-panel + full-page screenshots against baselines.
+  - `chart-alternatives.spec.ts` — verifies every `chart-panel` has an accessible summary and a
+    keyboard-toggleable Table view that tracks filters, plus polite filter announcements.
+  - `interactions.spec.ts` — tests brushing the `trend` panel on `revenue-overview`, From/To input
+    sync, brush persistence across other filters, and clearing.
+  - `themes.spec.ts` — renders every dashboard in `dark` and `hc` themes, diffs `#/foundations`, and
+    tests `ThemePicker` persistence and system fallback.
+- **Baselines:** Committed baselines are Linux renders (`*-chromium-linux.png`), generated in CI's
+  `mcr.microsoft.com/playwright:v1.64.1-noble` image with `fonts-inter` installed. On macOS,
+  `--update-snapshots` writes gitignored `*-darwin.png` files; update committed Linux baselines in
+  that Docker image or from CI artifacts (see `.claude/skills/visual-baselines/SKILL.md`).
+
+### CI workflows (`.github/workflows/`)
+
+- `ci.yml` — runs on every PR (and called by `pages.yml`) inside
+  `mcr.microsoft.com/playwright:v1.64.1-noble` with `fonts-inter`: sets `DESIGN_DIFF_BASE`, runs
+  `npm run verify` and `npm run test:e2e -- --reporter=list`, uploads `test-results/` on failure.
+- `pages.yml` — runs on push to `master` or manual dispatch: calls `ci.yml`, checks LLDs/catalog,
+  runs `npm run storybook:build`, copies `catalog.json` into
+  `storybook-static/`, and deploys to GitHub Pages.
+- `factory.yml` — manual `workflow_dispatch` running `npm run factory:run` across selected briefs
+  (`repeat` 1–10), checking that `ANTHROPIC_API_KEY` never leaks into artifacts before upload,
+  posting a `factory:report` job summary, and optionally opening a draft PR (`open_pr: true`).
+
+## 5. The `.claude/` harness
+
+### Permissions (`.claude/settings.json`)
+
+- **Allowed:** `npm run:*`, `npm test:*`, `npx tsc/eslint/prettier/vitest/playwright`, and
+  `git status/diff/push/log` _(note: headless `factory:run` adds `--disallowedTools "Bash(git push:*)"`
+  and checks out without credentials)_.
+- **Denied:** reading `.env` or `.env.*`, `git push --force` / `-f`, and `npm publish`.
+
+### Hooks (`.claude/hooks/`)
+
+All hooks use shared helpers in `.claude/hooks/lib.mjs` (stdin JSON payload; exit `0` = allow, exit
+`2` = block with stderr fed back to Claude):
+
+| Hook script       | Event & matcher                                       | Timeout | Behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------- | ----------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `guard-paths.mjs` | `PreToolUse` (`Edit\|MultiEdit\|Write`)               | default | Blocks edits to generated/vendored paths (`node_modules/`, `dist/`, `package-lock.json`, `dashboards/dashboard.schema.json`, `public/data/`, `*-snapshots/`, `src/theme/generated/`, `public/favicon.svg`, `docs/tokens/contrast-matrix.md`, `catalog.json`, `src/spec/generated/`, `.env*`) and blocks editing `DESIGN.md` › `Do's and Don'ts` unless on a `taste/*` branch.                                                                                                                 |
+| `post-edit.mjs`   | `PostToolUse` (`Edit\|MultiEdit\|Write`)              | 120 s   | Formats edited files with Prettier; runs `eslint --max-warnings=0` + `tsc --noEmit` on `.ts/.tsx/.js/.mjs`; runs `spec:schema` + `spec:validate` on `src/spec*` or `src/components/d3/charts*`; validates edited `dashboards/*.dashboard.ya?ml` (and appends JSONL telemetry when `FACTORY_TELEMETRY` is set); runs `tokens:build` + `design:build` on `tokens/` or `scripts/tokens/`; runs `design:lint` + `design:check` on `DESIGN.md`; runs `lld:check` on `docs/lld/<id>.{md,props.ts}`. |
+| `stop-verify.mjs` | `Stop`; `SubagentStop` (`spec-author\|chart-builder`) | 300 s   | Blocks completion while `npm run verify` fails. Skips when `stop_hook_active` is true, when the agent is read-only (`verifier`, `design-reviewer`), or when `git status --porcelain` shows no changes in `src`, `dashboards`, `scripts`, `tests`, `public`, `tokens`, `docs/lld`, `DESIGN.md`, or `package.json`.                                                                                                                                                                             |
+
+### Subagents (`.claude/agents/`)
+
+Each subagent pins its model in YAML front matter (`factory:run --model` only sets the main session):
+
+| Subagent          | Model    | Access / tools                       | Role                                                                                                                          |
+| ----------------- | -------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `spec-author`     | `sonnet` | Read, Glob, Grep, Write, Edit, Bash  | Translates a brief into a validated `dashboards/<id>.dashboard.yaml`; never writes TypeScript.                                |
+| `chart-builder`   | `opus`   | Read, Glob, Grep, Write, Edit, Bash  | Adds bespoke D3 components (`charts.ts`, component, `registry.tsx`, LLD, story, catalog rebuild) or updates renderers/schema. |
+| `design-reviewer` | `opus`   | Read, Glob, Grep, Bash _(read-only)_ | Reviews spec and rendered screenshots against `DESIGN.md` and `chart-choice`; returns severity-ordered findings.              |
+| `verifier`        | `sonnet` | Read, Glob, Grep, Bash _(read-only)_ | Runs `npm run verify` and `npm run test:e2e`, inspects screenshots, and returns PASS/FAIL with evidence.                      |
+
+### Slash commands (`.claude/commands/`)
+
+| Command            | Arguments                                          | What it runs                                                                                                                                         |
+| ------------------ | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/new-dashboard`   | `<brief>`                                          | Full pipeline: `spec-author` → `chart-builder` (if needed) → `verify` → `test:e2e -- --update-snapshots` → `verifier` → `design-reviewer` → summary. |
+| `/add-panel`       | `<dashboard-id> <what>`                            | Adds a panel to an existing spec, delegates to `chart-builder` if a new D3 chart is needed, validates, verifies, and checks its screenshot.          |
+| `/import-template` | `<path-to-.pbip-or-.pbix> [--page ...] [--id ...]` | Optional `.pbix` pre-conversion, `--list-pages`, `npm run import:powerbi`, report review, and `npm run verify`.                                      |
+| `/verify`          | _(none)_                                           | Delegates read-only verification (`verify`, `test:e2e`, screenshot inspection) to `verifier`.                                                        |
+| `/catalog`         | `[need]`                                           | Read-only lookup against `catalog.json` (status, LLD, Storybook URL, source files, allowed panel renderers).                                         |
+
+### Skills (`.claude/skills/`)
+
+21 skills total: 12 project skills and 9 third-party skills (from `emilkowalski/skills`, MIT, pinned
+commit recorded in `.claude/skills/THIRD_PARTY.md`; project rules, `DESIGN.md`, and ADRs override
+third-party skills).
+
+| Group                             | Skills                                                                                                                                                                                                                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authoring & specs (6)             | `dashboard-spec`, `chart-choice`, `vega-lite`, `flint`, `d3-react`, `plotly`                                                                                                                                                                                            |
+| Debugging, data & migrations (5)  | `debug-panel`, `visual-baselines`, `datasets-and-fixtures`, `render-performance`, `powerbi-import`                                                                                                                                                                      |
+| Harness (1)                       | `harness-maintenance`                                                                                                                                                                                                                                                   |
+| Third-party motion & UI craft (9) | `emil-design-eng`, `review-animations` _(user-invoked only)_, `improve-animations`, `find-animation-opportunities`, `remove-animations`, `animation-performance`, `choreograph`, `pick-ui-library` _(user-invoked only; ADR-002 overrides its chart picks)_, `break-ui` |
+
+### MCP servers (`.mcp.json`)
+
+| Server       | Transport / command                   | Purpose                                                                |
+| ------------ | ------------------------------------- | ---------------------------------------------------------------------- |
+| `playwright` | `npx -y @playwright/mcp@latest`       | Inspect and interact with the running app in a browser.                |
+| `context7`   | `npx -y @upstash/context7-mcp@latest` | Fetch current library documentation.                                   |
+| `storybook`  | HTTP `http://localhost:6006/mcp`      | Inspect components and stories (requires `npm run storybook` running). |
+
+## 6. Roadmap status (not built yet)
+
+- **Factory Phase 3 (not built):** **OpenMetadata** data catalog integration (`{OMURL}/mcp` + REST
+  API) so the factory discovers schemas/lineage/glossary and synthesizes its own semantic model
+  (open-source **Apache Ossie** over **SQLite**, **DuckDB**, **PostgreSQL**, or **GraphQL**, or a
+  **Power BI Semantic Model** via bidirectional `apache/ossie-converters` with no Fabric backend
+  lock-in), then pairs the semantic model with **Storybook** (`http://localhost:6006/mcp` +
+  `catalog.json`) to assemble the frontend via YAML spec; plus optional **Power BI / Fabric Apps /
+  Rayfin CLI** integration seam, typed API, API contract checks, and local Metric Catalog MCP server
+  (`source: 'api'` is stubbed in `src/spec/schema.ts` and `src/data/useDatasets.ts`, with no backend
+  yet; see [`docs/factory/phase-3.md`](factory/phase-3.md) and
+  [`ADR-006`](adr/ADR-006-open-backend-and-semantic-interoperability.md)).
+- **Design System Phase 7 host theming (not built):** `theme` pack and `useHostTheme()` adapter for
+  embedded hosts such as **Fabric Apps (Rayfin CLI)** and portals (only `.storybook/preview.tsx`'s
+  placeholder `data-host` global exists).
+- **Interactions v2 (not built):** Plotly brush sources and point (click-to-pick) selections.
+- **Factory Phase 4 benchmark runs (in progress):** Runner, telemetry, CI workflow, `factory:collect`,
+  and `factory:report` are built; initial real runs (~10 per brief) and the ADR-002 revisit have not
+  been executed yet.

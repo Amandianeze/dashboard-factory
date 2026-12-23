@@ -39,7 +39,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
     src/spec/validate.ts          ← schema + D3 chart props validation, YAML parsing
     docs/lld/<id>.md              ← catalog items: front matter is the contract; body per _template.md
     docs/lld/<id>.props.ts        ← the item's props interface (components import it)
-    docs/adr/                     ← ADR-001 tokens · 002 chart layer · 003 primitives/icons · 004 distribution · 005 versioning
+    docs/adr/                     ← ADR-001 tokens · 002 chart layer · 003 primitives/icons · 004 distribution · 005 versioning · 006 backend/semantic
     catalog.json                  ← generated: every catalog item (agents read this before building)
     src/components/{ui,panels}/   ← catalog components (Base UI + cva; Tailwind utilities over token vars; no shadcn)
     src/stories/<level>/<id>.stories.tsx ← one story file per built item (CSF Factories); coverage-checked
@@ -125,11 +125,16 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 
 ## Roadmap (not built yet)
 
-- Design system Phase 7: `theme` pack & `useHostTheme()` host theming, and ADR-002 engine
+- Design system Phase 7: `theme` pack & `useHostTheme()` host theming (e.g. Fabric Apps via Rayfin CLI / portals), and ADR-002 engine
   error-rate telemetry (needs Factory Phase 4 runs). Interactions v2: Plotly brush sources and
   point (click-to-pick) selections. (Phases 0–6, Gate 5a chart text alternatives, the Power BI
   importer, the P2 catalog gaps, and brush → filter v1 (`docs/interactions/lld.md`) are complete.)
-- Factory Phase 3: semantic layer + typed API; `source: api` datasets; metric catalog exposed over MCP.
+- Factory Phase 3 (`docs/factory/phase-3.md`, `ADR-006`): **OpenMetadata** data catalog (MCP/REST)
+  for backend discovery & semantic synthesis (open-source Apache Ossie over SQLite, DuckDB,
+  PostgreSQL, or GraphQL, or Power BI Semantic Models via `apache/ossie-converters`, no Fabric
+  lock-in) paired with **Storybook** (`catalog.json` / MCP) to assemble the frontend via YAML spec;
+  typed `source: api` datasets, optional Power BI / Fabric Apps / Rayfin CLI synergies, and local
+  metric catalog over MCP.
 - Factory Phase 4 (in progress, `docs/factory/phase-4.md`): briefs, `factory:run`, telemetry and
   the manual `factory.yml` workflow (with `repeat`) and `factory:collect` are built; first real
   runs, then the ADR-002 revisit at about 10 runs per brief.

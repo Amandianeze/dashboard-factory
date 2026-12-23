@@ -56,5 +56,12 @@ revenue in each region, and how has the mix shifted week over week?`
 
 - **2 — Design language:** DTCG tokens → Style Dictionary → CSS vars, Vega-Lite config, Plotly
   template; chart-grammar rules; cross-panel interactions.
-- **3 — Backend:** semantic layer + typed API, `source: api` datasets, metric catalog over MCP.
+- **3 — Data catalog, backend & semantic portability:** **OpenMetadata** data catalog (MCP/REST)
+  so the factory discovers data and synthesizes its own semantic model — either open-source
+  (**Apache Ossie** over SQLite, DuckDB, PostgreSQL, or GraphQL) or a **Power BI Semantic Model**
+  (bidirectional conversion via `apache/ossie-converters`, no Fabric lock-in) — then connects to
+  **Storybook** (`catalog.json` / MCP) to assemble the frontend via YAML spec, plus optional
+  Power BI / Fabric Apps / Rayfin CLI integration, typed `source: api` datasets, and metric catalog
+  over MCP (`docs/factory/phase-3.md`,
+  `docs/adr/ADR-006-open-backend-and-semantic-interoperability.md`).
 - **4 — Factory automation:** headless `claude -p` runs in CI from committed briefs, PR per dashboard.
