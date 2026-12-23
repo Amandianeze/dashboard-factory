@@ -101,8 +101,9 @@ The runtime does **not** guess or auto-select an engine; each panel spec declare
 **authoring time**. People and agents (`spec-author`) follow the order in `CLAUDE.md` ("Choosing a
 renderer"), shown below. [ADR-002](adr/ADR-002-chart-authoring-layer.md) records the default engine
 per chart family and the reasons; its table has no Table row and lists Plotly before D3. The Power
-BI importer does not use this order: `scripts/powerbi/map-visuals.ts` maps each Power BI visual
-type to a fixed renderer.
+BI importer does not use this order: `scripts/powerbi/map-visuals.ts` uses a fixed renderer for each
+visual type it converts to a panel (eligible slicers become filters, and unsupported types such as
+maps are skipped).
 
 The order in `CLAUDE.md`:
 
