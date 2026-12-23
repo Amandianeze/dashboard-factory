@@ -2,7 +2,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { validateChart, validateSemanticTypes } from 'flint-chart/validate';
-import { compile } from 'vega-lite';
+import { parse, View } from 'vega';
+import { compile, type TopLevelSpec } from 'vega-lite';
 import type { Row } from '../../src/data/transforms';
 import { buildFlintInput, buildFlintSpec } from '../../src/renderers/flintSpec';
 import { buildVegaLiteSpec } from '../../src/renderers/vegaLiteSpec';
@@ -26,59 +27,89 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * The DESIGN.md Don'ts a Vega-Lite spec can be checked for, anywhere in its view tree: dual
- * y-axes, and a pie or donut (an arc with theta, coloured by a field) with too many slices.
+ * Dual y-axes anywhere in a Vega-Lite view tree: layered views (one plot) whose y scales or y
+ * axes are independent. Concatenated or faceted views are separate plots with an axis each.
  */
-function vegaLiteDonts(spec: unknown, rows: Row[]): string[] {
-  if (Array.isArray(spec)) return spec.flatMap((v) => vegaLiteDonts(v, rows));
+function dualAxes(spec: unknown): string[] {
+  if (Array.isArray(spec)) return spec.flatMap(dualAxes);
   if (!isRecord(spec)) return [];
   const out: string[] = [];
-  const resolve = spec.resolve;
-  if (isRecord(resolve) && isRecord(resolve.scale) && resolve.scale.y === 'independent')
-    out.push(
-      `dual y-axes (resolve.scale.y: independent) need an ADR; use two panels or index both series ${DONTS}`,
-    );
-  const mark = isRecord(spec.mark) ? spec.mark.type : spec.mark;
-  const encoding = spec.encoding;
-  if (mark === 'arc' && isRecord(encoding) && encoding.theta && isRecord(encoding.color)) {
-    const field = encoding.color.field;
-    const slices = typeof field === 'string' ? new Set(rows.map((r) => r[field])).size : 0;
-    if (slices > MAX_PIE_SLICES)
+  const layered = Array.isArray(spec.layer) || (isRecord(spec.repeat) && 'layer' in spec.repeat);
+  const resolve = isRecord(spec.resolve) ? spec.resolve : {};
+  for (const how of ['scale', 'axis']) {
+    const of = resolve[how];
+    if (layered && isRecord(of) && of.y === 'independent')
       out.push(
-        `pie or donut with ${slices} slices ("${String(field)}"); use a sorted bar above ${MAX_PIE_SLICES} ${DONTS}`,
+        `dual y-axes (resolve.${how}.y: independent) need an ADR; use two panels or index both series ${DONTS}`,
       );
   }
   for (const key of ['layer', 'concat', 'hconcat', 'vconcat', 'spec'])
-    out.push(...vegaLiteDonts(spec[key], rows));
+    out.push(...dualAxes(spec[key]));
   return out;
+}
+
+interface SceneNode {
+  marktype?: string;
+  items?: { items?: SceneNode[] }[];
+}
+
+/**
+ * The most arcs one arc mark draws when the chart runs: the slices of a pie or donut. Counted
+ * from Vega's scenegraph, so it is what the reader sees after transforms, time units and grouping,
+ * whichever channel slices the arc.
+ */
+async function slicesDrawn(vl: TopLevelSpec): Promise<number> {
+  const view = new View(parse(compile(vl).spec), { renderer: 'none' });
+  await view.runAsync();
+  let most = 0;
+  const walk = (node: SceneNode) => {
+    if (node.marktype === 'arc') most = Math.max(most, node.items?.length ?? 0);
+    for (const item of node.items ?? []) item.items?.forEach(walk);
+  };
+  // vega-typings types scenegraph() as the root Scene; at runtime it is the Scenegraph holding it.
+  const graph: object = view.scenegraph();
+  if ('root' in graph) walk(graph.root as SceneNode);
+  view.finalize();
+  return most;
 }
 
 /**
  * The DESIGN.md Don'ts a spec can be checked for, as `panels.<id>…` lines: dual y-axes, and a pie
- * or donut with more than 5 slices. `rowsOf` loads a fixture by its `public/data/` path.
+ * or donut with more than 5 slices. `rowsOf` loads a fixture by its `public/data/` path, as
+ * `loadFixture` does; a fixture that does not load fails its panels.
  *
  * Factory grading applies this to what a run authored. It is not part of `checkSpecFile`: the
  * Power BI importer maps a combo chart to two axes and a donut to an arc on purpose, and reports
  * them as approximated (docs/powerbi-importer/lld.md), so an imported dashboard may hold both.
  */
-export function designDonts(
+export async function designDonts(
   spec: Pick<DashboardSpec, 'datasets' | 'panels'>,
-  rowsOf: (path: string) => Row[],
-): string[] {
+  rowsOf: (path: string) => Row[] | string,
+): Promise<string[]> {
   const out: string[] = [];
   for (const [id, panel] of Object.entries(spec.panels)) {
+    if (panel.renderer !== 'vega-lite' && panel.renderer !== 'flint') continue;
+    const at = `panels.${id}.${panel.renderer === 'flint' ? 'chart' : 'spec'}`;
     const ds = spec.datasets[panel.dataset];
     const rows = ds?.source === 'fixture' ? rowsOf(ds.path) : [];
+    if (typeof rows === 'string') {
+      out.push(`${at}: ${rows}`);
+      continue;
+    }
     if (panel.renderer === 'vega-lite')
-      for (const dont of vegaLiteDonts(panel.spec, rows)) out.push(`panels.${id}.spec: ${dont}`);
-    if (panel.renderer === 'flint' && /^(Pie|Donut) Chart$/.test(panel.chart.chartType)) {
-      const color = panel.chart.encodings.color;
-      const field = isRecord(color) ? color.field : color;
-      const slices = typeof field === 'string' ? new Set(rows.map((r) => r[field])).size : 0;
+      for (const d of dualAxes(panel.spec)) out.push(`${at}: ${d}`);
+    try {
+      const slices = await slicesDrawn(
+        panel.renderer === 'flint'
+          ? buildFlintSpec(panel, rows, ds?.semantics, FLINT_CHECK_SIZE)
+          : buildVegaLiteSpec(panel, rows),
+      );
       if (slices > MAX_PIE_SLICES)
         out.push(
-          `panels.${id}.chart: pie or donut with ${slices} slices ("${field as string}"); use a sorted bar above ${MAX_PIE_SLICES} ${DONTS}`,
+          `${at}: pie or donut with ${slices} slices; use a sorted bar above ${MAX_PIE_SLICES} ${DONTS}`,
         );
+    } catch (e) {
+      out.push(`${at}: could not be drawn to count its slices: ${(e as Error).message}`);
     }
   }
   return out;
@@ -93,7 +124,12 @@ export function loadFixture(path: string, fixtureDir = FIXTURE_DIR): Row[] | str
   const file = join(fixtureDir, path);
   if (!existsSync(file))
     return `fixture public/data/${path} not found (run npm run data:fixtures?)`;
-  const rows: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  let rows: unknown;
+  try {
+    rows = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (e) {
+    return `fixture ${path} is not valid JSON: ${(e as Error).message}`;
+  }
   if (!Array.isArray(rows)) return `fixture ${path} is not an array`;
   if (rows.some((r) => typeof r !== 'object' || r === null || Array.isArray(r)))
     return `fixture ${path} must be an array of row objects`;

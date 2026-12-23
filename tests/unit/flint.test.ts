@@ -261,21 +261,21 @@ describe('flint spec validation', () => {
     expect(checkModified(s)).toMatch(/panels.heatmap.chart: Flint error/);
   });
 
-  it('refuses a Flint pie or donut with more than 5 slices', () => {
-    const pie = (slices: string) => {
+  it('refuses a Flint pie or donut with more than 5 slices', async () => {
+    const donut = (data: Row[]) => {
       const s = example();
       s.panels.heatmap.chart = {
         chartType: 'Donut Chart',
-        encodings: { size: 'revenue', color: slices },
+        encodings: { size: 'revenue', color: 'region' },
       };
       const r = validateDashboard(s);
       if (!r.ok) throw new Error(r.errors.join('\n'));
-      return designDonts(r.spec, () => rows);
+      return designDonts(r.spec, () => data);
     };
-    // 119 days in the fixture; 4 regions.
-    expect(pie('date')).toEqual([
-      'panels.heatmap.chart: pie or donut with 119 slices ("date"); use a sorted bar above 5 (DESIGN.md › Do\'s and Don\'ts)',
+    // Flint draws an arc per row: 1904 rows are 1904 slices, though the 4 regions give 4 colours.
+    expect(await donut(rows)).toEqual([
+      "panels.heatmap.chart: pie or donut with 1904 slices; use a sorted bar above 5 (DESIGN.md › Do's and Don'ts)",
     ]);
-    expect(pie('region')).toEqual([]);
+    expect(await donut(rows.slice(0, 4))).toEqual([]);
   });
 });

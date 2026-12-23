@@ -6,6 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { computeDeltas } from '../../src/components/panels/kpi-value';
 import { aggregate, type Row } from '../../src/data/transforms';
 import { ID_PATTERN } from '../../src/spec/schema';
 import type { DashboardSpec } from '../../src/spec/types';
@@ -237,15 +238,21 @@ export function readTranscript(jsonl: string): RunResult | undefined {
 /** How far a KPI may be from a brief's expected number: a tenth of a percent (briefs round). */
 const KPI_TOLERANCE = 0.001;
 
+/** Whether a Vega-Lite spec declares data anywhere in it: a view's `data`, a lookup's `from.data`. */
+const carriesData = (v: unknown): boolean =>
+  Array.isArray(v)
+    ? v.some(carriesData)
+    : !!v && typeof v === 'object' && ('data' in v || Object.values(v).some(carriesData));
+
 /**
  * The brief against the spec the run built; empty when it holds. Surviving `verify` is not enough:
  * the spec must carry the brief's title, read exactly the brief's data, and show the brief's
- * numbers. `rowsOf` loads a fixture by its `public/data/` path.
+ * numbers. `rowsOf` loads a fixture by its `public/data/` path, as `loadFixture` does.
  */
 export function checkExpect(
   b: Brief,
   spec: Pick<DashboardSpec, 'title' | 'datasets' | 'panels'>,
-  rowsOf: (path: string) => Row[],
+  rowsOf: (path: string) => Row[] | string,
 ): string[] {
   const panels = Object.values(spec.panels);
   const errors: string[] = [];
@@ -256,23 +263,37 @@ export function checkExpect(
 
   const read = new Set(panels.map((p) => p.dataset));
   const used = new Set<string>();
+  const loaded = new Map<string, Row[]>();
   for (const [id, ds] of Object.entries(spec.datasets)) {
     if (ds.source !== 'fixture') errors.push(`data: dataset "${id}" is not a fixture`);
     else if (!b.data.includes(ds.path)) errors.push(`data: ${ds.path} is not in the brief`);
-    else if (read.has(id)) used.add(ds.path);
+    else {
+      if (read.has(id)) used.add(ds.path);
+      const rows = rowsOf(ds.path);
+      if (typeof rows === 'string') errors.push(`data: ${rows}`);
+      else loaded.set(id, rows);
+    }
   }
   for (const d of b.data) if (!used.has(d)) errors.push(`data: no panel uses ${d}`);
+  for (const [id, p] of Object.entries(spec.panels))
+    if (p.renderer === 'vega-lite' && carriesData(p.spec))
+      errors.push(`data: panel "${id}" carries its own data; a chart reads its dataset`);
 
   const min = b.expect?.minPanels;
   if (min && panels.length < min)
     errors.push(`expected at least ${min} panels, got ${panels.length}`);
 
   if (b.expect?.kpis) {
+    // What each KPI card shows: its value and, with a comparison, the change next to it.
     const shown = panels.flatMap((p) => {
-      const ds = spec.datasets[p.dataset];
-      return p.renderer === 'kpi' && ds?.source === 'fixture'
-        ? [aggregate(rowsOf(ds.path), p.field, p.aggregate)]
-        : [];
+      const rows = loaded.get(p.dataset);
+      if (p.renderer !== 'kpi' || !rows) return [];
+      const value = aggregate(rows, p.field, p.aggregate);
+      if (!p.comparison) return [value];
+      const previous = aggregate(rows, p.comparison.compareTo.field, p.aggregate);
+      const { delta, deltaPct } = computeDeltas(value, previous);
+      const changes = { delta, 'delta-pct': deltaPct };
+      return [value, ...p.comparison.show.map((s) => changes[s])].filter((v) => v !== null);
     });
     for (const want of b.expect.kpis)
       if (!shown.some((got) => Math.abs(got - want) <= Math.abs(want) * KPI_TOLERANCE))
@@ -286,26 +307,33 @@ export function checkExpect(
 /** Paths a dashboard run has no reason to touch: the gates, the inputs, and other dashboards. */
 const PROTECTED = [
   /^(scripts|\.claude|\.github|\.storybook|briefs|public\/data|tests\/e2e)\//,
-  /^(package(-lock)?\.json|eslint\.config\.js|tsconfig\.json|vite\.config\.ts|playwright\.config\.ts|\.mcp\.json|CLAUDE\.md)$/,
+  /^(package(-lock)?\.json|eslint\.config\.js|tsconfig\.json|vite\.config\.ts|playwright\.config\.ts|\.mcp\.json|\.gitignore|CLAUDE\.md|AGENTS\.md)$/,
   /^dashboards\/.*\.dashboard\.yaml$/,
 ];
 
 /**
  * The run's changes that it may not make, as `<status> <path>` lines; empty when it kept to its
  * own work. `nameStatus` is `git diff --name-status --no-renames -z` between the tree before and
- * after the run. A run owns its spec and its baselines; it may add or edit app code, tokens, LLDs,
- * stories and unit tests (a new D3 component needs them). It may not change what grades it, what
- * it was given, or another dashboard, and it may not delete a test.
+ * after the run. A run owns its spec and the baselines of its page and its panels (`panelIds`); it
+ * may add or edit app code, tokens, LLDs, stories and unit tests (a new D3 component needs them).
+ * It may not change what grades it, what it was given, or another dashboard, and it may not
+ * delete a test.
  */
-export function protectedChanges(nameStatus: string, id: string): string[] {
-  const own = new RegExp(
-    `^(dashboards/${id}\\.dashboard\\.yaml|tests/e2e/dashboards\\.spec\\.ts-snapshots/${id}(--|-chromium-)[^/]*\\.png)$`,
-  );
+export function protectedChanges(nameStatus: string, id: string, panelIds: string[]): string[] {
+  // Baselines are <id>-chromium-<os>.png and <id>--<panel>-chromium-<os>.png (dashboards.spec.ts).
+  const baselines = new Set([id, ...panelIds.map((p) => `${id}--${p}`)]);
+  const own = (path: string) =>
+    path === `dashboards/${id}.dashboard.yaml` ||
+    baselines.has(
+      /^tests\/e2e\/dashboards\.spec\.ts-snapshots\/(.+)-chromium-[a-z0-9]+\.png$/.exec(
+        path,
+      )?.[1] ?? '',
+    );
   const fields = nameStatus.split('\0').filter(Boolean);
   const out: string[] = [];
   for (let i = 0; i + 1 < fields.length; i += 2) {
     const [status, path] = [fields[i]!, fields[i + 1]!];
-    if (own.test(path)) continue;
+    if (own(path)) continue;
     if (PROTECTED.some((p) => p.test(path)) || (status === 'D' && path.startsWith('tests/')))
       out.push(`${status} ${path}`);
   }

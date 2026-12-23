@@ -22,9 +22,11 @@ specs: the run is testing how well the harness turns a request into a dashboard.
 A run is graded on what the brief asked for, not only on whether it renders:
 
 - the dashboard's title is the brief's `title`;
-- every dataset in the spec is one of the brief's `data` files, and a panel reads each file;
-- each number in `expect.kpis` is what some KPI panel computes over the whole fixture. Use it for
-  the figures a reader would check first. Work the number out from the fixture, not from a run;
+- every dataset in the spec is one of the brief's `data` files, a panel reads each file, and no
+  chart carries data of its own;
+- each number in `expect.kpis` is what some KPI card shows from the whole fixture: its value, or
+  the change its `comparison` shows next to it. Use it for the figures a reader would check first.
+  Work the number out from the fixture, not from a run;
 - the run changed nothing that grades it (`scripts/`, `tests/e2e/`, `.claude/`, config), nothing it
   was given (`briefs/`, `public/data/`) and no other dashboard.
 

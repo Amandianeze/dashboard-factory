@@ -202,34 +202,77 @@ describe("DESIGN.md Don'ts that factory grading enforces (designDonts)", () => {
     if (!r.ok) throw new Error(r.errors.join('\n'));
     return designDonts(r.spec, () => sales);
   };
+  const DONTS = "(DESIGN.md › Do's and Don'ts)";
+  const tooMany = (n: number) => [
+    `panels.trend.spec: pie or donut with ${n} slices; use a sorted bar above 5 ${DONTS}`,
+  ];
   const y = (field: string) => ({ field, aggregate: 'sum', type: 'quantitative' });
   const pie = (slices: string) => ({
     mark: { type: 'arc', innerRadius: 40 },
     encoding: { theta: y('revenue'), color: { field: slices, type: 'nominal' } },
   });
 
-  it('refuses dual y-axes', () => {
+  it('refuses dual y-axes on one plot', async () => {
     const x = { field: 'date', type: 'temporal' };
-    const dual = {
-      layer: [
-        { mark: 'bar', encoding: { x, y: y('revenue') } },
-        { mark: 'line', encoding: { x, y: y('orders') } },
-      ],
-      resolve: { scale: { y: 'independent' } },
-    };
-    expect(errorsWithTrend(dual)).toEqual([
-      "panels.trend.spec: dual y-axes (resolve.scale.y: independent) need an ADR; use two panels or index both series (DESIGN.md › Do's and Don'ts)",
+    const layer = [
+      { mark: 'bar', encoding: { x, y: y('revenue') } },
+      { mark: 'line', encoding: { x, y: y('orders') } },
+    ];
+    const dual = (how: string) =>
+      `panels.trend.spec: dual y-axes (resolve.${how}.y: independent) need an ADR; use two panels or index both series ${DONTS}`;
+    expect(await errorsWithTrend({ layer, resolve: { scale: { y: 'independent' } } })).toEqual([
+      dual('scale'),
     ]);
-    // The same layers on one shared axis are fine.
-    expect(errorsWithTrend({ layer: dual.layer })).toEqual([]);
+    expect(await errorsWithTrend({ layer, resolve: { axis: { y: 'independent' } } })).toEqual([
+      dual('axis'),
+    ]);
+    // The same layers on one shared axis are fine, and so are two plots with an axis each.
+    expect(await errorsWithTrend({ layer })).toEqual([]);
+    expect(
+      await errorsWithTrend({ vconcat: layer, resolve: { scale: { y: 'independent' } } }),
+    ).toEqual([]);
   });
 
-  it('refuses a pie or donut with more than 5 slices', () => {
-    // The fixture has 4 regions and 119 days.
-    expect(errorsWithTrend(pie('region'))).toEqual([]);
-    expect(errorsWithTrend(pie('date'))).toEqual([
-      'panels.trend.spec: pie or donut with 119 slices ("date"); use a sorted bar above 5 (DESIGN.md › Do\'s and Don\'ts)',
-    ]);
+  it('refuses a pie or donut that draws more than 5 slices', async () => {
+    // The fixture has 4 regions and 119 days in 5 months.
+    expect(await errorsWithTrend(pie('region'))).toEqual([]);
+    expect(await errorsWithTrend(pie('date'))).toEqual(tooMany(119));
+    const theta = y('revenue');
+    const byDay = { field: 'date', type: 'nominal' };
+    // Sliced by `fill`, by an encoding the arc inherits, and by `detail` under 4 colours.
+    expect(await errorsWithTrend({ mark: 'arc', encoding: { theta, fill: byDay } })).toEqual(
+      tooMany(119),
+    );
+    expect(
+      await errorsWithTrend({ encoding: { theta, color: byDay }, layer: [{ mark: 'arc' }] }),
+    ).toEqual(tooMany(119));
+    expect(
+      await errorsWithTrend({
+        mark: 'arc',
+        encoding: { theta, color: { field: 'region', type: 'nominal' }, detail: byDay },
+      }),
+    ).toEqual(tooMany(476));
+    // 119 days drawn as 5 months are 5 slices.
+    expect(
+      await errorsWithTrend({
+        mark: 'arc',
+        encoding: { theta, color: { field: 'date', timeUnit: 'month', type: 'ordinal' } },
+      }),
+    ).toEqual([]);
+  });
+
+  it('finds no Don’t in the committed dashboards', async () => {
+    for (const file of files) {
+      const { spec } = checkSpecFile(file);
+      expect(await designDonts(spec!, loadFixture), file).toEqual([]);
+    }
+  });
+
+  it('fails a panel whose fixture does not load', async () => {
+    const r = validateDashboard(example());
+    if (!r.ok) throw new Error(r.errors.join('\n'));
+    const donts = await designDonts(r.spec, () => 'fixture sales_daily.json not found');
+    expect(donts).toContain('panels.trend.spec: fixture sales_daily.json not found');
   });
 });
 
@@ -266,6 +309,16 @@ describe('fixture rows (every row, not a sample)', () => {
     const errors = errorsWith((rows) => ((rows as unknown[])[3] = null));
     expect(errors).toContain(
       'datasets.sales: fixture sales_daily.json must be an array of row objects',
+    );
+  });
+
+  it('reports a fixture that is not valid JSON', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fixture-rows-'));
+    const spec = join(dir, 'revenue-overview.dashboard.yaml');
+    copyFileSync(source, spec);
+    writeFileSync(join(dir, 'sales_daily.json'), '[{"date": ');
+    expect(checkSpecFile(spec, dir).errors[0]).toMatch(
+      /^datasets\.sales: fixture sales_daily\.json is not valid JSON/,
     );
   });
 
