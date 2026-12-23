@@ -238,11 +238,16 @@ export function readTranscript(jsonl: string): RunResult | undefined {
 /** How far a KPI may be from a brief's expected number: a tenth of a percent (briefs round). */
 const KPI_TOLERANCE = 0.001;
 
-/** Whether a Vega-Lite spec declares data anywhere in it: a view's `data`, a lookup's `from.data`. */
+/**
+ * Whether a Vega-Lite spec declares data anywhere in it: a view's `data`, a lookup's `from.data`.
+ * `usermeta` is free-form and is not read.
+ */
 const carriesData = (v: unknown): boolean =>
   Array.isArray(v)
     ? v.some(carriesData)
-    : !!v && typeof v === 'object' && ('data' in v || Object.values(v).some(carriesData));
+    : !!v &&
+      typeof v === 'object' &&
+      ('data' in v || Object.entries(v).some(([k, x]) => k !== 'usermeta' && carriesData(x)));
 
 /**
  * The brief against the spec the run built; empty when it holds. Surviving `verify` is not enough:

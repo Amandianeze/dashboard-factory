@@ -27,50 +27,55 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * Dual y-axes anywhere in a Vega-Lite view tree: layered views (one plot) whose y scales or y
- * axes are independent. Concatenated or faceted views are separate plots with an axis each.
+ * The most labelled y-axes any one plot of a compiled Vega spec has. A plot is the top level or a
+ * group mark (a facet or concat cell); the grid lines Vega-Lite emits as an axis have no labels.
  */
-function dualAxes(spec: unknown): string[] {
-  if (Array.isArray(spec)) return spec.flatMap(dualAxes);
-  if (!isRecord(spec)) return [];
-  const out: string[] = [];
-  const layered = Array.isArray(spec.layer) || (isRecord(spec.repeat) && 'layer' in spec.repeat);
-  const resolve = isRecord(spec.resolve) ? spec.resolve : {};
-  for (const how of ['scale', 'axis']) {
-    const of = resolve[how];
-    if (layered && isRecord(of) && of.y === 'independent')
-      out.push(
-        `dual y-axes (resolve.${how}.y: independent) need an ADR; use two panels or index both series ${DONTS}`,
-      );
-  }
-  for (const key of ['layer', 'concat', 'hconcat', 'vconcat', 'spec'])
-    out.push(...dualAxes(spec[key]));
-  return out;
+function yAxesPerPlot(scope: unknown): number {
+  if (!isRecord(scope)) return 0;
+  const axes = Array.isArray(scope.axes) ? scope.axes : [];
+  const own = axes.filter(
+    (a) => isRecord(a) && (a.orient === 'left' || a.orient === 'right') && a.labels !== false,
+  ).length;
+  const marks = Array.isArray(scope.marks) ? scope.marks : [];
+  return Math.max(own, ...marks.map(yAxesPerPlot));
 }
 
 interface SceneNode {
   marktype?: string;
-  items?: { items?: SceneNode[] }[];
+  items?: (Record<string, unknown> & { items?: SceneNode[] })[];
 }
 
 /**
- * The most arcs one arc mark draws when the chart runs: the slices of a pie or donut. Counted
- * from Vega's scenegraph, so it is what the reader sees after transforms, time units and grouping,
- * whichever channel slices the arc.
+ * What the reader sees when the chart runs, read from the compiled Vega spec and its scenegraph:
+ * the y-axes of the plot with the most, and the slices of the pie or donut with the most. The
+ * slices of one pie are the arcs of one plot (its layers together) on one ring that have an
+ * angle; arcs with a radius of their own (a radial plot) are not slices of a pie.
  */
-async function slicesDrawn(vl: TopLevelSpec): Promise<number> {
-  const view = new View(parse(compile(vl).spec), { renderer: 'none' });
+async function drawn(vl: TopLevelSpec): Promise<{ yAxes: number; slices: number }> {
+  const vega = compile(vl).spec;
+  const view = new View(parse(vega), { renderer: 'none' });
   await view.runAsync();
-  let most = 0;
-  const walk = (node: SceneNode) => {
-    if (node.marktype === 'arc') most = Math.max(most, node.items?.length ?? 0);
-    for (const item of node.items ?? []) item.items?.forEach(walk);
+  let slices = 0;
+  const walk = (group: SceneNode) => {
+    for (const plot of group.items ?? []) {
+      const rings = new Map<string, number>();
+      for (const mark of plot.items ?? []) {
+        if (mark.marktype !== 'arc') walk(mark);
+        else
+          for (const arc of mark.items ?? []) {
+            if (arc.startAngle === arc.endAngle) continue;
+            const ring = [arc.x, arc.y, arc.innerRadius, arc.outerRadius].join();
+            rings.set(ring, (rings.get(ring) ?? 0) + 1);
+          }
+      }
+      slices = Math.max(slices, ...rings.values());
+    }
   };
   // vega-typings types scenegraph() as the root Scene; at runtime it is the Scenegraph holding it.
   const graph: object = view.scenegraph();
   if ('root' in graph) walk(graph.root as SceneNode);
   view.finalize();
-  return most;
+  return { yAxes: yAxesPerPlot(vega), slices };
 }
 
 /**
@@ -96,20 +101,22 @@ export async function designDonts(
       out.push(`${at}: ${rows}`);
       continue;
     }
-    if (panel.renderer === 'vega-lite')
-      for (const d of dualAxes(panel.spec)) out.push(`${at}: ${d}`);
     try {
-      const slices = await slicesDrawn(
+      const { yAxes, slices } = await drawn(
         panel.renderer === 'flint'
           ? buildFlintSpec(panel, rows, ds?.semantics, FLINT_CHECK_SIZE)
           : buildVegaLiteSpec(panel, rows),
       );
+      if (yAxes > 1)
+        out.push(
+          `${at}: dual y-axes (${yAxes} on one plot) need an ADR; use two panels or index both series ${DONTS}`,
+        );
       if (slices > MAX_PIE_SLICES)
         out.push(
           `${at}: pie or donut with ${slices} slices; use a sorted bar above ${MAX_PIE_SLICES} ${DONTS}`,
         );
     } catch (e) {
-      out.push(`${at}: could not be drawn to count its slices: ${(e as Error).message}`);
+      out.push(`${at}: could not be drawn to check it: ${(e as Error).message}`);
     }
   }
   return out;
@@ -128,7 +135,7 @@ export function loadFixture(path: string, fixtureDir = FIXTURE_DIR): Row[] | str
   try {
     rows = JSON.parse(readFileSync(file, 'utf8'));
   } catch (e) {
-    return `fixture ${path} is not valid JSON: ${(e as Error).message}`;
+    return `fixture ${path} could not be read as JSON: ${(e as Error).message}`;
   }
   if (!Array.isArray(rows)) return `fixture ${path} is not an array`;
   if (rows.some((r) => typeof r !== 'object' || r === null || Array.isArray(r)))

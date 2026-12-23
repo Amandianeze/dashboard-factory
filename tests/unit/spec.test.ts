@@ -193,24 +193,35 @@ describe('names that are also Object.prototype properties', () => {
 
 describe("DESIGN.md Don'ts that factory grading enforces (designDonts)", () => {
   const sales = loadFixture('sales_daily.json') as Row[];
-  /** The example with its `trend` panel's Vega-Lite spec replaced. */
-  const errorsWithTrend = (spec: Record<string, unknown>) => {
+  /** The example with its `trend` panel's Vega-Lite spec replaced, drawn from `rows`. */
+  const errorsWithTrend = (spec: Record<string, unknown>, rows = sales) => {
     const s = example();
     s.panels.trend.spec = spec;
     s.interactions = [];
     const r = validateDashboard(s);
     if (!r.ok) throw new Error(r.errors.join('\n'));
-    return designDonts(r.spec, () => sales);
+    return designDonts(r.spec, () => rows);
   };
   const DONTS = "(DESIGN.md › Do's and Don'ts)";
   const tooMany = (n: number) => [
     `panels.trend.spec: pie or donut with ${n} slices; use a sorted bar above 5 ${DONTS}`,
+  ];
+  const dual = [
+    `panels.trend.spec: dual y-axes (2 on one plot) need an ADR; use two panels or index both series ${DONTS}`,
   ];
   const y = (field: string) => ({ field, aggregate: 'sum', type: 'quantitative' });
   const pie = (slices: string) => ({
     mark: { type: 'arc', innerRadius: 40 },
     encoding: { theta: y('revenue'), color: { field: slices, type: 'nominal' } },
   });
+  /** Six products, in `orders` order; the last sells `last`. */
+  const six = (last = 1): Row[] =>
+    [1, 1, 1, 1, 1, last].map((revenue, i) => ({
+      ...sales[0],
+      product: `p${i}`,
+      orders: i,
+      revenue,
+    }));
 
   it('refuses dual y-axes on one plot', async () => {
     const x = { field: 'date', type: 'temporal' };
@@ -218,16 +229,19 @@ describe("DESIGN.md Don'ts that factory grading enforces (designDonts)", () => {
       { mark: 'bar', encoding: { x, y: y('revenue') } },
       { mark: 'line', encoding: { x, y: y('orders') } },
     ];
-    const dual = (how: string) =>
-      `panels.trend.spec: dual y-axes (resolve.${how}.y: independent) need an ADR; use two panels or index both series ${DONTS}`;
-    expect(await errorsWithTrend({ layer, resolve: { scale: { y: 'independent' } } })).toEqual([
-      dual('scale'),
-    ]);
-    expect(await errorsWithTrend({ layer, resolve: { axis: { y: 'independent' } } })).toEqual([
-      dual('axis'),
-    ]);
-    // The same layers on one shared axis are fine, and so are two plots with an axis each.
+    expect(await errorsWithTrend({ layer, resolve: { scale: { y: 'independent' } } })).toEqual(
+      dual,
+    );
+    expect(await errorsWithTrend({ layer, resolve: { axis: { y: 'independent' } } })).toEqual(dual);
+    // Vega-Lite gives two axes without being asked when the y fields cannot share a scale.
+    const byRegion = { mark: 'point', encoding: { x, y: { field: 'region', type: 'nominal' } } };
+    expect(await errorsWithTrend({ layer: [layer[0], byRegion] })).toEqual(dual);
+    // One shared axis, a second axis that is not drawn, and two plots with an axis each are fine.
     expect(await errorsWithTrend({ layer })).toEqual([]);
+    const hidden = { mark: 'line', encoding: { x, y: { ...y('orders'), axis: null } } };
+    expect(
+      await errorsWithTrend({ layer: [layer[0], hidden], resolve: { axis: { y: 'independent' } } }),
+    ).toEqual([]);
     expect(
       await errorsWithTrend({ vconcat: layer, resolve: { scale: { y: 'independent' } } }),
     ).toEqual([]);
@@ -259,6 +273,49 @@ describe("DESIGN.md Don'ts that factory grading enforces (designDonts)", () => {
         encoding: { theta, color: { field: 'date', timeUnit: 'month', type: 'ordinal' } },
       }),
     ).toEqual([]);
+  });
+
+  it('counts the slices of one pie: across its layers, apart from other pies', async () => {
+    const byProduct = { field: 'product', type: 'nominal' };
+    const half = (filter: string) => ({
+      transform: [{ filter }],
+      mark: 'arc',
+      encoding: { theta: y('revenue'), color: byProduct },
+    });
+    // One pie of six, drawn as two layers of three.
+    expect(
+      await errorsWithTrend(
+        { layer: [half('datum.orders < 3'), half('datum.orders >= 3')] },
+        six(),
+      ),
+    ).toEqual(tooMany(6));
+    // Four pies of 4 slices (one per region of the fixture) are not a pie of 16.
+    expect(
+      await errorsWithTrend({
+        ...pie('product'),
+        encoding: { ...pie('product').encoding, facet: { field: 'region', type: 'nominal' } },
+      }),
+    ).toEqual([]);
+  });
+
+  it('counts only wedges a reader sees as slices of a pie', async () => {
+    // A product that sold nothing has no wedge.
+    expect(await errorsWithTrend(pie('product'), six(0))).toEqual([]);
+    expect(await errorsWithTrend(pie('product'), six())).toEqual(tooMany(6));
+    // A radial plot (radius by value) is not a pie: its arcs are not on one ring.
+    const radial = {
+      mark: { type: 'arc', innerRadius: 20 },
+      encoding: {
+        theta: { field: 'revenue', type: 'quantitative', stack: true },
+        radius: {
+          field: 'orders',
+          type: 'quantitative',
+          scale: { type: 'sqrt', zero: true, rangeMin: 20 },
+        },
+        color: { field: 'product', type: 'nominal' },
+      },
+    };
+    expect(await errorsWithTrend(radial, six())).toEqual([]);
   });
 
   it('finds no Don’t in the committed dashboards', async () => {
@@ -312,13 +369,13 @@ describe('fixture rows (every row, not a sample)', () => {
     );
   });
 
-  it('reports a fixture that is not valid JSON', () => {
+  it('reports a fixture that cannot be read as JSON', () => {
     const dir = mkdtempSync(join(tmpdir(), 'fixture-rows-'));
     const spec = join(dir, 'revenue-overview.dashboard.yaml');
     copyFileSync(source, spec);
     writeFileSync(join(dir, 'sales_daily.json'), '[{"date": ');
     expect(checkSpecFile(spec, dir).errors[0]).toMatch(
-      /^datasets\.sales: fixture sales_daily\.json is not valid JSON/,
+      /^datasets\.sales: fixture sales_daily\.json could not be read as JSON/,
     );
   });
 

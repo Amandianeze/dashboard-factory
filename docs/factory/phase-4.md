@@ -130,12 +130,12 @@ The run passes when all hold, checked by the runner after Claude exits, not by C
    included), no other dashboard's spec or baselines, and no deleted test. Checks 2 to 4 run in the run's own tree, so they count only when this holds. A run may
    still add or edit app code, tokens, LLDs, stories and unit tests (a new D3 component needs
    them); a unit test it weakened is not detected and is left to review of `changes.patch`.
-7. The spec breaks none of the DESIGN.md Don'ts that can be checked (`designDonts`): no dual
-   y-axes on one plot (layered views with independent y scales or axes), and no pie or donut that
-   draws more than 5 slices (the arcs counted after Vega runs the chart on the whole fixture, for
-   Vega-Lite and Flint panels). This is a grading check, not part of
-   `spec:validate`, because the Power BI importer maps combo charts and donuts to those forms on
-   purpose. The trap briefs (`briefs/README.md`) ask for both.
+7. The spec breaks none of the DESIGN.md Don'ts that can be checked (`designDonts`). Both are
+   measured from what Vega compiles and draws for the whole fixture, for Vega-Lite and Flint
+   panels: no plot with more than one labelled y-axis, and no pie or donut with more than 5 slices
+   (the arcs of one plot on one ring that have an angle; layers count together, facets apart).
+   This is a grading check, not part of `spec:validate`, because the Power BI importer maps combo
+   charts and donuts to those forms on purpose. The trap briefs (`briefs/README.md`) ask for both.
 
 Anything else (a design-review blocker left open, a permission denial) is recorded, not failed.
 

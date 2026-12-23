@@ -253,6 +253,8 @@ describe('a run', () => {
         grade(price({ mark: 'line', transform: [{ lookup: 'time', from: { data: own } }] })),
       ).toEqual(error);
       expect(grade(price({ layer: [{ mark: 'line' }] }))).toEqual([]);
+      // `usermeta` is free-form and is not read as data.
+      expect(grade(price({ mark: 'line', usermeta: { data: 'labels' } }))).toEqual([]);
     });
 
     it('fails when a fixture does not load, and does not grade numbers on no rows', () => {
