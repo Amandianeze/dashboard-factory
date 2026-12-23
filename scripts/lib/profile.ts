@@ -70,7 +70,10 @@ export function parseUtcMs(v: string): number | null {
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   if (hour > 23 || minute > 59 || second > 59) return null;
 
-  const utcDate = new Date(Date.UTC(year, month - 1, day, hour, minute, second, ms));
+  // Not Date.UTC: it reads the years 0 to 99 as 1900 to 1999.
+  const utcDate = new Date(0);
+  utcDate.setUTCFullYear(year, month - 1, day);
+  utcDate.setUTCHours(hour, minute, second, ms);
   if (
     utcDate.getUTCFullYear() !== year ||
     utcDate.getUTCMonth() !== month - 1 ||

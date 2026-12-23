@@ -211,6 +211,10 @@ describe('fixture rows (every row, not a sample)', () => {
     );
   });
 
+  it('accepts a date in the first century', () => {
+    expect(errorsWith((rows) => (rows.at(-1)!.date = '0099-01-01'))).toEqual([]);
+  });
+
   it('still names a field that no row has', () => {
     const errors = errorsWith((rows) => rows.forEach((r) => delete r.orders));
     expect(errors).toEqual(['datasets.sales.fields.orders: missing from fixture rows']);

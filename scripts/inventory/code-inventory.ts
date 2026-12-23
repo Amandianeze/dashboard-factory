@@ -51,17 +51,22 @@ export interface Hit {
   context: string;
 }
 
-/** A hex colour, or a colour function with its arguments, which can hold one more call (`var()`). */
+/**
+ * A hex colour, or a colour function with its arguments. The arguments can nest calls two deep
+ * (`oklch(calc(0.7 - var(--d)) 0.2 250)`); deeper than that, the match ends at the first `)`.
+ */
 const COLOR_RE =
-  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\((?:[^()]|\([^()]*\))*\)/gi;
+  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\((?:(?:[^()]|\((?:[^()]|\([^()]*\))*\))*|[^)]*)\)/gi;
 
 /**
  * A Tailwind arbitrary value or property at the start of a variant or a utility: `p-[13px]`,
- * `[top:13px]`. Components style through these, so a raw length here is a raw design value.
+ * `[top:13px]`, `@[600px]`. Components style through these, so a raw length here is a raw design value.
  */
-const ARBITRARY_RE = /^(?:[^[\]]*-)?\[([^\]]+)\]/;
+const ARBITRARY_RE = /^(?:[^[\]]*[-@])?\[([^\]]+)\]/;
 /** The colons that part a class into its variants and its utility: those outside brackets. */
 const VARIANT_COLON_RE = /:(?![^[]*\])/;
+/** A variant that asks for a size (`min-[723px]:`, `@max-[50vw]:`); the others select. */
+const SIZE_QUERY_RE = /^(?:@(?:min-|max-)?|min-|max-)\[/;
 
 /** Property name → category for numeric / length values. Order matters (first match wins). */
 const PROP_RULES: [RegExp, Category][] = [
@@ -251,9 +256,9 @@ function scanTs(file: string, text: string) {
           if (!value) return;
           // Token variables and zero are fine (`h-[var(--space-2)]`, `m-[0]`); any other number is raw.
           const rest = value.replace(/var\(--[\w-]+\)/g, '').replace(/\b0\b/g, '');
-          // A variant selects (`data-[step=2]:`), so there only a length is raw (`min-[723px]:`).
-          const raw = i === parts.length - 1 ? /\d/ : /\d(px|r?em)\b/;
-          if (raw.test(rest)) add(node, 'size', value, prop || 'className');
+          // In front of the utility only a size query counts; `data-[step=2]:` selects.
+          const judged = i === parts.length - 1 || SIZE_QUERY_RE.test(part);
+          if (judged && /\d/.test(rest)) add(node, 'size', value, prop || 'className');
         });
       }
       const colors = node.text.match(COLOR_RE);
@@ -396,6 +401,12 @@ async function main() {
   console.log(`wrote ${hits.length} rows to ${OUT}`);
 }
 
-// realpath: a run through a symlinked path must scan too, not pass without a check.
-if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1]))
-  await main();
+/** Whether this file is the program that was run, through whatever symlink. */
+function isEntry() {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false; // The entry is not a file (stdin, eval): this module was imported.
+  }
+}
+if (isEntry()) await main();

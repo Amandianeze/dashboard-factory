@@ -37,10 +37,17 @@ describe('raw design values in source', () => {
     ).toEqual([]);
   });
 
-  it('judges the utility after its variants; a variant counts only when it holds a length', () => {
+  it('judges the utility and size queries, not the selectors in front of a utility', () => {
     expect(
-      found(tsx('data-[step=2]:block [&:nth-child(2)]:m-[0] [&>svg]:p-[13px] min-[723px]:flex')),
-    ).toEqual(['size 13px', 'size 723px']);
+      found(
+        tsx('data-[step=2]:block data-[size=13px]:block [&:nth-child(2)]:m-[0] [&>svg]:p-[13px]'),
+      ),
+    ).toEqual(['size 13px']);
+    expect(
+      found(
+        tsx('min-[723px]:flex max-[50vw]:flex @min-[72ch]:flex @[600px]:flex @max-[var(--x)]:flex'),
+      ),
+    ).toEqual(['size 723px', 'size 50vw', 'size 72ch', 'size 600px']);
   });
 
   it('finds colours written with any CSS colour function', () => {
@@ -49,6 +56,10 @@ describe('raw design values in source', () => {
     ).toEqual(['color oklch(60% 0.2 250)', 'color color-mix(in srgb, red, blue)']);
     expect(found('.x {\n  color: lab(50% 40 59);\n}\n', 'src/x.css')).toEqual([
       'color lab(50% 40 59)',
+    ]);
+    // Arguments that nest calls stay one colour.
+    expect(found(`export const c = 'oklch(calc(0.7 - var(--delta)) 0.2 250)';`)).toEqual([
+      'color oklch(calc(0.7 - var(--delta)) 0.2 250)',
     ]);
   });
 
