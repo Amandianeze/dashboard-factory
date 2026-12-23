@@ -31,7 +31,7 @@ describe('raw design values in source', () => {
     expect(
       found(
         tsx(
-          'm-[0] top-[0] h-[var(--space-2)] w-(--skeleton-kpi-width) bg-(--button-primary-bg) [font:var(--kpi-value-typography-font)] data-[state=open]:flex',
+          'm-[0] top-[0] h-[var(--space-2)] p-[var(--space-2,var(--space-1))] w-(--skeleton-kpi-width) bg-(--button-primary-bg) [font:var(--kpi-value-typography-font)] data-[state=open]:flex',
         ),
       ),
     ).toEqual([]);
@@ -69,7 +69,7 @@ describe('raw design values in source', () => {
     // A raw fallback inside var() is still a raw value.
     expect(
       found(
-        `export const s = { a: 'rgb(var(--accent-channels, 255 0 0))', b: 'color-mix(in srgb, var(--a, #ff0000), var(--b))', c: 'color-mix(in srgb, var(--a, var(--c)), var(--b))' };`,
+        `export const s = { a: 'rgb(var(--accent-channels, 255 0 0))', b: 'color-mix(in srgb, var(--a, #ff0000), var(--b))', c: 'color-mix(in srgb, var(--a-1, var(--c-2)), var(--b))' };`,
       ),
     ).toEqual([
       'color rgb(var(--accent-channels, 255 0 0))',
@@ -87,12 +87,17 @@ describe('raw design values in source', () => {
       '  color: color-mix(in srgb, var(--brand), #fff);',
       '  background: OKLCH(60% 0.2 250);',
       '  border-color: color-mix(in srgb, var(--a), var(--b));',
+      // A digit in a token name is not a number, also in a fallback and before a space.
+      '  outline-color: rgb(var(--color-1, var(--color-2)));',
+      '  fill: rgb(var(--accent-2 ));',
       '}',
     ].join('\n');
     expect(hitsIn('src/x.css', css).map((h) => `${h.kind}: ${h.value}`)).toEqual([
       'raw-usage: color-mix(in srgb, var(--brand), #fff)',
       'raw-usage: OKLCH(60% 0.2 250)',
       'token-reference: color-mix(in srgb, var(--a), var(--b))',
+      'token-reference: rgb(var(--color-1, var(--color-2)))',
+      'token-reference: rgb(var(--accent-2 ))',
     ]);
   });
 });

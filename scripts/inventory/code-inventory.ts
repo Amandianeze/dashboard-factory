@@ -61,11 +61,14 @@ const COLOR_RE =
   /#[0-9a-f]{3,8}\b|(?<![a-z0-9-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\((?:(?:[^()]|\((?:[^()]|\([^()]*\))*\))*|[^)]*)\)/gi;
 
 /**
- * Only token variables: no number and no hex colour is left when the token references are taken
- * out. A fallback stays in (`var(--a, #f00)`), so a raw fallback is still a raw value.
+ * `value` without the names of the token variables it reads, so a digit in a name (`--space-2`)
+ * is not a number. A fallback stays in (`var(--a, #f00)`): a raw fallback is still a raw value.
  */
+const withoutTokenNames = (value: string) => value.replace(/var\(\s*--[\w-]+\s*/g, 'var(');
+
+/** Only token variables: no number and no hex colour is left without the token names. */
 const onlyTokens = (value: string) =>
-  /var\(--/.test(value) && !/\d|#[0-9a-f]{3,8}\b/i.test(value.replace(/var\(--[\w-]+\)/g, ''));
+  /var\(\s*--/.test(value) && !/\d|#[0-9a-f]{3,8}\b/i.test(withoutTokenNames(value));
 
 /**
  * A Tailwind arbitrary value or property at the start of a variant or a utility: `p-[13px]`,
@@ -262,7 +265,7 @@ function scanTs(file: string, text: string) {
           const value = ARBITRARY_RE.exec(part)?.[1];
           if (!value) return;
           // Token variables and zero are fine (`h-[var(--space-2)]`, `m-[0]`); any other number is raw.
-          const rest = value.replace(/var\(--[\w-]+\)/g, '').replace(/\b0\b/g, '');
+          const rest = withoutTokenNames(value).replace(/\b0\b/g, '');
           // In front of the utility only a size query counts; `data-[step=2]:` selects.
           const judged = i === parts.length - 1 || SIZE_QUERY_RE.test(part);
           if (judged && /\d/.test(rest)) add(node, 'size', value, prop || 'className');
