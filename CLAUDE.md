@@ -125,6 +125,8 @@ Never build a dashboard by hand-writing a page; write or change its spec.
   `/verify`, `/catalog [need]`.
 - MCP (`.mcp.json`): Playwright (look at the running app), Context7 (current library docs),
   Storybook (components and stories, needs `npm run storybook`).
+  claude.ai connectors and plugin MCP servers are off in this repository (`.claude/settings.json`);
+  after you install a plugin, add its server to `deniedMcpServers`.
 
 ## Roadmap (not built yet)
 
