@@ -60,9 +60,12 @@ export interface Hit {
 const COLOR_RE =
   /#[0-9a-f]{3,8}\b|(?<![a-z0-9-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\((?:(?:[^()]|\((?:[^()]|\([^()]*\))*\))*|[^)]*)\)/gi;
 
-/** Only token variables: no number and no hex colour outside the `var()` calls. */
+/**
+ * Only token variables: no number and no hex colour is left when the token references are taken
+ * out. A fallback stays in (`var(--a, #f00)`), so a raw fallback is still a raw value.
+ */
 const onlyTokens = (value: string) =>
-  /var\(--/.test(value) && !/\d|#[0-9a-f]{3,8}\b/i.test(value.replace(/var\([^)]*\)/g, ''));
+  /var\(--/.test(value) && !/\d|#[0-9a-f]{3,8}\b/i.test(value.replace(/var\(--[\w-]+\)/g, ''));
 
 /**
  * A Tailwind arbitrary value or property at the start of a variant or a utility: `p-[13px]`,

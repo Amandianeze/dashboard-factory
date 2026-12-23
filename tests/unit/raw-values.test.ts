@@ -66,6 +66,15 @@ describe('raw design values in source', () => {
         `export const s = { a: 'color-mix(in srgb, var(--a), var(--b))', b: 'color-mix(in srgb, var(--a) 40%, var(--b))' };`,
       ),
     ).toEqual(['color color-mix(in srgb, var(--a) 40%, var(--b))']);
+    // A raw fallback inside var() is still a raw value.
+    expect(
+      found(
+        `export const s = { a: 'rgb(var(--accent-channels, 255 0 0))', b: 'color-mix(in srgb, var(--a, #ff0000), var(--b))', c: 'color-mix(in srgb, var(--a, var(--c)), var(--b))' };`,
+      ),
+    ).toEqual([
+      'color rgb(var(--accent-channels, 255 0 0))',
+      'color color-mix(in srgb, var(--a, #ff0000), var(--b))',
+    ]);
     // Arguments that nest calls stay one colour.
     expect(found(`export const c = 'oklch(calc(0.7 - var(--delta)) 0.2 250)';`)).toEqual([
       'color oklch(calc(0.7 - var(--delta)) 0.2 250)',
