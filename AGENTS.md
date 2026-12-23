@@ -5,12 +5,12 @@ rules are in `CLAUDE.md` and `DESIGN.md`.
 
 ## Commands
 
-| Command                           | What it does                                                    |
-| --------------------------------- | --------------------------------------------------------------- |
-| `npm run dev`                     | Vite dev server on http://localhost:5173                        |
-| `npm run verify`                  | Typecheck, lint, tokens, specs, unit and story tests ("done")   |
-| `npm run test:e2e`                | Build, render every dashboard in Chromium, panel screenshots    |
-| `npm run spec:validate [-- file]` | Schema, cross-references, catalog props, fixture fields, checks |
+| Command                           | What it does                                                       |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `npm run dev`                     | Vite dev server on http://localhost:5173                           |
+| `npm run verify`                  | Typecheck, lint, tokens, specs, unit and story tests ("done")      |
+| `npm run test:e2e`                | Build, render every dashboard in Chromium, panel screenshots       |
+| `npm run spec:validate [-- file]` | Schema, cross-references, catalog props, every fixture row, checks |
 
 Secrets: run commands that need secrets as `op run --env-file=<file> -- <command>`. Never print,
 log or commit a secret.

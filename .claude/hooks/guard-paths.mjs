@@ -17,7 +17,7 @@ const RULES = [
   ],
   [
     /-snapshots\//,
-    'Screenshot baselines change only via `npm run test:e2e -- --update-snapshots` after a reviewed visual change.',
+    'Screenshot baselines change only via the one-dashboard `--update-snapshots` command in the visual-baselines skill, after a reviewed visual change.',
   ],
   [
     /^src\/theme\/generated\//,

@@ -28,8 +28,7 @@ npm run data:profile [-- dashboards/<id>.dashboard.yaml | public/data/<file>.jso
 ```
 
 Accepts dashboard specs, raw `public/data/<file>.json` fixtures, or mixed arguments (no arguments
-profiles every spec in `dashboards/`). Checks **every** row (unlike `spec:validate`, which samples
-row 0): infers candidate field types on raw JSON (`temporal`, `quantitative`, `nominal`), checks
+profiles every spec in `dashboards/`). Checks **every** row: infers candidate field types on raw JSON (`temporal`, `quantitative`, `nominal`), checks
 missing keys and type conformance on specs, lists sorted distinct values whenever `distinct <= 20`,
 reports min/max/negatives/longest label/date range, flags partial UTC weeks or months (when daily
 data spans partial boundary periods, skipping pre-aggregated weekly/monthly grain), and checks row

@@ -8,10 +8,10 @@ import { buildFlintInput, buildFlintSpec } from '../../src/renderers/flintSpec';
 import { buildVegaLiteSpec } from '../../src/renderers/vegaLiteSpec';
 import type { DashboardSpec } from '../../src/spec/types';
 import { parseDashboardYaml } from '../../src/spec/validate';
-import { ROOT } from './root';
+import { profileField } from './profile';
+import { DASHBOARD_DIR, FIXTURE_DIR } from './root';
 
-export const DASHBOARD_DIR = join(ROOT, 'dashboards');
-export const FIXTURE_DIR = join(ROOT, 'public', 'data');
+export { DASHBOARD_DIR, FIXTURE_DIR };
 /** Printed by spec:validate when schema errors stopped it before the compile checks (§4.2 of
  * docs/factory/phase-4.md reads it: those panels are not yet known to compile). */
 export const COMPILE_SKIPPED =
@@ -29,13 +29,17 @@ export function loadFixture(path: string, fixtureDir = FIXTURE_DIR): Row[] | str
   if (!existsSync(file))
     return `fixture public/data/${path} not found (run npm run data:fixtures?)`;
   const rows: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  return Array.isArray(rows) ? (rows as Row[]) : `fixture ${path} is not an array`;
+  if (!Array.isArray(rows)) return `fixture ${path} is not an array`;
+  if (rows.some((r) => typeof r !== 'object' || r === null || Array.isArray(r)))
+    return `fixture ${path} must be an array of row objects`;
+  return rows as Row[];
 }
 
 /**
  * Full check of one spec file: schema + cross-refs + catalog props (validateDashboard), then
- * fixture rows contain every declared field, Flint semantic types exist, then every Vega-Lite
- * panel compiles and every Flint panel passes Flint's validator and compiles.
+ * every fixture row has every declared field with a value of its declared type, Flint semantic
+ * types exist, then every Vega-Lite panel compiles and every Flint panel passes Flint's validator
+ * and compiles.
  */
 export function checkSpecFile(
   file: string,
@@ -59,10 +63,13 @@ export function checkSpecFile(
       continue;
     }
     data[id] = rows;
-    const sample = rows[0] ?? {};
-    for (const field of Object.keys(ds.fields))
-      if (!(field in sample))
-        errors.push(`datasets.${id}.fields.${field}: missing from fixture rows`);
+    for (const [field, type] of Object.entries(ds.fields)) {
+      const at = `datasets.${id}.fields.${field}`;
+      if (!rows.some((r) => field in r)) errors.push(`${at}: missing from fixture rows`);
+      else
+        for (const problem of profileField(field, rows, type).problems)
+          errors.push(`${at}: ${problem}`);
+    }
   }
 
   for (const [id, ds] of Object.entries(spec.datasets))
