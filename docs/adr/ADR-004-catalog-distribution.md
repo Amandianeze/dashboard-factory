@@ -72,6 +72,7 @@ one app today.
   - ADR-001: `tokens.css` no longer emits the shadcn variable aliases (`--background`, `--primary`,
     `--chart-1`, …). No component read them.
   - ADR-003: Base UI and Lucide stand. "Under shadcn" no longer applies; components are owned code.
-  - ADR-005: a `stable` or `beta` item needs an LLD, a story and tests. The registry item
-    requirement is dropped, and the LLD front matter field `registryItem` is removed.
+  - ADR-005: `stable` needs an LLD, a story and tests; `beta` is unchanged. The registry item is
+    dropped from `stable` and from the build step, and the LLD front matter field `registryItem`
+    is removed.
   - Gate 5 coverage (`catalog:build`) checks the story only.
