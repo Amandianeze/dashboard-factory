@@ -4,6 +4,8 @@
 **References:**
 [Gate 0](../inventory/gate-0.md) ·
 [ADR-002: Chart authoring layer](../adr/ADR-002-chart-authoring-layer.md) ·
+[ADR-006: Open backend & semantic interoperability](../adr/ADR-006-open-backend-and-semantic-interoperability.md) ·
+[Factory Phase 3 design](../factory/phase-3.md) ·
 [Dashboard schema](../../src/spec/schema.ts) ·
 [Flint skill](../../.claude/skills/flint/SKILL.md)
 
@@ -393,3 +395,29 @@ single-page PBIP slices** under `tests/fixtures/powerbi/<fixture-id>/` containin
 | 1   | LLD approval                 | **Approved** to implement `scripts/powerbi/`, the 4 fixtures, unit/golden tests, and harness skill/command.     |
 | 2   | Fixture placement            | **Keep all 4 under `tests/fixtures/powerbi/`** so the app index and e2e screenshot baselines stay untouched.    |
 | 3   | `.pbix` pre-converter helper | **Bundle `scripts/powerbi/pbix_to_pbip.py`** (optional pre-step; CI and `verify` stay 100% Node/TS, no Python). |
+
+---
+
+## 8. Phase 3 evolution: Apache Ossie & Fabric ecosystem synergies
+
+The v1 importer above focuses on one-way `.pbip` (PBIR v2.0.0 + TMDL) → static fixture YAML
+conversion. In Factory Phase 3 ([ADR-006](../adr/ADR-006-open-backend-and-semantic-interoperability.md),
+[`docs/factory/phase-3.md`](../factory/phase-3.md) §3.3–§3.4), Power BI integration expands into a
+two-way, lock-in-free workflow:
+
+- **OpenMetadata discovery & semantic synthesis:** **OpenMetadata** serves as the upstream data
+  catalog (cataloging both open-source databases/APIs and Power BI assets) so the factory can
+  synthesize either an open-source **Apache Ossie** semantic model or a **Power BI Semantic Model**
+  (`.pbip`/TMDL) and connect it to **Storybook** to assemble the frontend via YAML spec.
+- **Bidirectional semantic portability via Apache Ossie:** TMDL semantic models parsed from `.pbip`
+  map to and from **Apache Ossie** (Open Semantic Interchange) YAML/JSON (`apache/ossie-converters`)
+  so imported Power BI models can run on open-source backends (**SQLite**, **DuckDB**,
+  **PostgreSQL**, **GraphQL**), and open Dashboard Factory semantic models can be exported back to
+  **Power BI Semantic Models** (or other Ossie-compatible BI semantic models).
+- **Complex DAX semantic bridge:** Ratio measures (`DIVIDE(SUM(A), SUM(B))`) and calendar
+  time-intelligence (`SAMEPERIODLASTYEAR`, `DATEADD`, `TOTALYTD`) bind to declarative Phase 3
+  semantic measures instead of placeholder columns.
+- **Fabric Apps & Rayfin CLI hosting option:** Teams using **Fabric Apps** and **Rayfin CLI** can
+  embed Dashboard Factory views (or `@factory/*` packages, once the split that ADR-004 defers
+  exists) with host auth/theming while
+  retaining the choice between open-source data backends and live Power BI Semantic Models.
