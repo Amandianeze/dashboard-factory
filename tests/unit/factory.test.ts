@@ -291,6 +291,18 @@ describe('a run', () => {
       expect(protectedChanges(changes, 'mix', ['trend'])).toEqual([]);
     });
 
+    it('owns the baseline of a panel whose id Playwright rewrites in the file name', () => {
+      // Playwright replaces `_` (and any other character that is not a letter, digit or `-`).
+      const changes = z(
+        ['A', `${snaps}/market-session--day-high-chromium-linux.png`],
+        ['A', `${snaps}/market-session--price-candles-chromium-linux.png`],
+        ['A', `${snaps}/market-session--other-panel-chromium-linux.png`],
+      );
+      expect(protectedChanges(changes, 'market-session', ['day_high', 'price_candles'])).toEqual([
+        `A ${snaps}/market-session--other-panel-chromium-linux.png`,
+      ]);
+    });
+
     it('owns only the baselines of its own panels', () => {
       // `mix-chromium-more` is another dashboard's id; `mix--other` is not a panel of this run.
       const changes = z(
