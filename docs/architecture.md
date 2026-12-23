@@ -51,8 +51,8 @@ flowchart LR
   `props` with `propsSchema`, applying defaults, and confirming every `fieldProps` entry is declared
   on the panel's dataset).
 - **CLI deep validation (`scripts/validate-specs.ts` / `scripts/lib/specs.ts`):** Extends
-  `parseDashboardYaml()` with filename-to-`id` checks, fixture existence and row-0 field checks
-  (`public/data/`), Flint `validateSemanticTypes()`, Vega-Lite `compile()`, and Flint
+  `parseDashboardYaml()` with filename-to-`id` checks, fixture existence and a check of every fixture row against
+  the declared fields (`public/data/`), Flint `validateSemanticTypes()`, Vega-Lite `compile()`, and Flint
   `validateChart()` + `compile()`.
 - **JSON Schema export (`scripts/export-schema.ts`):** `npm run spec:schema` writes
   `dashboards/dashboard.schema.json` via Zod's `z.toJSONSchema` for YAML editor autocomplete.
@@ -231,7 +231,7 @@ flowchart LR
   Runner --> Claude["claude -p '/new-dashboard ...' (hooks + agents + skills)"]
   Claude --> Hook[".claude/hooks/post-edit.mjs (FACTORY_TELEMETRY)"]
   Hook --> Tel["validation.jsonl"]
-  Claude --> Grade["Independent grading (CI=1: verify, e2e, alts, expect, patch)"]
+  Claude --> Grade["Independent grading (CI=1: verify, e2e, alts, expect, Don'ts, protected paths, patch)"]
   Grade --> Out["factory-runs/<runId>/ (run.json, transcript, telemetry, patch, PNGs)"]
   Out --> Report["scripts/factory/report.ts (factory:report)"]
   GH[".github/workflows/factory.yml (manual, repeat 1-10)"] --> Collect["scripts/factory/collect.ts (factory:collect)"]
@@ -239,7 +239,7 @@ flowchart LR
 ```
 
 - **Brief validation:** `briefs/<id>.brief.md` holds YAML front matter (`id`, `title`, `data`,
-  optional `expect: { renderers, minPanels }`) and prose. `npm run factory:check` validates briefs
+  optional `expect: { minPanels, kpis }`) and prose. `npm run factory:check` validates briefs
   inside `verify`; `factory:run` adds a `beforeRun` check requiring `dashboards/<id>.dashboard.yaml`
   not to exist yet.
 - **Headless invocation:** `scripts/factory/run-brief.ts` snapshots the git working tree in a
@@ -250,12 +250,14 @@ flowchart LR
   `--max-turns 200`, and `FACTORY_TELEMETRY` set to `<runDir>/validation.jsonl`.
 - **Independent grading and evidence:** After Claude exits, `run-brief.ts` grades with `CI=1`: CLI
   success, spec validation, `npm run verify`, Playwright panel rendering (`dashboards.spec.ts` with
-  `--update-snapshots`), `chart-alternatives.spec.ts`, brief `expect` checks, and `changes.patch`
-  capture (binary git diff between pre- and post-run tree snapshots). All evidence lands under
+  `--update-snapshots`), `chart-alternatives.spec.ts`, brief fidelity (`checkExpect`: title, data, panel count, KPI
+  numbers), the DESIGN.md Don'ts that can be measured (`designDonts`: dual y-axes, a pie or donut
+  with more than 5 slices), protected paths (`protectedChanges`), and `changes.patch` capture
+  (binary git diff between pre- and post-run tree snapshots). All evidence lands under
   gitignored `factory-runs/<runId>/`.
 - **CI workflow and reporting:** `.github/workflows/factory.yml` is manual `workflow_dispatch` only
   (inputs: `briefs`, `repeat` 1–10, `max_budget_usd`, `open_pr`). It runs `plan` → `run` (matrix of
-  brief × attempt, max 3 parallel, pinned `@anthropic-ai/claude-code@2.1.333`, Playwright container
+  brief × attempt, max 3 parallel, pinned `@anthropic-ai/claude-code@2.1.339`, Playwright container
   with Inter, API-key leak scan before uploading 90-day artifacts) → `report` → optional `draft-pr`
   (applies `changes.patch` from the first passing run per brief). `npm run factory:collect`
   downloads past CI artifacts into `factory-runs/collected/` via `gh`, and `npm run factory:report`

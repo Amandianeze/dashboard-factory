@@ -92,7 +92,7 @@ three goals need to work together:
        TMDL semantic extraction to target Apache Ossie models and named semantic measures.
      - _Outbound / synthesis:_ From OpenMetadata schemas and glossary terms, the factory can build
        an open-source Apache Ossie semantic model and convert/emit it to a **Power BI Semantic
-       Model** (`.pbip`/TMDL, optionally via `apache/ossie-converters` or Power BI Modeling MCP) or
+       Model** (`.pbip`/TMDL, optionally via `apache/ossie-converters` or the Power BI Authoring MCP server) or
        Fabric Semantic View so Power BI Desktop and Copilot consume identical metric definitions.
      - _Optional live connector:_ When an organization already governs data in Power BI, an
        optional Power BI Semantic Model adapter can sit alongside the open-source adapters behind

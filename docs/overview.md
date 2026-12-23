@@ -74,7 +74,7 @@ When you hand a brief to the factory, it runs a structured assembly line:
 - **A Power BI importer** that converts Power BI Project pages into Dashboard Factory YAML files,
   sample data, and an honest report of what mapped cleanly, what was approximated, and what was
   skipped.
-- **An automated factory runner** with three sample briefs ready to run locally or on demand on
+- **An automated factory runner** with five sample briefs ready to run locally or on demand on
   GitHub.
 
 **Not built yet (on the roadmap):**
