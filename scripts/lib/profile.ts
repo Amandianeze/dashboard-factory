@@ -70,7 +70,10 @@ export function parseUtcMs(v: string): number | null {
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   if (hour > 23 || minute > 59 || second > 59) return null;
 
-  const utcDate = new Date(Date.UTC(year, month - 1, day, hour, minute, second, ms));
+  // Not Date.UTC: it reads the years 0 to 99 as 1900 to 1999.
+  const utcDate = new Date(0);
+  utcDate.setUTCFullYear(year, month - 1, day);
+  utcDate.setUTCHours(hour, minute, second, ms);
   if (
     utcDate.getUTCFullYear() !== year ||
     utcDate.getUTCMonth() !== month - 1 ||
@@ -181,13 +184,14 @@ export function analyzeCalendarPeriods(temporalValues: unknown[]): CalendarPerio
   return { maxDaysInAnyWeek, maxDaysInAnyMonth, partialWeeks, partialMonths };
 }
 
+/** A value as text. Fixture JSON can hold an object, and `String()` throws on some of those. */
+const text = (v: unknown): string => (typeof v === 'object' ? JSON.stringify(v) : String(v));
+
 function sortDistinct(values: unknown[]): unknown[] {
   if (values.every((v) => typeof v === 'number')) {
     return [...(values as number[])].sort((a, b) => a - b);
   }
-  return [...values].sort((a, b) =>
-    String(a).localeCompare(String(b), undefined, { numeric: true }),
-  );
+  return [...values].sort((a, b) => text(a).localeCompare(text(b), undefined, { numeric: true }));
 }
 
 /** Profile one field across all rows; infers type when `declaredType` is omitted. */
@@ -238,10 +242,7 @@ export function profileField(field: string, rows: Row[], declaredType?: FieldTyp
       );
     }
   } else {
-    const longest = present.reduce<string>(
-      (m, v) => (String(v).length > m.length ? String(v) : m),
-      '',
-    );
+    const longest = present.reduce<string>((m, v) => (text(v).length > m.length ? text(v) : m), '');
     notes.push(`longest label ${longest.length} chars`);
     if (distinct > 8) notes.push(`⚠ ${distinct} categories: >8 colored series is unreadable`);
   }
