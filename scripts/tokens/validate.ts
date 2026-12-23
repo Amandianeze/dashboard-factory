@@ -31,6 +31,34 @@ export const RULES = {
   divergingArmMismatchL: 10,
 } as const;
 
+/**
+ * What a component colour paints, by the last segment of its path (`color` defers to the segment
+ * before it: `panel.title.color` is a title). The contrast check reads this, so a colour whose
+ * name is not listed fails validation instead of going unchecked. `text` needs the text ratio
+ * against its background, `graphic` the non-text ratio; `other` is a background, or a border,
+ * outline or mark whose rule (if it has one) is written out below.
+ */
+export const ROLES: Record<string, 'text' | 'graphic' | 'other'> = {
+  text: 'text',
+  'text-strong': 'text',
+  title: 'text',
+  description: 'text',
+  error: 'text',
+  icon: 'graphic',
+  bg: 'other',
+  border: 'other',
+  default: 'other',
+  hover: 'other',
+  invalid: 'other',
+  ring: 'other',
+  dot: 'other',
+  fill: 'other',
+  stroke: 'other',
+  grid: 'other',
+  domain: 'other',
+  baseline: 'other',
+};
+
 export interface Finding {
   level: 'error' | 'warning';
   rule: string;
@@ -142,13 +170,27 @@ export function validate(
     for (const b of ['default', 'hover', 'invalid'])
       check(`input.border.${b}`, 'input.bg', RULES.nonText);
 
-    // Component pairs: every *.text against its sibling bg, else the surface it sits on.
+    // Component pairs: every text and icon colour against its sibling bg, else the surface it
+    // sits on. What a token paints comes from its name (ROLES); an unlisted name is an error.
     for (const t of set.tokens.values()) {
-      if (t.tier !== 'component' || t.type !== 'color' || !/(^|\.)text$/.test(t.path)) continue;
-      const group = t.path.replace(/\.text$/, '');
+      if (t.tier !== 'component' || t.type !== 'color') continue;
+      const named = t.path.replace(/\.color$/, '').split('.');
+      const word = named.at(-1)!;
+      const role = ROLES[word];
+      if (!role) {
+        if (theme === THEMES[0])
+          err(
+            'role',
+            `${t.file}: ${t.path}: "${word}" does not say what the colour paints; end the name in a known role (see ROLES in scripts/tokens/validate.ts)`,
+          );
+        continue;
+      }
+      if (role === 'other') continue;
+      // `x.y.text` sits on `x.y.bg`, else `x.bg`; a named colour (`x.y.error`) on `x.y.bg`, else `x.bg`.
+      const group = named.slice(0, -1).join('.');
       const candidates = [`${group}.bg`, `${group.split('.').slice(0, -1).join('.')}.bg`];
       const bg = candidates.find((c) => set.tokens.has(c)) ?? 'color.bg.surface';
-      check(t.path, bg, textMin);
+      check(t.path, bg, role === 'text' ? textMin : RULES.nonText);
     }
 
     // Categorical: count, contrast, CVD separation.

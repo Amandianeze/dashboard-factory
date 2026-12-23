@@ -7,8 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { nextPeriodStart, periodStart, type Row } from '../../src/data/transforms';
 import type { FieldType } from '../../src/spec/schema';
-import { ROOT } from './root';
-import { DASHBOARD_DIR, FIXTURE_DIR } from './specs';
+import { DASHBOARD_DIR, FIXTURE_DIR, ROOT } from './root';
 
 export const ROW_BUDGET = 5_000;
 export const DISTINCT_VALUE_LIMIT = 20;

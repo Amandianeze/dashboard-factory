@@ -10,7 +10,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 | ------------------------------------------ | ------------------------------------------------------------------------------------------- |
 | `npm run dev`                              | Vite dev server (index lists every dashboard; `#/d/<id>` opens one)                         |
 | `npm run verify`                           | typecheck, lint, no-raw-values, tokens, specs, unit tests ("done")                          |
-| `npm run spec:validate [-- file]`          | Schema, cross-refs, catalog props, fixture fields, VL + Flint checks                        |
+| `npm run spec:validate [-- file]`          | Schema, cross-refs, catalog props, every fixture row, VL + Flint checks                     |
 | `npm run test:e2e`                         | Builds, renders every dashboard in Chromium, per-panel screenshots                          |
 | `npm run new:dashboard -- <id> "<Title>"`  | Scaffold a new spec (always use this; never start from a blank)                             |
 | `npm run import:powerbi -- <pbip>`         | Convert a Power BI `.pbip` (PBIR v2 + TMDL) page into a spec + import report                |

@@ -300,6 +300,12 @@ export function flintFieldRefs(encodings: Record<string, unknown>): string[] {
   return [...new Set(Object.values(encodings).flatMap(refs))];
 }
 
+/** A spec-supplied name looked up among own keys only, so "constructor" is not a dataset. */
+const own = <T>(record: Record<string, T>, key: string): T | undefined =>
+  Object.hasOwn(record, key) ? record[key] : undefined;
+const ownField = (ds: { fields: Record<string, FieldType> } | undefined, field: string) =>
+  ds && own(ds.fields, field);
+
 function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
   const issue = (path: (string | number)[], message: string) =>
     ctx.addIssue({ code: z.ZodIssueCode.custom, path, message });
@@ -307,7 +313,7 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
   for (const [key, ds] of Object.entries(d.datasets)) {
     if (!ID_PATTERN.test(key)) issue(['datasets', key], `invalid dataset id "${key}"`);
     for (const f of Object.keys(ds.semantics ?? {}))
-      if (!(f in ds.fields))
+      if (!Object.hasOwn(ds.fields, f))
         issue(['datasets', key, 'semantics', f], `field "${f}" is not declared in "${key}".fields`);
   }
   for (const key of Object.keys(d.panels))
@@ -317,7 +323,7 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
   const placed = new Map<string, number>();
   d.layout.rows.forEach((row, r) =>
     row.cells.forEach((cell, c) => {
-      if (!d.panels[cell.panel])
+      if (!own(d.panels, cell.panel))
         issue(['layout', 'rows', r, 'cells', c, 'panel'], `unknown panel "${cell.panel}"`);
       placed.set(cell.panel, (placed.get(cell.panel) ?? 0) + 1);
     }),
@@ -336,12 +342,12 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
         ['panels', id, 'kind'],
         `kind "${p.kind}" renders with ${allowed.join(' | ')}, not "${p.renderer}"`,
       );
-    const ds = d.datasets[p.dataset];
+    const ds = own(d.datasets, p.dataset);
     if (!ds) {
       issue(['panels', id, 'dataset'], `unknown dataset "${p.dataset}"`);
       continue;
     }
-    const has = (f: string) => f in ds.fields;
+    const has = (f: string) => Object.hasOwn(ds.fields, f);
     const need = (path: (string | number)[], f: string | undefined) => {
       if (f !== undefined && !has(f))
         issue(['panels', id, ...path], `field "${f}" is not declared in dataset "${p.dataset}"`);
@@ -414,12 +420,12 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
   d.filters.forEach((f, i) => {
     if (filterIds.has(f.id)) issue(['filters', i, 'id'], `duplicate filter id "${f.id}"`);
     filterIds.add(f.id);
-    const ds = d.datasets[f.dataset];
+    const ds = own(d.datasets, f.dataset);
     if (!ds) return issue(['filters', i, 'dataset'], `unknown dataset "${f.dataset}"`);
-    if (!(f.field in ds.fields))
+    if (!Object.hasOwn(ds.fields, f.field))
       issue(['filters', i, 'field'], `field "${f.field}" is not declared in "${f.dataset}"`);
     f.appliesTo.forEach((pid, j) => {
-      const p = d.panels[pid];
+      const p = own(d.panels, pid);
       if (!p) issue(['filters', i, 'appliesTo', j], `unknown panel "${pid}"`);
       else if (p.dataset !== f.dataset)
         issue(
@@ -434,14 +440,14 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
     const at = (...path: (string | number)[]) => ['interactions', i, ...path];
     if (filterIds.has(x.id)) issue(at('id'), `duplicate filter or interaction id "${x.id}"`);
     filterIds.add(x.id);
-    const src = d.panels[x.source];
+    const src = own(d.panels, x.source);
     if (!src) return issue(at('source'), `unknown panel "${x.source}"`);
     if (src.renderer !== 'vega-lite')
       return issue(
         at('source'),
         `panel "${x.source}" (${src.renderer}) can't be an interaction source; use a vega-lite panel`,
       );
-    const fieldType = d.datasets[src.dataset]?.fields[x.field];
+    const fieldType = ownField(own(d.datasets, src.dataset), x.field);
     if (!fieldType) issue(at('field'), `field "${x.field}" is not declared in "${src.dataset}"`);
     else if (fieldType !== 'temporal' && fieldType !== 'quantitative')
       issue(at('field'), `interval field "${x.field}" must be temporal or quantitative`);
@@ -472,7 +478,7 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
         `panel "${x.source}" x timeUnit ${JSON.stringify(xEnc.timeUnit)} can't be brushed; use ${Object.keys(INTERVAL_TIME_UNITS).join(', ')} or none`,
       );
     x.appliesTo.forEach((pid, j) => {
-      const p = d.panels[pid];
+      const p = own(d.panels, pid);
       if (!p) issue(at('appliesTo', j), `unknown panel "${pid}"`);
       else if (pid === x.source)
         issue(at('appliesTo', j), `panel "${pid}" is the source; a chart doesn't filter itself`);

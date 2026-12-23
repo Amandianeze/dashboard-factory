@@ -1,7 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { checkSpecFile, listSpecFiles } from '../../scripts/lib/specs';
+import { checkSpecFile, listSpecFiles, loadFixture } from '../../scripts/lib/specs';
+import type { Row } from '../../src/data/transforms';
 import { validateDashboard } from '../../src/spec/validate';
 
 const files = listSpecFiles();
@@ -137,5 +140,69 @@ describe('cross-reference validation', () => {
       s.panels.heatmap.dataset = 'other';
       expect(errs(s)).toMatch(/panel "heatmap" uses dataset "other", not "sales"/);
     });
+  });
+});
+
+describe('names that are also Object.prototype properties', () => {
+  const firstPanel = (s: { panels: Record<string, Record<string, unknown>> }) =>
+    Object.values(s.panels)[0]!;
+
+  it('reports "constructor" as an unknown dataset instead of throwing', () => {
+    const s = example();
+    firstPanel(s).dataset = 'constructor';
+    expect(errorsFor(s).join('\n')).toMatch(/unknown dataset "constructor"/);
+  });
+
+  it('reports "constructor" as an undeclared field', () => {
+    const s = example();
+    s.filters[0].field = 'constructor';
+    expect(errorsFor(s).join('\n')).toMatch(/field "constructor" is not declared in "sales"/);
+  });
+
+  it('reports "constructor" as an unknown panel and an unknown D3 chart', () => {
+    const s = example();
+    s.filters[0].appliesTo = ['constructor'];
+    expect(errorsFor(s).join('\n')).toMatch(/unknown panel "constructor"/);
+    const d3 = example();
+    const panel = Object.values<Record<string, unknown>>(d3.panels).find(
+      (p) => p.renderer === 'd3',
+    )!;
+    panel.component = 'constructor';
+    expect(errorsFor(d3).join('\n')).toMatch(/unknown D3 chart "constructor"/);
+  });
+});
+
+describe('fixture rows (every row, not a sample)', () => {
+  const source = listSpecFiles().find((f) => f.includes('revenue-overview'))!;
+  /** The example spec checked against a copy of its fixture with `edit` applied to the rows. */
+  const errorsWith = (edit: (rows: Row[]) => void) => {
+    const dir = mkdtempSync(join(tmpdir(), 'fixture-rows-'));
+    const spec = join(dir, 'revenue-overview.dashboard.yaml');
+    copyFileSync(source, spec);
+    const rows = structuredClone(loadFixture('sales_daily.json') as Row[]);
+    edit(rows);
+    writeFileSync(join(dir, 'sales_daily.json'), JSON.stringify(rows));
+    return checkSpecFile(spec, dir).errors;
+  };
+
+  it('passes the committed fixture', () => {
+    expect(errorsWith(() => {})).toEqual([]);
+  });
+
+  it('reports a declared field missing from a row after the first', () => {
+    const errors = errorsWith((rows) => delete rows[7]!.revenue);
+    expect(errors).toEqual(['datasets.sales.fields.revenue: 1 rows missing the key']);
+  });
+
+  it('reports a value that does not fit the declared type in any row', () => {
+    const errors = errorsWith((rows) => (rows.at(-1)!.orders = 'twelve'));
+    expect(errors).toEqual([
+      'datasets.sales.fields.orders: 1 values do not fit "quantitative" (e.g. "twelve")',
+    ]);
+  });
+
+  it('still names a field that no row has', () => {
+    const errors = errorsWith((rows) => rows.forEach((r) => delete r.orders));
+    expect(errors).toEqual(['datasets.sales.fields.orders: missing from fixture rows']);
   });
 });

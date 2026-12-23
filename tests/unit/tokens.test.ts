@@ -98,6 +98,46 @@ describe('validators catch bad palettes', () => {
     );
   });
 
+  it('checks every component text colour, whatever its token is called', () => {
+    // None of these ends in `.text`; each is painted as text or as a meaningful icon.
+    for (const [path, bg] of [
+      ['panel.status.error', 'panel.bg'],
+      ['panel.title.color', 'panel.bg'],
+      ['page.title.color', 'page.bg'],
+      ['page.description.color', 'page.bg'],
+      ['chart.label.text-strong', 'color.bg.surface'],
+      ['empty-state.icon.color', 'color.bg.surface'],
+      ['table.sort.icon', 'table.bg'],
+    ] as const)
+      expect(errorsOf(swap(path, '#ececea')).join('\n'), path).toContain(
+        `[contrast] light: ${path} on ${bg}`,
+      );
+  });
+
+  it('holds a component icon to the non-text ratio, not the text one', () => {
+    // #8a8a8a on white is 3.45:1: enough for a graphic (3:1), not for text (4.5:1).
+    expect(errorsOf(swap('table.sort.icon', '#8a8a8a'))).toEqual([]);
+    expect(errorsOf(swap('panel.title.color', '#8a8a8a')).join('\n')).toMatch(
+      /panel.title.color on panel.bg is 3.45:1, needs 4.5:1/,
+    );
+  });
+
+  it('refuses a component colour whose name does not say what it paints', () => {
+    const dir = tokensCopy();
+    edit(
+      dir,
+      'component/panel.tokens.json',
+      (d) => (d.panel.status.warn = { $type: 'color', $value: '{color.text.danger}' }),
+    );
+    const errors = validate(resolveAll(dir), dir)
+      .findings.filter((f) => f.level === 'error')
+      .map((f) => `[${f.rule}] ${f.message}`);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(
+      /^\[role\] .*component\/panel\.tokens\.json: panel\.status\.warn: "warn" does not say what the colour paints/,
+    );
+  });
+
   it('flags categorical colours that collide for colour-blind viewers', () => {
     // A red and a green of similar lightness: distinct in normal vision, not under deuteranopia.
     const errors = errorsOf(

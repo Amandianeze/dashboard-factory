@@ -17,6 +17,7 @@
  */
 import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative, extname, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { ROOT } from '../lib/root';
 
@@ -40,7 +41,7 @@ type Category =
   | 'breakpoint'
   | 'layout';
 
-interface Hit {
+export interface Hit {
   file: string;
   line: number;
   category: Category;
@@ -50,7 +51,14 @@ interface Hit {
   context: string;
 }
 
-const COLOR_RE = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g;
+const COLOR_RE =
+  /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\([^)]*\)/g;
+
+/**
+ * A Tailwind arbitrary value or property in a class string: `p-[13px]`, `hover:w-[217px]`,
+ * `[top:13px]`. Components style through these, so a raw length here is a raw design value.
+ */
+const ARBITRARY_RE = /(?:^|\s)(?:[^\s[\]]*-)?\[([^\]]+)\]/g;
 
 /** Property name → category for numeric / length values. Order matters (first match wins). */
 const PROP_RULES: [RegExp, Category][] = [
@@ -231,6 +239,11 @@ function scanTs(file: string, text: string) {
   const visit = (node: ts.Node) => {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       const prop = propName(node) ?? '';
+      for (const m of node.text.matchAll(ARBITRARY_RE)) {
+        // Token variables and zero are fine (`h-[var(--space-2)]`, `m-[0]`); any other number is raw.
+        const rest = m[1]!.replace(/var\(--[\w-]+\)/g, '').replace(/\b0\b/g, '');
+        if (/\d/.test(rest)) add(node, 'size', m[1]!, prop || 'className');
+      }
       const colors = node.text.match(COLOR_RE);
       if (colors) colors.forEach((c) => add(node, 'color', c, prop));
       else if (/family/i.test(prop) || /sans-serif|serif|monospace/.test(node.text))
@@ -252,108 +265,123 @@ function scanTs(file: string, text: string) {
   visit(sf);
 }
 
+/** The design values in one source file's text: what `--check` judges (tests call this). */
+export function hitsIn(file: string, text: string): Hit[] {
+  const from = hits.length;
+  if (extname(file) === '.css') scanCss(file, text);
+  else scanTs(file, text);
+  return hits.slice(from);
+}
+
 /* ---------------------------------------------------------------- run */
 
-for (const file of SCAN.flatMap(walk)
-  .map((f) => relative(ROOT, join(ROOT, f)))
-  .sort()) {
-  const text = readFileSync(join(ROOT, file), 'utf8');
-  const ext = extname(file);
-  if (ext === '.css') scanCss(file, text);
-  else if (ext === '.ts' || ext === '.tsx') {
-    if (!file.endsWith('.d.ts')) scanTs(file, text);
-  } else if (ext === '.html' || ext === '.svg') scanMarkup(file, text);
-}
+async function main() {
+  for (const file of SCAN.flatMap(walk)
+    .map((f) => relative(ROOT, join(ROOT, f)))
+    .sort()) {
+    const text = readFileSync(join(ROOT, file), 'utf8');
+    const ext = extname(file);
+    if (ext === '.css') scanCss(file, text);
+    else if (ext === '.ts' || ext === '.tsx') {
+      if (!file.endsWith('.d.ts')) scanTs(file, text);
+    } else if (ext === '.html' || ext === '.svg') scanMarkup(file, text);
+  }
 
-// Spec-level hard-coding: layout spans/heights and d3-format strings live in YAML; count them too.
-for (const file of walk('dashboards')
-  .filter((f) => f.endsWith('.dashboard.yaml'))
-  .sort()) {
-  readFileSync(join(ROOT, file), 'utf8')
-    .split('\n')
-    .forEach((line, i) => {
-      for (const c of line.match(COLOR_RE) ?? [])
-        hits.push({
-          file,
-          line: i + 1,
-          category: 'color',
-          property: 'spec',
-          value: c,
-          kind: 'raw-usage',
-          context: line.trim(),
-        });
-    });
-}
+  // Spec-level hard-coding: layout spans/heights and d3-format strings live in YAML; count them too.
+  for (const file of walk('dashboards')
+    .filter((f) => f.endsWith('.dashboard.yaml'))
+    .sort()) {
+    readFileSync(join(ROOT, file), 'utf8')
+      .split('\n')
+      .forEach((line, i) => {
+        for (const c of line.match(COLOR_RE) ?? [])
+          hits.push({
+            file,
+            line: i + 1,
+            category: 'color',
+            property: 'spec',
+            value: c,
+            kind: 'raw-usage',
+            context: line.trim(),
+          });
+      });
+  }
 
-if (process.argv.includes('--check')) {
-  const { resolveSet } = await import('../tokens/lib');
-  const tokens = resolveSet('light', 'comfortable').tokens;
-  const GENERATED = new Set(['public/favicon.svg']);
-  const lines = new Map<string, string[]>();
-  const lineOf = (file: string, n: number) => {
-    if (!lines.has(file)) lines.set(file, readFileSync(join(ROOT, file), 'utf8').split('\n'));
-    return lines.get(file)![n - 1] ?? '';
+  if (process.argv.includes('--check')) {
+    const { resolveSet } = await import('../tokens/lib');
+    const tokens = resolveSet('light', 'comfortable').tokens;
+    const GENERATED = new Set(['public/favicon.svg']);
+    const lines = new Map<string, string[]>();
+    const lineOf = (file: string, n: number) => {
+      if (!lines.has(file)) lines.set(file, readFileSync(join(ROOT, file), 'utf8').split('\n'));
+      return lines.get(file)![n - 1] ?? '';
+    };
+    const problems: string[] = [];
+    for (const h of hits) {
+      if (h.kind !== 'raw-usage' || h.file.startsWith('src/theme/') || GENERATED.has(h.file))
+        continue;
+      const residue = h.value.replace(/\b0\b|\b\d+fr\b|100%|\bauto\b/g, '');
+      if (h.category !== 'color' && !/\d/.test(residue)) continue;
+      const marker = [lineOf(h.file, h.line), lineOf(h.file, h.line - 1)]
+        .map((l) => /raw-ok:\s*(.+?)\s*(\*\/)?$/.exec(l)?.[1])
+        .find(Boolean);
+      if (!marker) {
+        problems.push(`${h.file}:${h.line}  ${h.category} ${h.value}  (${h.context})`);
+        continue;
+      }
+      const ref = /^\{([^}]+)\}/.exec(marker)?.[1];
+      if (ref) {
+        const v = tokens.get(ref)?.resolved;
+        if (v === undefined)
+          problems.push(`${h.file}:${h.line}  raw-ok names unknown token {${ref}}`);
+        else if (String(v) !== h.value.replace(/px$/, ''))
+          problems.push(
+            `${h.file}:${h.line}  ${h.value} no longer matches {${ref}} = ${String(v)}`,
+          );
+      }
+    }
+    if (problems.length) {
+      console.error(`✗ raw design values outside the token system (${problems.length}):`);
+      problems.forEach((p) => console.error(`  ${p}`));
+      console.error(
+        '  Use a CSS variable / theme token, or mark a justified exception with `raw-ok: <reason>`.',
+      );
+      process.exit(1);
+    }
+    console.log('✓ no raw design values outside src/theme');
+    process.exit(0);
+  }
+
+  const esc = (s: string | number) => {
+    const v = String(s);
+    return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
   };
-  const problems: string[] = [];
-  for (const h of hits) {
-    if (h.kind !== 'raw-usage' || h.file.startsWith('src/theme/') || GENERATED.has(h.file))
-      continue;
-    const residue = h.value.replace(/\b0\b|\b\d+fr\b|100%|\bauto\b/g, '');
-    if (h.category !== 'color' && !/\d/.test(residue)) continue;
-    const marker = [lineOf(h.file, h.line), lineOf(h.file, h.line - 1)]
-      .map((l) => /raw-ok:\s*(.+?)\s*(\*\/)?$/.exec(l)?.[1])
-      .find(Boolean);
-    if (!marker) {
-      problems.push(`${h.file}:${h.line}  ${h.category} ${h.value}  (${h.context})`);
-      continue;
+  const header = ['file', 'line', 'category', 'property', 'value', 'kind', 'context'];
+  const csv =
+    [
+      header.join(','),
+      ...hits.map((h) => header.map((k) => esc(h[k as keyof Hit])).join(',')),
+    ].join('\n') + '\n';
+  mkdirSync(dirname(join(ROOT, OUT)), { recursive: true });
+  writeFileSync(join(ROOT, OUT), csv);
+
+  if (process.argv.includes('--summary')) {
+    const table = new Map<string, Record<string, number>>();
+    for (const h of hits) {
+      const row = table.get(h.category) ?? {};
+      row[h.kind] = (row[h.kind] ?? 0) + 1;
+      table.set(h.category, row);
     }
-    const ref = /^\{([^}]+)\}/.exec(marker)?.[1];
-    if (ref) {
-      const v = tokens.get(ref)?.resolved;
-      if (v === undefined)
-        problems.push(`${h.file}:${h.line}  raw-ok names unknown token {${ref}}`);
-      else if (String(v) !== h.value.replace(/px$/, ''))
-        problems.push(`${h.file}:${h.line}  ${h.value} no longer matches {${ref}} = ${String(v)}`);
-    }
+    console.table(Object.fromEntries([...table].sort()));
+    const rawByValue = new Map<string, number>();
+    for (const h of hits.filter((h) => h.kind === 'raw-usage'))
+      rawByValue.set(
+        `${h.category}:${h.value}`,
+        (rawByValue.get(`${h.category}:${h.value}`) ?? 0) + 1,
+      );
+    console.log('distinct raw values:', rawByValue.size);
   }
-  if (problems.length) {
-    console.error(`✗ raw design values outside the token system (${problems.length}):`);
-    problems.forEach((p) => console.error(`  ${p}`));
-    console.error(
-      '  Use a CSS variable / theme token, or mark a justified exception with `raw-ok: <reason>`.',
-    );
-    process.exit(1);
-  }
-  console.log('✓ no raw design values outside src/theme');
-  process.exit(0);
+  console.log(`wrote ${hits.length} rows to ${OUT}`);
 }
 
-const esc = (s: string | number) => {
-  const v = String(s);
-  return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-};
-const header = ['file', 'line', 'category', 'property', 'value', 'kind', 'context'];
-const csv =
-  [header.join(','), ...hits.map((h) => header.map((k) => esc(h[k as keyof Hit])).join(','))].join(
-    '\n',
-  ) + '\n';
-mkdirSync(dirname(join(ROOT, OUT)), { recursive: true });
-writeFileSync(join(ROOT, OUT), csv);
-
-if (process.argv.includes('--summary')) {
-  const table = new Map<string, Record<string, number>>();
-  for (const h of hits) {
-    const row = table.get(h.category) ?? {};
-    row[h.kind] = (row[h.kind] ?? 0) + 1;
-    table.set(h.category, row);
-  }
-  console.table(Object.fromEntries([...table].sort()));
-  const rawByValue = new Map<string, number>();
-  for (const h of hits.filter((h) => h.kind === 'raw-usage'))
-    rawByValue.set(
-      `${h.category}:${h.value}`,
-      (rawByValue.get(`${h.category}:${h.value}`) ?? 0) + 1,
-    );
-  console.log('distinct raw values:', rawByValue.size);
-}
-console.log(`wrote ${hits.length} rows to ${OUT}`);
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();
