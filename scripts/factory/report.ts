@@ -4,7 +4,7 @@
  * was valid, and how many validations it took. It lists the setups (model, Claude Code version,
  * commits) the runs came from and says when its tables pool more than one.
  *
- * Usage: npm run factory:report [-- [--model ID] [--claude-code VERSION] <dir> ...]
+ * Usage: pnpm run factory:report [[--model ID] [--claude-code VERSION] <dir> ...]
  * Each dir is a run (holds run.json) or a folder of runs, searched recursively; default
  * factory-runs/ (which holds `factory:collect`'s downloads too). A run found twice counts once.
  * `--model` and `--claude-code` keep only the runs with that value, as the Setups table prints it
@@ -23,7 +23,7 @@ import {
   type RunFile,
 } from './lib';
 
-const USAGE = 'usage: npm run factory:report [-- [--model ID] [--claude-code VERSION] <dir> ...]';
+const USAGE = 'usage: pnpm run factory:report [[--model ID] [--claude-code VERSION] <dir> ...]';
 function args() {
   try {
     return parseArgs({

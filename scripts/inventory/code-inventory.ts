@@ -3,9 +3,9 @@
  * that appears in src/ or index/public assets, classified as a token *definition* (inside
  * src/theme/) or a raw *usage* elsewhere. Deterministic; re-run after any change.
  *
- *   npx tsx scripts/inventory/code-inventory.ts            # writes docs/inventory/code-inventory.csv
- *   npx tsx scripts/inventory/code-inventory.ts --summary  # also prints counts per category
- *   npm run lint:no-raw-values                             # --check: fail on raw design values
+ *   pnpm exec tsx scripts/inventory/code-inventory.ts            # writes docs/inventory/code-inventory.csv
+ *   pnpm exec tsx scripts/inventory/code-inventory.ts --summary  # also prints counts per category
+ *   pnpm run lint:no-raw-values                             # --check: fail on raw design values
  *
  * --check skips token definitions (src/theme/**) and generated assets, ignores structural values
  * (0, 1fr, 100%, auto), and allows a raw value only where the same or previous line carries a

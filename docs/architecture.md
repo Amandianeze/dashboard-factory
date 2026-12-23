@@ -9,7 +9,7 @@ This document describes how the workspace works today, verified against `package
 Every dashboard starts as a YAML file in `dashboards/<id>.dashboard.yaml`. The build bundles the
 raw YAML. When the app loads, `src/dashboard/registry.ts` parses and validates every spec; the
 dashboard view then loads datasets, holds the shared filter state, and renders each panel through
-a single renderer switch. `npm run spec:validate` is a separate, deeper CLI gate inside `verify`.
+a single renderer switch. `pnpm run spec:validate` is a separate, deeper CLI gate inside `verify`.
 
 ```mermaid
 flowchart LR
@@ -37,7 +37,7 @@ flowchart LR
   cell spans summing to `<= 12`), and `panels` (a discriminated union on `renderer`: `kpi`,
   `table`, `vega-lite`, `flint`, `d3`, `plotly`).
 - **Generated panel kinds (`src/spec/generated/panel-kinds.ts`):** `PanelKind` is generated from
-  built panel organisms in `docs/lld/*.md` via `npm run catalog:build`. Today it allows three kinds:
+  built panel organisms in `docs/lld/*.md` via `pnpm run catalog:build`. Today it allows three kinds:
   `kpi-card` (`kpi`), `data-table` (`table`), and `chart-panel`
   (`vega-lite | flint | d3 | plotly`).
 - **Cross-reference checks (`crossReferences` in `src/spec/schema.ts`):** Enforces valid IDs,
@@ -56,7 +56,7 @@ flowchart LR
   `parseDashboardYaml()` with filename-to-`id` checks, fixture existence and a check of every fixture row against
   the declared fields (`public/data/`), Flint `validateSemanticTypes()`, Vega-Lite `compile()`, and Flint
   `validateChart()` + `compile()`.
-- **JSON Schema export (`scripts/export-schema.ts`):** `npm run spec:schema` writes
+- **JSON Schema export (`scripts/export-schema.ts`):** `pnpm run spec:schema` writes
   `dashboards/dashboard.schema.json` via Zod's `z.toJSONSchema` for YAML editor autocomplete.
 
 ### Runtime orchestration (`src/App.tsx`, `src/dashboard/`)
@@ -147,7 +147,7 @@ flowchart LR
   `3:1` non-text), checks color-vision-deficiency (CVD) separability via CIEDE2000, validates
   sequential/diverging lightness ramps, and checks `tokens/format.json` with `d3-format` /
   `d3-time-format`.
-- **Build outputs:** `npm run tokens:build` refuses to write if validation has errors. It emits CSS
+- **Build outputs:** `pnpm run tokens:build` refuses to write if validation has errors. It emits CSS
   custom properties (`tokens.css`, including `[data-theme]`, `[data-density]`, system media queries,
   `prefers-reduced-motion`), typed JS token trees (`themes.ts`), chart
   engine themes (`engines.ts` for Vega-Lite, Flint, and Plotly), a one-way Figma Variables payload
@@ -160,7 +160,7 @@ flowchart LR
   (`src/theme/tailwind.css`) loads **utilities only** with no default theme or preflight
   ([ADR-003](adr/ADR-003-primitives-and-icons.md), Phase 5 amendment); components reference CSS
   variables directly, verified by `tests/unit/tailwind-classes.test.ts` and
-  `npm run lint:no-raw-values` (`scripts/inventory/code-inventory.ts --check`).
+  `pnpm run lint:no-raw-values` (`scripts/inventory/code-inventory.ts --check`).
 - **`DESIGN.md` sync:** `scripts/design-md/cli.ts` generates `DESIGN.md` front matter from `tokens/`
   while preserving curated prose, verifies DTCG round-trip (`design:check`), runs `@google/design.md`
   linting plus section-order checks (`design:lint`), guards against regressions vs. `master`
@@ -186,7 +186,7 @@ flowchart LR
   (`atom`, `molecule`, `organism`, `template`) and SQLBI's BI ladder (`object`, `pattern`, `visual`,
   `page-template`, `report-template`, or `null` for UI-only chrome). `crossChecks()` in
   `scripts/catalog/build.ts` enforces downward-only composition (organisms may compose organisms).
-- **Coverage gate:** `npm run catalog:build` fails unless every built (`beta` or `stable`) item has
+- **Coverage gate:** `pnpm run catalog:build` fails unless every built (`beta` or `stable`) item has
   valid front matter, existing source/props/token/ADR links, and a story file
   named after the item id (`<id>.stories.tsx`, anywhere under `src/stories/`) whose `title` starts
   with a Storybook section (`Foundations`, `Atoms`, `Molecules`, `Organisms`, `Templates`, `Pages`
@@ -254,7 +254,7 @@ flowchart LR
 ```
 
 - **Brief validation:** `briefs/<id>.brief.md` holds YAML front matter (`id`, `title`, `data`,
-  optional `expect: { minPanels, kpis }`) and prose. `npm run factory:check` validates briefs
+  optional `expect: { minPanels, kpis }`) and prose. `pnpm run factory:check` validates briefs
   inside `verify`; `factory:run` adds a `beforeRun` check requiring `dashboards/<id>.dashboard.yaml`
   not to exist yet.
 - **Headless invocation:** `scripts/factory/run-brief.ts` snapshots the git working tree in a
@@ -264,7 +264,7 @@ flowchart LR
   `--disallowedTools "Bash(git push:*)"`, default model `claude-opus-5-5`, `--max-budget-usd 5`,
   `--max-turns 200`, and `FACTORY_TELEMETRY` set to `<runDir>/validation.jsonl`.
 - **Independent grading and evidence:** After Claude exits, `run-brief.ts` grades with `CI=1`: CLI
-  success, spec validation, `npm run verify`, Playwright panel rendering (`dashboards.spec.ts` with
+  success, spec validation, `pnpm run verify`, Playwright panel rendering (`dashboards.spec.ts` with
   `--update-snapshots`), `chart-alternatives.spec.ts`, brief fidelity (`checkExpect`: title, data, panel count, KPI
   numbers), the DESIGN.md Don'ts that can be measured (`designDonts`: dual y-axes, a pie or donut
   with more than 5 slices), protected paths (`protectedChanges`), and `changes.patch` capture
@@ -275,8 +275,8 @@ flowchart LR
   brief × attempt, max 3 parallel, pinned `@anthropic-ai/claude-code@2.1.339`, Playwright container
   with Inter, API-key leak scan before uploading 90-day artifacts). `report` and the optional `draft-pr`
   (applies `changes.patch` from the first passing run per brief) both follow the run matrix;
-  `draft-pr` does not wait for `report`. `npm run factory:collect`
-  downloads past CI artifacts into `factory-runs/collected/` via `gh`, and `npm run factory:report`
+  `draft-pr` does not wait for `report`. `pnpm run factory:collect`
+  downloads past CI artifacts into `factory-runs/collected/` via `gh`, and `pnpm run factory:report`
   produces Markdown tables (Runs, Setups, By brief with Wilson intervals, and Spec validation by
   renderer with cluster-robust Wilson intervals).
 

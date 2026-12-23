@@ -1,4 +1,4 @@
-# The merge gate: `npm run verify` plus the browser tests against the committed Linux baselines.
+# The merge gate: `pnpm run verify` plus the browser tests against the committed Linux baselines.
 # Runs on every pull request, and from pages.yml before anything is published.
 name: CI
 
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # The baselines are rendered in this image (visual-baselines skill). Keep the tag equal to the
-    # @playwright/test version in package-lock.json, and review the baselines when it changes.
+    # @playwright/test version in pnpm-lock.yaml, and review the baselines when it changes.
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
       options: --ipc=host
@@ -31,10 +31,11 @@ jobs:
         with:
           fetch-depth: 0 # design:diff reads DESIGN.md at the base commit
           persist-credentials: false
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
+          cache: pnpm
       # design:diff passes silently when it can't read its base, so fail here if git can't.
       - name: Resolve the design:diff base
         env:
@@ -51,11 +52,11 @@ jobs:
           apt-get install -y -qq --no-install-recommends fonts-inter
           dpkg-query -W fonts-inter
           test "$(fc-match -f '%{family[0]}' 'Inter:weight=semibold')" = Inter
-      - run: npm ci
-      - run: npm run verify
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run verify
       # Also when verify fails, so one run reports both.
       - if: ${{ !cancelled() }}
-        run: npm run test:e2e -- --reporter=list
+        run: pnpm run test:e2e --reporter=list
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

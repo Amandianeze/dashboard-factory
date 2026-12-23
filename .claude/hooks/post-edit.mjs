@@ -17,46 +17,46 @@ const isSchemaSource = /^src\/(spec|components\/d3\/charts)/.test(path);
 const isLld = /^docs\/lld\/(?!_|gate-).+\.(md|props\.ts)$/.test(path);
 
 if (/\.(ts|tsx|js|mjs|json|css|md|ya?ml|html)$/.test(path))
-  run('npx', ['prettier', '--write', path]);
+  run('pnpm', ['exec', 'prettier', '--write', path]);
 
 if (isCode) {
-  const lint = run('npx', ['eslint', '--max-warnings=0', path]);
+  const lint = run('pnpm', ['exec', 'eslint', '--max-warnings=0', path]);
   if (!lint.ok) problems.push(`ESLint (${path}):\n${tail(lint.output)}`);
-  const tsc = run('npx', ['tsc', '--noEmit']);
+  const tsc = run('pnpm', ['exec', 'tsc', '--noEmit']);
   if (!tsc.ok) problems.push(`TypeScript:\n${tail(tsc.output)}`);
 }
 
 if (isSchemaSource) {
   // Schema or catalog changed: regenerate JSON Schema and re-validate every spec.
-  run('npm', ['run', '-s', 'spec:schema']);
-  const v = run('npm', ['run', '-s', 'spec:validate']);
+  run('pnpm', ['run', '--silent', 'spec:schema']);
+  const v = run('pnpm', ['run', '--silent', 'spec:validate']);
   if (!v.ok) problems.push(`Spec validation after schema change:\n${tail(v.output)}`);
 } else if (isSpec) {
-  const v = run('npm', ['run', '-s', 'spec:validate', '--', path]);
+  const v = run('pnpm', ['run', '--silent', 'spec:validate', path]);
   if (!v.ok) problems.push(`Spec validation:\n${tail(v.output)}`);
   if (process.env.FACTORY_TELEMETRY) recordValidation(path, file, v);
 }
 
 if (/^tokens\//.test(path) || /^scripts\/tokens\//.test(path)) {
   // Token source or token tooling changed: validate and regenerate src/theme/generated.
-  const b = run('npm', ['run', '-s', 'tokens:build']);
+  const b = run('pnpm', ['run', '--silent', 'tokens:build']);
   if (!b.ok) problems.push(`Token build:\n${tail(b.output)}`);
   else {
     // DESIGN.md's front matter is generated from the same tokens.
-    const d = run('npm', ['run', '-s', 'design:build']);
+    const d = run('pnpm', ['run', '--silent', 'design:build']);
     if (!d.ok) problems.push(`DESIGN.md build:\n${tail(d.output)}`);
   }
 }
 
 if (path === 'DESIGN.md') {
-  const l = run('npm', ['run', '-s', 'design:lint']);
+  const l = run('pnpm', ['run', '--silent', 'design:lint']);
   if (!l.ok) problems.push(`DESIGN.md lint:\n${tail(l.output)}`);
-  const c = run('npm', ['run', '-s', 'design:check']);
+  const c = run('pnpm', ['run', '--silent', 'design:check']);
   if (!c.ok) problems.push(`DESIGN.md check:\n${tail(c.output)}`);
 }
 
 if (isLld) {
-  const lld = run('npm', ['run', '-s', 'lld:check']);
+  const lld = run('pnpm', ['run', '--silent', 'lld:check']);
   if (!lld.ok) problems.push(`LLD check (${path}):\n${tail(lld.output)}`);
 }
 

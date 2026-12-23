@@ -1,6 +1,6 @@
 /**
  * Deterministic fixture data so dashboards render (and screenshot-diff) identically everywhere.
- * Usage: npm run data:fixtures
+ * Usage: pnpm run data:fixtures
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -53,7 +53,7 @@ type YahooSnapshot = {
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
-/** S&P 500 session from the committed Yahoo snapshot (`npm run data:yahoo` refreshes it). */
+/** S&P 500 session from the committed Yahoo snapshot (`pnpm run data:yahoo` refreshes it). */
 function sp500Session() {
   const snap = JSON.parse(
     readFileSync(join(import.meta.dirname, 'snapshots', 'yahoo-gspc-1d-5m.json'), 'utf8'),
@@ -75,7 +75,7 @@ function sp500Session() {
     });
   }
   const first = bars[0];
-  if (!first) throw new Error('Yahoo snapshot has no complete bars; rerun npm run data:yahoo');
+  if (!first) throw new Error('Yahoo snapshot has no complete bars; rerun pnpm run data:yahoo');
   const { previousClose, regularMarketPrice: last } = snap.meta;
   const summary = {
     date: first.time.slice(0, 10),

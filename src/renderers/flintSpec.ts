@@ -117,7 +117,7 @@ export function buildFlintInput(
 
 /**
  * Pure: compile a Flint panel to a render-ready Vega-Lite spec. Shared by the runtime renderer and
- * `npm run spec:validate`. The panel header already shows the title, so Flint's is dropped.
+ * `pnpm run spec:validate`. The panel header already shows the title, so Flint's is dropped.
  * `fit` corrects the size from a previous render's measurement (see FlintChart).
  */
 export function buildFlintSpec(

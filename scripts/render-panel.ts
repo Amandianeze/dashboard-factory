@@ -4,7 +4,7 @@
  * (for Vega-Lite and Flint) the compiled Vega specs.
  *
  * Usage:
- *   npm run panel:render -- <dashboard-id> [<panel-id> ... | --all]
+ *   pnpm run panel:render <dashboard-id> [<panel-id> ... | --all]
  *     [--filter <id>=<v1,v2>]...
  *     [--theme light|dark|hc]
  *     [--viewport <WxH>]
@@ -50,7 +50,7 @@ interface ParsedCli {
 }
 
 const USAGE =
-  'usage: npm run panel:render -- <dashboard-id> [<panel-id> ... | --all] ' +
+  'usage: pnpm run panel:render <dashboard-id> [<panel-id> ... | --all] ' +
   '[--filter <id>=<v1,v2>]... [--theme light|dark|hc] [--viewport <WxH>] ' +
   '[--range <[id=]from,to>] [--brush [x0,x1]]';
 

@@ -1,5 +1,5 @@
 ---
-# Generated from tokens/ by `npm run design:build`. Edit tokens/, not this block; the prose below is hand-written.
+# Generated from tokens/ by `pnpm run design:build`. Edit tokens/, not this block; the prose below is hand-written.
 version: alpha
 name: Factory DS
 description: Data-first design system for spec-driven analytics dashboards and product UI. Values are placeholders until the rebrand; the token source is tokens/ (DTCG).

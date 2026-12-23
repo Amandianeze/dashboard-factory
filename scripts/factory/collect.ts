@@ -4,8 +4,8 @@
  * lands in factory-runs/collected/<dispatch id>/; one already there is not downloaded again.
  * Artifacts expire after 90 days: collect before then.
  *
- * Usage: npm run factory:collect [-- --limit 100] [--repo owner/name]
- *        then: npm run factory:report -- factory-runs/collected
+ * Usage: pnpm run factory:collect [--limit 100] [--repo owner/name]
+ *        then: pnpm run factory:report factory-runs/collected
  * Needs: `gh`, logged in with read access to the repo's Actions.
  */
 import { spawnSync } from 'node:child_process';
@@ -14,7 +14,7 @@ import { join, relative } from 'node:path';
 import { ROOT } from '../lib/root';
 import { nothingToDownload, planCollection, RUN_DIR, type Dispatch } from './lib';
 
-const USAGE = 'usage: npm run factory:collect [-- --limit N] [--repo owner/name]';
+const USAGE = 'usage: pnpm run factory:collect [--limit N] [--repo owner/name]';
 const argv = process.argv.slice(2);
 const flag = (name: string) => {
   const i = argv.indexOf(name);
@@ -99,7 +99,7 @@ for (const d of download) {
   console.error(`✗ ${label}: download failed\n    ${r.output.replaceAll('\n', '\n    ')}`);
 }
 console.error(
-  `Collected ${got} new dispatch(es). Report: npm run factory:report -- ${relative(ROOT, out)}`,
+  `Collected ${got} new dispatch(es). Report: pnpm run factory:report ${relative(ROOT, out)}`,
 );
 if (failed) {
   console.error(`✗ ${failed} dispatch(es) failed to download; run factory:collect again.`);

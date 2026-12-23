@@ -1,6 +1,6 @@
 /**
  * Validate factory briefs (docs/factory/phase-4.md §2): front matter, file name, data, id free.
- * Usage: npm run factory:check [-- briefs/<id>.brief.md ...]   Part of `npm run verify`.
+ * Usage: pnpm run factory:check [briefs/<id>.brief.md ...]   Part of `pnpm run verify`.
  */
 import { relative, resolve } from 'node:path';
 import { ROOT } from '../lib/root';

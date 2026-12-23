@@ -1,5 +1,5 @@
 ---
-# Copy to docs/lld/<id>.md. Field rules: scripts/catalog/schema.ts. Check: npm run lld:check.
+# Copy to docs/lld/<id>.md. Field rules: scripts/catalog/schema.ts. Check: pnpm run lld:check.
 id: example-item # kebab-case; equals the file name
 name: Example item
 summary: One sentence an agent reads in catalog.json to decide whether this is what it needs.

@@ -2,7 +2,7 @@
  * One headless factory run (docs/factory/phase-4.md §3): a brief through `/new-dashboard` with
  * `claude -p`, then grading by this script, not by Claude. Evidence goes to factory-runs/<run>/.
  *
- * Usage: npm run factory:run -- <brief id | path> [--dry-run] [--max-budget-usd 5]
+ * Usage: pnpm run factory:run <brief id | path> [--dry-run] [--max-budget-usd 5]
  *        [--max-turns 200] [--model claude-opus-5-5]
  * Env:   ANTHROPIC_API_KEY (or a logged-in `claude`), CLAUDE_BIN (default: claude).
  * Exit:  0 when every check in §3.3 passes, 1 otherwise, 2 on bad arguments.
@@ -39,7 +39,7 @@ import {
 } from './lib';
 
 const USAGE =
-  'usage: npm run factory:run -- <brief id | path> [--dry-run] [--max-budget-usd N] [--max-turns N] [--model ID]';
+  'usage: pnpm run factory:run <brief id | path> [--dry-run] [--max-budget-usd N] [--max-turns N] [--model ID]';
 const fail = (why: string): never => {
   console.error(`${why}\n${USAGE}`);
   process.exit(2);
@@ -193,10 +193,11 @@ check(
   spec?.errors.join('\n') ?? `${relative(ROOT, specFile)} missing`,
 );
 if (spec?.spec) {
-  const verify = sh('npm', ['run', '-s', 'verify']);
-  check('npm run verify', verify.ok, verify.output);
+  const verify = sh('pnpm', ['run', '--silent', 'verify']);
+  check('pnpm run verify', verify.ok, verify.output);
   // Baselines are written, so this checks that every panel draws without errors, not pixels.
-  const render = sh('npx', [
+  const render = sh('pnpm', [
+    'exec',
     'playwright',
     'test',
     'tests/e2e/dashboards.spec.ts',
@@ -207,7 +208,8 @@ if (spec?.spec) {
     '--reporter=line',
   ]);
   check('every panel renders', render.ok, render.output);
-  const alts = sh('npx', [
+  const alts = sh('pnpm', [
+    'exec',
     'playwright',
     'test',
     'tests/e2e/chart-alternatives.spec.ts',

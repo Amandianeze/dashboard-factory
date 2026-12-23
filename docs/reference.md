@@ -34,7 +34,7 @@ Operational reference verified against `package.json`, `src/`, `scripts/`, `.cla
 **Gitignored build/runtime directories:** `dist/`, `storybook-static/`, `factory-runs/`,
 `test-results/`, `playwright-report/`.
 
-## 2. npm scripts (grouped by purpose)
+## 2. pnpm scripts (grouped by purpose)
 
 All 37 scripts defined in `package.json`:
 
@@ -118,73 +118,73 @@ All 37 scripts defined in `package.json`:
 ## 3. Generated files and rebuild commands
 
 Do not hand-edit generated files. Most are write-protected by `.claude/hooks/guard-paths.mjs` and
-checked for freshness by `npm run verify`.
+checked for freshness by `pnpm run verify`.
 
-| Generated path                                                                      | Source of truth                                                                         | Rebuild command                                       | Committed?                                | Hook-protected?                        |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------- | -------------------------------------- |
-| `dashboards/dashboard.schema.json`                                                  | `src/spec/schema.ts`                                                                    | `npm run spec:schema`                                 | Yes                                       | Yes                                    |
-| `src/theme/generated/tokens.css`, `themes.ts`, `engines.ts`, `figma-variables.json` | `tokens/**`                                                                             | `npm run tokens:build`                                | Yes                                       | Yes                                    |
-| `public/favicon.svg`                                                                | `tokens/**`                                                                             | `npm run tokens:build`                                | Yes                                       | Yes                                    |
-| `docs/tokens/contrast-matrix.md`                                                    | `tokens/**`                                                                             | `npm run tokens:validate`                             | Yes                                       | Yes                                    |
-| `DESIGN.md` _(front matter only)_                                                   | `tokens/**`                                                                             | `npm run design:build`                                | Yes                                       | Do's & Don'ts only (outside `taste/*`) |
-| `catalog.json`                                                                      | `docs/lld/*.md`, `src/stories/`                                                         | `npm run catalog:build`                               | Yes                                       | Yes                                    |
-| `src/spec/generated/panel-kinds.ts`                                                 | `docs/lld/*.md`                                                                         | `npm run catalog:build`                               | Yes                                       | Yes                                    |
-| `docs/taxonomy.md` _(between `catalog:begin`/`catalog:end` markers)_                | `docs/lld/*.md`                                                                         | `npm run catalog:build`                               | Yes                                       | No (checked by `verify`)               |
-| `public/data/*.json`                                                                | `scripts/generate-fixtures.ts` + `scripts/snapshots/yahoo-gspc-1d-5m.json` (or `.pbip`) | `npm run data:fixtures` (or `npm run import:powerbi`) | Yes (repo fixtures)                       | Yes                                    |
-| `scripts/snapshots/yahoo-gspc-1d-5m.json`                                           | Yahoo Finance (`^GSPC`)                                                                 | `npm run data:yahoo`                                  | Yes                                       | No                                     |
-| `docs/inventory/code-inventory.csv`                                                 | `src/`, `index.html`, `public/favicon.svg`, `dashboards/`                               | `npm run inventory:code`                              | Yes                                       | No                                     |
-| `tests/e2e/*-snapshots/*.png`                                                       | Rendered app in Chromium                                                                | one dashboard at a time (`visual-baselines` skill)    | Linux PNGs yes; `*-darwin.png` gitignored | Yes                                    |
-| `dist/`                                                                             | `src/`, `dashboards/`, `public/`                                                        | `npm run build`                                       | No (gitignored)                           | Yes                                    |
-| `storybook-static/`                                                                 | `.storybook/`, `src/`, `public/`                                                        | `npm run storybook:build`                             | No (gitignored)                           | No                                     |
-| `factory-runs/`                                                                     | Headless factory runs / CI downloads                                                    | `npm run factory:run` / `npm run factory:collect`     | No (gitignored)                           | No                                     |
-| `test-results/`                                                                     | Playwright diffs & single-panel renders                                                 | `npm run test:e2e` / `npm run panel:render`           | No (gitignored)                           | No                                     |
+| Generated path                                                                      | Source of truth                                                                         | Rebuild command                                         | Committed?                                | Hook-protected?                        |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------- | -------------------------------------- |
+| `dashboards/dashboard.schema.json`                                                  | `src/spec/schema.ts`                                                                    | `pnpm run spec:schema`                                  | Yes                                       | Yes                                    |
+| `src/theme/generated/tokens.css`, `themes.ts`, `engines.ts`, `figma-variables.json` | `tokens/**`                                                                             | `pnpm run tokens:build`                                 | Yes                                       | Yes                                    |
+| `public/favicon.svg`                                                                | `tokens/**`                                                                             | `pnpm run tokens:build`                                 | Yes                                       | Yes                                    |
+| `docs/tokens/contrast-matrix.md`                                                    | `tokens/**`                                                                             | `pnpm run tokens:validate`                              | Yes                                       | Yes                                    |
+| `DESIGN.md` _(front matter only)_                                                   | `tokens/**`                                                                             | `pnpm run design:build`                                 | Yes                                       | Do's & Don'ts only (outside `taste/*`) |
+| `catalog.json`                                                                      | `docs/lld/*.md`, `src/stories/`                                                         | `pnpm run catalog:build`                                | Yes                                       | Yes                                    |
+| `src/spec/generated/panel-kinds.ts`                                                 | `docs/lld/*.md`                                                                         | `pnpm run catalog:build`                                | Yes                                       | Yes                                    |
+| `docs/taxonomy.md` _(between `catalog:begin`/`catalog:end` markers)_                | `docs/lld/*.md`                                                                         | `pnpm run catalog:build`                                | Yes                                       | No (checked by `verify`)               |
+| `public/data/*.json`                                                                | `scripts/generate-fixtures.ts` + `scripts/snapshots/yahoo-gspc-1d-5m.json` (or `.pbip`) | `pnpm run data:fixtures` (or `pnpm run import:powerbi`) | Yes (repo fixtures)                       | Yes                                    |
+| `scripts/snapshots/yahoo-gspc-1d-5m.json`                                           | Yahoo Finance (`^GSPC`)                                                                 | `pnpm run data:yahoo`                                   | Yes                                       | No                                     |
+| `docs/inventory/code-inventory.csv`                                                 | `src/`, `index.html`, `public/favicon.svg`, `dashboards/`                               | `pnpm run inventory:code`                               | Yes                                       | No                                     |
+| `tests/e2e/*-snapshots/*.png`                                                       | Rendered app in Chromium                                                                | one dashboard at a time (`visual-baselines` skill)      | Linux PNGs yes; `*-darwin.png` gitignored | Yes                                    |
+| `dist/`                                                                             | `src/`, `dashboards/`, `public/`                                                        | `pnpm run build`                                        | No (gitignored)                           | Yes                                    |
+| `storybook-static/`                                                                 | `.storybook/`, `src/`, `public/`                                                        | `pnpm run storybook:build`                              | No (gitignored)                           | No                                     |
+| `factory-runs/`                                                                     | Headless factory runs / CI downloads                                                    | `pnpm run factory:run` / `pnpm run factory:collect`     | No (gitignored)                           | No                                     |
+| `test-results/`                                                                     | Playwright diffs & single-panel renders                                                 | `pnpm run test:e2e` / `pnpm run panel:render`           | No (gitignored)                           | No                                     |
 
 ## 4. Running, testing, and verifying
 
 ### Prerequisites and local run
 
 - **Node:** version pinned in `.nvmrc` (`26`).
-- **Install:** `npm install`, plus `npx playwright install chromium` once for browser tests
+- **Install:** `pnpm install`, plus `pnpm exec playwright install chromium` once for browser tests
   (`test:stories`, `test:e2e`, `panel:render`). Optionally set `PW_CHROMIUM_PATH` to use a
   preinstalled Chromium binary.
-- **App:** `npm run dev` opens the index at `http://localhost:5173`. Open `#/d/<id>` for a
+- **App:** `pnpm run dev` opens the index at `http://localhost:5173`. Open `#/d/<id>` for a
   dashboard or `#/foundations` for tokens. Override theme/density via `?theme=light|dark|hc` and
   `?density=comfortable|compact`.
-- **Storybook:** `npm run storybook` serves Storybook 10 on `http://localhost:6006` (and exposes the
+- **Storybook:** `pnpm run storybook` serves Storybook 10 on `http://localhost:6006` (and exposes the
   Storybook MCP server at `http://localhost:6006/mcp`).
 
-### `npm run verify` (the fast "done" gate)
+### `pnpm run verify` (the fast "done" gate)
 
 Runs 15 commands sequentially and stops on the first failure:
 
-1. `npm run typecheck`
-2. `npm run lint`
-3. `npm run lint:no-raw-values`
-4. `npm run tokens:validate -- --quiet`
-5. `npm run tokens:build -- --check`
-6. `npm run design:check`
-7. `npm run design:lint`
-8. `npm run design:diff` _(compares against `DESIGN_DIFF_BASE` or `master`)_
-9. `npm run lld:check`
-10. `npm run catalog:build -- --check`
-11. `npm run spec:schema -- --check`
-12. `npm run spec:validate`
-13. `npm run factory:check`
-14. `npm run test` _(unit suites under `tests/unit/`)_
-15. `npm run test:stories` _(132 stories in 26 files, in headless Chromium)_
+1. `pnpm run typecheck`
+2. `pnpm run lint`
+3. `pnpm run lint:no-raw-values`
+4. `pnpm run tokens:validate --quiet`
+5. `pnpm run tokens:build --check`
+6. `pnpm run design:check`
+7. `pnpm run design:lint`
+8. `pnpm run design:diff` _(compares against `DESIGN_DIFF_BASE` or `master`)_
+9. `pnpm run lld:check`
+10. `pnpm run catalog:build --check`
+11. `pnpm run spec:schema --check`
+12. `pnpm run spec:validate`
+13. `pnpm run factory:check`
+14. `pnpm run test` _(unit suites under `tests/unit/`)_
+15. `pnpm run test:stories` _(132 stories in 26 files, in headless Chromium)_
 
-### `npm run test:stories`
+### `pnpm run test:stories`
 
 Configured in `vite.config.ts` as the Vitest `storybook` project (`@storybook/addon-vitest` +
 `@vitest/browser-playwright` on headless Chromium). Every story renders inside the real
 `ThemeProvider` (`.storybook/preview.tsx`), executes its `play` function if it has one, and fails on any axe-core
-accessibility violation (`a11y: { test: 'error' }`). Included in `npm run verify`.
+accessibility violation (`a11y: { test: 'error' }`). Included in `pnpm run verify`.
 
-### `npm run test:e2e`
+### `pnpm run test:e2e`
 
 Configured in `playwright.config.ts`:
 
-- Starts `npm run build && npm run preview -- --port 4173 --strictPort` (reused locally when not in
+- Starts `pnpm run build && pnpm run preview --port 4173 --strictPort` (reused locally when not in
   `CI`), viewport `1440×1000`, `toHaveScreenshot: { maxDiffPixels: 0, threshold: 0.05 }`.
 - Runs 4 suites in `tests/e2e/`:
   - `dashboards.spec.ts` — loads every valid dashboard, verifies every panel draws with zero alerts
@@ -204,11 +204,11 @@ Configured in `playwright.config.ts`:
 
 - `ci.yml` — runs on every PR (and called by `pages.yml`) inside
   `mcr.microsoft.com/playwright:v1.64.1-noble` with `fonts-inter`: sets `DESIGN_DIFF_BASE`, runs
-  `npm run verify` and `npm run test:e2e -- --reporter=list`, uploads `test-results/` on failure.
+  `pnpm run verify` and `pnpm run test:e2e --reporter=list`, uploads `test-results/` on failure.
 - `pages.yml` — runs on push to `master` or manual dispatch: calls `ci.yml`, checks LLDs/catalog,
-  runs `npm run storybook:build`, copies `catalog.json` into
+  runs `pnpm run storybook:build`, copies `catalog.json` into
   `storybook-static/`, and deploys to GitHub Pages.
-- `factory.yml` — manual `workflow_dispatch` running `npm run factory:run` across selected briefs
+- `factory.yml` — manual `workflow_dispatch` running `pnpm run factory:run` across selected briefs
   (`repeat` 1–10), checking that `ANTHROPIC_API_KEY` never leaks into artifacts before upload,
   posting a `factory:report` job summary, and optionally opening a draft PR (`open_pr: true`).
 
@@ -216,13 +216,13 @@ Configured in `playwright.config.ts`:
 
 ### Permissions (`.claude/settings.json`)
 
-- **Allowed:** `npm run:*`, `npm test:*`, `npx tsc/eslint/prettier/vitest/playwright`, and
+- **Allowed:** `pnpm run:*`, `pnpm test:*`, `pnpm exec tsc/eslint/prettier/vitest/playwright test`, and
   `git status/diff/push/log`. The allowlist only skips the permission prompt: `AGENTS.md` still
   requires that an agent ask before `git push`. Headless `factory:run` adds
   `--disallowedTools "Bash(git push:*)"`; it runs in the current checkout with the caller's
   environment. In `factory.yml`, the `plan`, `run` and `report` jobs check out without a git credential
   (`persist-credentials: false`).
-- **Denied:** reading `.env` or `.env.*`, `git push --force` / `-f`, and `npm publish`.
+- **Denied:** reading `.env` or `.env.*`, `git push --force` / `-f`, and `npm publish` / `pnpm publish`.
 
 ### Hooks (`.claude/hooks/`)
 
@@ -231,9 +231,9 @@ All hooks use shared helpers in `.claude/hooks/lib.mjs` (stdin JSON payload; exi
 
 | Hook script       | Event & matcher                                       | Timeout | Behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ----------------- | ----------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `guard-paths.mjs` | `PreToolUse` (`Edit\|MultiEdit\|Write`)               | default | Blocks edits to generated/vendored paths (`node_modules/`, `dist/`, `package-lock.json`, `dashboards/dashboard.schema.json`, `public/data/`, `*-snapshots/`, `src/theme/generated/`, `public/favicon.svg`, `docs/tokens/contrast-matrix.md`, `catalog.json`, `src/spec/generated/`, `.env*`) and blocks editing `DESIGN.md` › `Do's and Don'ts` unless on a `taste/*` branch.                                                                                                                 |
+| `guard-paths.mjs` | `PreToolUse` (`Edit\|MultiEdit\|Write`)               | default | Blocks edits to generated/vendored paths (`node_modules/`, `dist/`, `pnpm-lock.yaml`, `dashboards/dashboard.schema.json`, `public/data/`, `*-snapshots/`, `src/theme/generated/`, `public/favicon.svg`, `docs/tokens/contrast-matrix.md`, `catalog.json`, `src/spec/generated/`, `.env*`) and blocks editing `DESIGN.md` › `Do's and Don'ts` unless on a `taste/*` branch.                                                                                                                    |
 | `post-edit.mjs`   | `PostToolUse` (`Edit\|MultiEdit\|Write`)              | 120 s   | Formats edited files with Prettier; runs `eslint --max-warnings=0` + `tsc --noEmit` on `.ts/.tsx/.js/.mjs`; runs `spec:schema` + `spec:validate` on `src/spec*` or `src/components/d3/charts*`; validates edited `dashboards/*.dashboard.ya?ml` (and appends JSONL telemetry when `FACTORY_TELEMETRY` is set); runs `tokens:build` + `design:build` on `tokens/` or `scripts/tokens/`; runs `design:lint` + `design:check` on `DESIGN.md`; runs `lld:check` on `docs/lld/<id>.{md,props.ts}`. |
-| `stop-verify.mjs` | `Stop`; `SubagentStop` (`spec-author\|chart-builder`) | 300 s   | Blocks completion while `npm run verify` fails. Skips when `stop_hook_active` is true, when the agent is read-only (`verifier`, `design-reviewer`), or when `git status --porcelain` shows no changes in `src`, `dashboards`, `scripts`, `tests`, `public`, `tokens`, `docs/lld`, `DESIGN.md`, `package.json`, `briefs`, or `eslint.config.js`.                                                                                                                                               |
+| `stop-verify.mjs` | `Stop`; `SubagentStop` (`spec-author\|chart-builder`) | 300 s   | Blocks completion while `pnpm run verify` fails. Skips when `stop_hook_active` is true, when the agent is read-only (`verifier`, `design-reviewer`), or when `git status --porcelain` shows no changes in `src`, `dashboards`, `scripts`, `tests`, `public`, `tokens`, `docs/lld`, `DESIGN.md`, `package.json`, `briefs`, or `eslint.config.js`.                                                                                                                                              |
 
 ### Subagents (`.claude/agents/`)
 
@@ -245,7 +245,7 @@ Each subagent names its model in YAML front matter. `inherit` follows the main s
 | `spec-author`     | `sonnet`  | Read, Glob, Grep, Write, Edit, Bash  | Translates a brief into a validated `dashboards/<id>.dashboard.yaml`; never writes TypeScript.                                |
 | `chart-builder`   | `inherit` | Read, Glob, Grep, Write, Edit, Bash  | Adds bespoke D3 components (`charts.ts`, component, `registry.tsx`, LLD, story, catalog rebuild) or updates renderers/schema. |
 | `design-reviewer` | `inherit` | Read, Glob, Grep, Bash _(read-only)_ | Reviews spec and rendered screenshots against `DESIGN.md` and `chart-choice`; returns severity-ordered findings.              |
-| `verifier`        | `sonnet`  | Read, Glob, Grep, Bash _(read-only)_ | Runs `npm run verify` and `npm run test:e2e`, inspects screenshots, and returns PASS/FAIL with evidence.                      |
+| `verifier`        | `sonnet`  | Read, Glob, Grep, Bash _(read-only)_ | Runs `pnpm run verify` and `pnpm run test:e2e`, inspects screenshots, and returns PASS/FAIL with evidence.                    |
 
 ### Slash commands (`.claude/commands/`)
 
@@ -253,7 +253,7 @@ Each subagent names its model in YAML front matter. `inherit` follows the main s
 | ------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/new-dashboard`   | `<brief>`                                          | Full pipeline: `spec-author` → `chart-builder` (if needed) → `verify` → this dashboard's baselines (`visual-baselines` skill) → `verifier` → `design-reviewer` → summary. |
 | `/add-panel`       | `<dashboard-id> <what>`                            | Adds a panel to an existing spec, delegates to `chart-builder` if a new D3 chart is needed, validates, verifies, and checks its screenshot.                               |
-| `/import-template` | `<path-to-.pbip-or-.pbix> [--page ...] [--id ...]` | Optional `.pbix` pre-conversion, `--list-pages`, `npm run import:powerbi`, report review, and `npm run verify`.                                                           |
+| `/import-template` | `<path-to-.pbip-or-.pbix> [--page ...] [--id ...]` | Optional `.pbix` pre-conversion, `--list-pages`, `pnpm run import:powerbi`, report review, and `pnpm run verify`.                                                         |
 | `/verify`          | _(none)_                                           | Delegates read-only verification (`verify`, `test:e2e`, screenshot inspection) to `verifier`.                                                                             |
 | `/catalog`         | `[need]`                                           | Read-only lookup against `catalog.json` (status, LLD, Storybook URL, source files, allowed panel renderers).                                                              |
 
@@ -272,11 +272,11 @@ third-party skills).
 
 ### MCP servers (`.mcp.json`)
 
-| Server       | Transport / command                   | Purpose                                                                |
-| ------------ | ------------------------------------- | ---------------------------------------------------------------------- |
-| `playwright` | `npx -y @playwright/mcp@latest`       | Inspect and interact with the running app in a browser.                |
-| `context7`   | `npx -y @upstash/context7-mcp@latest` | Fetch current library documentation.                                   |
-| `storybook`  | HTTP `http://localhost:6006/mcp`      | Inspect components and stories (requires `npm run storybook` running). |
+| Server       | Transport / command                   | Purpose                                                                 |
+| ------------ | ------------------------------------- | ----------------------------------------------------------------------- |
+| `playwright` | `npx -y @playwright/mcp@latest`       | Inspect and interact with the running app in a browser.                 |
+| `context7`   | `npx -y @upstash/context7-mcp@latest` | Fetch current library documentation.                                    |
+| `storybook`  | HTTP `http://localhost:6006/mcp`      | Inspect components and stories (requires `pnpm run storybook` running). |
 
 ## 6. Roadmap status (not built yet)
 

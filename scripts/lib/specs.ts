@@ -139,7 +139,7 @@ export const listSpecFiles = () =>
 export function loadFixture(path: string, fixtureDir = FIXTURE_DIR): Row[] | string {
   const file = join(fixtureDir, path);
   if (!existsSync(file))
-    return `fixture public/data/${path} not found (run npm run data:fixtures?)`;
+    return `fixture public/data/${path} not found (run pnpm run data:fixtures?)`;
   let rows: unknown;
   try {
     rows = JSON.parse(readFileSync(file, 'utf8'));

@@ -13,13 +13,15 @@ from Edit/Write; the only legitimate way to change them is the Playwright comman
 
 ## Run e2e in Docker (matches the baselines)
 
-The image tag must match `@playwright/test` (`npx playwright --version`, currently 1.64.1). Use a
-named volume for `node_modules` so Linux binaries never overwrite your host install:
+The image tag must match `@playwright/test` (`pnpm exec playwright --version`, currently 1.64.1). Use a
+named volume for `node_modules` so Linux binaries never overwrite your host install. The image has
+no pnpm, so the command installs the version `packageManager` pins. A volume filled by npm before the
+pnpm switch must go once: `docker volume rm dashboard-factory-node-modules`.
 
 ```
 docker run --rm --ipc=host -v "$PWD":/work -v dashboard-factory-node-modules:/work/node_modules \
   -w /work mcr.microsoft.com/playwright:v1.64.1-noble \
-  bash -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends fonts-inter && npm ci && npx playwright test"
+  bash -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends fonts-inter && npm install -g pnpm@12.25.1 && pnpm install --frozen-lockfile && pnpm exec playwright test"
 ```
 
 The image has no Inter, and without it Chromium falls back to a single-weight font: every text
@@ -45,8 +47,8 @@ rendering in the pinned container is deterministic, so any failing pixel is a re
 ## Update only what you changed
 
 ```
-docker run … bash -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends fonts-inter && npm ci \
-  && npx playwright test -g '(^| )<dashboard-id> renders every panel$' --update-snapshots"
+docker run … bash -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends fonts-inter && npm install -g pnpm@12.25.1 \
+  && pnpm install --frozen-lockfile && pnpm exec playwright test -g '(^| )<dashboard-id> renders every panel$' --update-snapshots"
 ```
 
 Never `--update-snapshots` across all dashboards to turn a red run green. After updating, `git status`

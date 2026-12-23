@@ -111,7 +111,7 @@ only declares the interaction. `spec:validate` compiles the source with that par
 - `Vega-Lite compile failed` → the VL spec is invalid; read the message, check the `vega-lite` skill.
 - `missing from fixture rows` → declared field does not exist in the data. `N rows missing the key`
   / `N values do not fit "<type>"` → some rows break the declared field; every row is checked.
-  Run `npm run data:profile` to see the field's values.
+  Run `pnpm run data:profile` to see the field's values.
 - `can't be an interaction source` / `is not the x field` / `x timeUnit … can't be brushed` → see
   Interactions above: brush a single-view vega-lite panel on its x field.
 - `Flint warning/error (code)` → the Flint panel is invalid or will draw badly; see the `flint`

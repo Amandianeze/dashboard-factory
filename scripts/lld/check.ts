@@ -1,9 +1,9 @@
 /**
  * LLD check: every docs/lld/<id>.md has valid front matter (schema + cross-file checks shared with
  * catalog:build), and every item that needs a full LLD has the body sections of _template.md in
- * order. Props files are type-checked by `npm run typecheck` (docs/lld is in tsconfig).
+ * order. Props files are type-checked by `pnpm run typecheck` (docs/lld is in tsconfig).
  *
- *   npm run lld:check
+ *   pnpm run lld:check
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

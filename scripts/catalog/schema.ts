@@ -1,6 +1,6 @@
 /**
  * Catalog item front matter (docs/lld/<id>.md). This is the contract that catalog.json and the
- * dashboard `kind` enum are generated from, and that `npm run lld:check` validates.
+ * dashboard `kind` enum are generated from, and that `pnpm run lld:check` validates.
  *
  * Taxonomy fields (Phase 3) are always required. The LLD fields (Phase 4) are required on every
  * item that needs a full LLD: built items and P1/P2 gaps (Gate 3, decision 1). P3 gaps stay stubs.

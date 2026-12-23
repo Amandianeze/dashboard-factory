@@ -1,6 +1,6 @@
 /**
  * Validate dashboard specs. Used by the PostToolUse hook, the Stop hook and CI.
- * Usage: npm run spec:validate [-- path/to/one.dashboard.yaml ...]
+ * Usage: pnpm run spec:validate [path/to/one.dashboard.yaml ...]
  * Exit code 1 with readable errors on failure.
  */
 import { relative, resolve } from 'node:path';

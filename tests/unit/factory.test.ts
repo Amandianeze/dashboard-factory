@@ -115,8 +115,8 @@ describe('a run', () => {
       required: expect.arrayContaining(['specPath', 'panels', 'review', 'notes']),
     });
     expect(opt('--append-system-prompt')).toBe(UNATTENDED);
-    expect(UNATTENDED).toContain('npm run data:profile -- public/data/<file>.json');
-    expect(UNATTENDED).toContain('npm run panel:render -- <id> --all');
+    expect(UNATTENDED).toContain('pnpm run data:profile public/data/<file>.json');
+    expect(UNATTENDED).toContain('pnpm run panel:render <id> --all');
     expect(UNATTENDED).toContain('--theme dark|hc');
     expect(UNATTENDED).toContain('--viewport 390x844');
     expect(UNATTENDED).toContain('never run ad-hoc `node`, `python`, or `jq`');
@@ -325,6 +325,7 @@ describe('a run', () => {
         ['D', 'tests/unit/transforms.test.ts'],
         ['M', '.claude/hooks/stop-verify.mjs'],
         ['M', 'package.json'],
+        ['M', 'pnpm-lock.yaml'],
         ['M', '.gitignore'],
         ['M', '.prettierrc.json'],
         ['M', '.prettierignore'],
@@ -343,6 +344,7 @@ describe('a run', () => {
         'D tests/unit/transforms.test.ts',
         'M .claude/hooks/stop-verify.mjs',
         'M package.json',
+        'M pnpm-lock.yaml',
         'M .gitignore',
         'M .prettierrc.json',
         'M .prettierignore',
@@ -592,7 +594,7 @@ describe('telemetry', () => {
 });
 
 describe('factory:report', () => {
-  // In-process: spawning `npx tsx` here took more than vitest's 5 s under load.
+  // In-process: spawning `pnpm exec tsx` here took more than vitest's 5 s under load.
   it('renders a row per run and a table per renderer', () => {
     const events = readEvents(readFileSync(join(RUN, 'validation.jsonl'), 'utf8'));
     const out = reportMarkdown([
@@ -600,12 +602,12 @@ describe('factory:report', () => {
         runId: 'mix-1',
         brief: 'mix',
         passed: false,
-        checks: [{ name: 'npm run verify', ok: false }],
+        checks: [{ name: 'pnpm run verify', ok: false }],
         result: { numTurns: 41, costUsd: 2.37 },
         validation: { panels: panelOutcomes(events) },
       },
     ]);
-    expect(out).toContain('| mix-1 | S1 | fail | npm run verify | 41 | $2.37 |');
+    expect(out).toContain('| mix-1 | S1 | fail | pnpm run verify | 41 | $2.37 |');
     expect(out).toContain('| S1 | unknown | unknown | 1 | mix | unknown |');
     expect(out).toContain('One setup (S1) and one commit.');
     expect(out).toContain('Passed 0 of 1; total $2.37');

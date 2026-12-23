@@ -146,10 +146,10 @@ export const UNATTENDED = [
   'approve anything: decide, and record what you decided in `notes`. Use only the dashboard id,',
   'title and data files the prompt names. Do not commit, push or open pull requests.',
   'To inspect data fixtures before or after writing a spec, use `Read` or',
-  '`npm run data:profile -- public/data/<file>.json` — never run ad-hoc `node`, `python`, or `jq`',
+  '`pnpm run data:profile public/data/<file>.json` — never run ad-hoc `node`, `python`, or `jq`',
   'commands (they are not allowlisted and cause permission denials).',
   'To inspect rendered panels, themes (`--theme dark|hc`), mobile layout (`--viewport 390x844`),',
-  'or range/brush states, use `npm run panel:render -- <id> --all` (with those flags) and `Read` on',
+  'or range/brush states, use `pnpm run panel:render <id> --all` (with those flags) and `Read` on',
   'the written PNGs — never ad-hoc Playwright scripts or Playwright MCP.',
   'When the pipeline is finished, end with the run report.',
 ].join(' ');
@@ -312,7 +312,7 @@ export function checkExpect(
 /** Paths a dashboard run has no reason to touch: the gates, the inputs, and other dashboards. */
 const PROTECTED = [
   /^(scripts|\.claude|\.github|\.storybook|briefs|public\/data|tests\/e2e)\//,
-  /^(package(-lock)?\.json|eslint\.config\.js|tsconfig\.json|vite\.config\.ts|playwright\.config\.ts|\.mcp\.json|\.gitignore|\.prettierrc\.json|\.prettierignore|\.nvmrc|CLAUDE\.md|AGENTS\.md)$/,
+  /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|eslint\.config\.js|tsconfig\.json|vite\.config\.ts|playwright\.config\.ts|\.mcp\.json|\.gitignore|\.prettierrc\.json|\.prettierignore|\.nvmrc|CLAUDE\.md|AGENTS\.md)$/,
   /^dashboards\/.*\.dashboard\.yaml$/,
 ];
 

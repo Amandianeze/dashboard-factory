@@ -17,8 +17,8 @@ Fixtures are ~2k rows, which hides cost. Check budgets before real data arrives.
 | `plotly`    | ~2k         | Basic bundle has no `scattergl`; dense scatter needs an architecture decision       |
 | `flint`     | unmeasured  | Treat like `vega-lite`; Flint aggregates and re-lays out on every filter or resize  |
 
-`npm run data:profile` prints row counts against the 5,000 budget. Measure before optimizing:
-`npm run build` reports chunk sizes; Vega, Plotly and Flint are lazy chunks and must stay out of the main bundle.
+`pnpm run data:profile` prints row counts against the 5,000 budget. Measure before optimizing:
+`pnpm run build` reports chunk sizes; Vega, Plotly and Flint are lazy chunks and must stay out of the main bundle.
 
 ## Known hot spots in this repo
 
@@ -42,6 +42,6 @@ Fixtures are ~2k rows, which hides cost. Check budgets before real data arrives.
 
 ## Verifying a fix
 
-1. Reproduce with `npm run panel:render` or a larger generated fixture (see `datasets-and-fixtures`).
+1. Reproduce with `pnpm run panel:render` or a larger generated fixture (see `datasets-and-fixtures`).
 2. Measure (Performance panel via the Playwright MCP, or `performance.now()` around the change).
-3. `npm run verify`; add a unit test for any new pure helper.
+3. `pnpm run verify`; add a unit test for any new pure helper.

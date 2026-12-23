@@ -7,7 +7,7 @@ description: Import a Power BI Project (.pbip, PBIR v2.0.0 + TMDL) — or pre-co
 
 Converts a Power BI Project (`.pbip`) page into:
 
-1. `dashboards/<id>.dashboard.yaml` (validated by `npm run spec:validate`)
+1. `dashboards/<id>.dashboard.yaml` (validated by `pnpm run spec:validate`)
 2. `public/data/<id>.json` (denormalized from CSVs when `--csv-dir` is given, or deterministic synthetic rows)
 3. `docs/powerbi-importer/reports/<id>.import-report.md` (mapped, approximated, and skipped items)
 
@@ -19,7 +19,7 @@ Design contract: `docs/powerbi-importer/lld.md`.
 
 In Power BI Desktop on Windows: **File → Save as → Power BI Project (.pbip)** (with PBIR enhanced format enabled).
 
-On macOS/Linux without Power BI Desktop, use the bundled Python pre-converter (requires `pbixray` in a virtualenv; never required by CI or `npm run verify`):
+On macOS/Linux without Power BI Desktop, use the bundled Python pre-converter (requires `pbixray` in a virtualenv; never required by CI or `pnpm run verify`):
 
 ```bash
 python3 -m venv /tmp/pbi-venv && /tmp/pbi-venv/bin/pip install pbixray
@@ -31,13 +31,13 @@ Note: `.pbix` files using legacy `Report/Layout` (PBIR-Legacy v1.0) are rejected
 ### 1. List pages (for multi-page solution packs)
 
 ```bash
-npm run import:powerbi -- <path-to-.pbip> --list-pages
+pnpm run import:powerbi <path-to-.pbip> --list-pages
 ```
 
 ### 2. Run the import
 
 ```bash
-npm run import:powerbi -- <path-to-.pbip> \
+pnpm run import:powerbi <path-to-.pbip> \
   --page "<Page Display Name>" \
   [--id <dashboard-id>] \
   [--csv-dir <path-to-csv-dir>]
@@ -53,11 +53,11 @@ Read `docs/powerbi-importer/reports/<id>.import-report.md`:
 
 - **Approximated**: with `--csv-dir`, check every `left empty` entry first (unmatched keys, missing CSVs or columns, invalid numbers): those cells are null. Check `omitted` fields and measures on joined tables. Then check unit-scaled `DIVIDE(SUM(...), [_Denominator])` formats, flattened `pivotTable` columns, split grid rows, and complex DAX placeholder fields.
 - **Skipped**: find measures skipped for a grain mismatch, an unsupported aggregation or a ratio. Also verify decorative shapes/buttons, disconnected navigation/parameter slicers, custom visuals, and unmapped complex DAX measures. Replace any complex DAX placeholder fields with real fields or wait for the Phase 3 semantic layer.
-- **Verify**: run `npm run verify` and visually inspect the dashboard (`npm run dev`, then `#/d/<id>`, or `npm run panel:render -- <id> <panel>`).
+- **Verify**: run `pnpm run verify` and visually inspect the dashboard (`pnpm run dev`, then `#/d/<id>`, or `pnpm run panel:render <id> <panel>`).
 
 ## Code map
 
-- `scripts/powerbi/cli.ts` — CLI entrypoint (`npm run import:powerbi`)
+- `scripts/powerbi/cli.ts` — CLI entrypoint (`pnpm run import:powerbi`)
 - `scripts/powerbi/read-pbip.ts` — `.pbip` + PBIR v2.0.0 reader and title sanitizer
 - `scripts/powerbi/parse-tmdl.ts` — TMDL parser (`model.tmdl`, `relationships.tmdl`, `tables/*.tmdl`)
 - `scripts/powerbi/parse-dax.ts` — DAX classifier (`placeholder` | `simple` | `unit-scaled` | `complex`)

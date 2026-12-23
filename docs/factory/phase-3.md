@@ -30,7 +30,7 @@ Today every dashboard reads a static JSON fixture (`source: 'fixture'`) into bro
 
 1. **Tier 0 harness stabilization is complete** (`scripts/factory/lib.ts` telemetry, `profile-fixture.ts` / `render-panel.ts` headless tooling, model-pinning confound fixes, and ADR-002 benchmark fixtures).
 2. **`factory.yml` calibration runs and the ADR-002 revisit complete** (`docs/factory/phase-4.md` §9.4), so the harness and schema surface under test are not mutated mid-benchmark.
-3. **A formal Phase 3 package LLD gate is approved** (`docs/lld/gate-4.md` § Not done / deferred), adding package LLDs for the `format` module and semantic layer outside `docs/lld/` (e.g. `docs/format/lld.md`, `docs/semantic/lld.md`, following `docs/interactions/lld.md` and `docs/powerbi-importer/lld.md`) so `scripts/catalog/build.ts` and `npm run lld:check` (`scripts/lld/check.ts`) remain strictly clean and unaffected.
+3. **A formal Phase 3 package LLD gate is approved** (`docs/lld/gate-4.md` § Not done / deferred), adding package LLDs for the `format` module and semantic layer outside `docs/lld/` (e.g. `docs/format/lld.md`, `docs/semantic/lld.md`, following `docs/interactions/lld.md` and `docs/powerbi-importer/lld.md`) so `scripts/catalog/build.ts` and `pnpm run lld:check` (`scripts/lld/check.ts`) remain strictly clean and unaffected.
 4. **Zod 4 upgrade** (§4.5): done (2026-12-23).
 
 ---
@@ -192,7 +192,7 @@ export const SemanticMeasure = z
   .strict();
 ```
 
-**Backward compatibility:** Existing `DatasetCommon.semantics` and panel-level `D3FormatString` strings remain valid for at least two minor releases (per [ADR-005](../adr/ADR-005-versioning-and-contribution.md) lifecycle recorded in `docs/lld/gate-4.md`), with `npm run spec:validate` emitting non-breaking deprecation notices only after the `format` package LLD is approved.
+**Backward compatibility:** Existing `DatasetCommon.semantics` and panel-level `D3FormatString` strings remain valid for at least two minor releases (per [ADR-005](../adr/ADR-005-versioning-and-contribution.md) lifecycle recorded in `docs/lld/gate-4.md`), with `pnpm run spec:validate` emitting non-breaking deprecation notices only after the `format` package LLD is approved.
 
 ### 3.2 Period-over-period `KpiComparison` offsets (`docs/lld/gate-4.md`)
 
@@ -252,7 +252,7 @@ To keep Dashboard Factory's semantic layer vendor-neutral while maximizing syner
    - Constructs outside Apache Ossie's portable core (advanced DAX calculation groups, custom visual-level hacks, engine-specific RLS scripts) are preserved as explicit extensions or flagged in conversion reports rather than silently lost.
 2. **Synergies with Power BI, Fabric Apps, and Rayfin CLI (without Fabric lock-in):**
    - **Power BI & Power BI Semantic Models:**
-     - _Migrate in:_ `npm run import:powerbi` imports `.pbip` (PBIR v2.0.0 + TMDL) layouts and visuals; in Phase 3, TMDL tables, relationships, and supported measures also convert into Apache Ossie definitions so the imported dashboard can immediately run on DuckDB, PostgreSQL, SQLite, or GraphQL.
+     - _Migrate in:_ `pnpm run import:powerbi` imports `.pbip` (PBIR v2.0.0 + TMDL) layouts and visuals; in Phase 3, TMDL tables, relationships, and supported measures also convert into Apache Ossie definitions so the imported dashboard can immediately run on DuckDB, PostgreSQL, SQLite, or GraphQL.
      - _Export out:_ Teams who author open semantic models in Dashboard Factory can emit `.pbip`/TMDL Power BI Semantic Models via Apache Ossie so Power BI Desktop and self-service analysts share identical metrics.
      - _Optional live Power BI query adapter:_ Organizations already running governed Power BI Semantic Models may optionally wire a Power BI DAX/RLS adapter behind `/api/...` (using Phase 3 `auth: 'bearer'` for Entra ID tokens) while keeping the dashboard spec completely agnostic to whether rows come from DuckDB, PostgreSQL, GraphQL, or Power BI.
    - **Fabric Apps & Rayfin CLI:**
@@ -337,7 +337,7 @@ Currently `useDatasets.ts` creates a single `AbortController` per `datasets` ref
 if (ds.source !== 'fixture') continue; // api datasets are checked by contract tests (phase 3)
 ```
 
-Phase 3 fulfills that comment without requiring a live backend during `npm run verify`:
+Phase 3 fulfills that comment without requiring a live backend during `pnpm run verify`:
 
 1. **Offline contract fixture validation:** When a `source: 'api'` dataset declares `contractFixture` (stored under `tests/fixtures/api/` or `public/data/`), `checkSpecFile` validates `contractFixture` rows against `ds.fields`, `ds.semantics` / `ds.measures`, and compiles Vega-Lite / Flint panels against that sample just like `source: 'fixture'`.
 2. **Schema & endpoint contract tests (`tests/unit/api-datasets.test.ts`):**
@@ -363,7 +363,7 @@ Phase 3 completes the **two-catalog MCP topology** by pairing **OpenMetadata MCP
 | Tool          | `get_metric_definition`     | Returns exact field/measure ID, `FormatTokenRef`, `KpiCompareTo` defaults, valid grains (`day` \| `week` \| `month`), and Flint `semanticType` so agents pair metrics with Storybook components without guessing                                            |
 | Tool          | `validate_query_plan`       | Dry-runs a `DatasetQuery` against the semantic catalog (checking field existence, valid grain, and `sum`/`mean` quantitative constraints) before writing YAML                                                                                               |
 
-Security & determinism rules: the local `metrics` MCP server is strictly read-only, reads only committed repository files (no live database credentials, no network calls), and will get a `--check` build target (a proposed `npm run metrics:build -- --check`; the script does not exist yet) mirroring `catalog:build -- --check`. Live OpenMetadata MCP access is opt-in via host environment variables and never embeds credentials in `.mcp.json` or dashboard specs.
+Security & determinism rules: the local `metrics` MCP server is strictly read-only, reads only committed repository files (no live database credentials, no network calls), and will get a `--check` build target (a proposed `pnpm run metrics:build --check`; the script does not exist yet) mirroring `catalog:build -- --check`. Live OpenMetadata MCP access is opt-in via host environment variables and never embeds credentials in `.mcp.json` or dashboard specs.
 
 ### 4.5 Zod 4 upgrade readiness
 
@@ -374,7 +374,7 @@ For the new Phase 3 unions (`FormatSpec`, `KpiCompareTo`, `SemanticMeasure`, ext
 - Use two-argument `z.record(z.string(), valueSchema)`.
 - Prefer `z.discriminatedUnion` with `.strict()` objects over nested `.superRefine` transforms where JSON Schema needs clean `oneOf` / `anyOf` branches.
 - `z.ZodIssueCode.custom` is deprecated but still works in Zod 4. Replace it when `crossReferences` or `formatZod` next change.
-- After a schema change, run `npm run spec:schema` and confirm editor YAML autocomplete (`yaml-language-server`) still accepts the committed specs.
+- After a schema change, run `pnpm run spec:schema` and confirm editor YAML autocomplete (`yaml-language-server`) still accepts the committed specs.
 
 ---
 
@@ -384,8 +384,8 @@ Once the §1 deferral gates are cleared, Phase 3 lands in four incremental, inde
 
 | Step   | Scope                                                                                                                                                                    | Primary files touched                                                                                                                                           | Gate / check                                                            |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| **3A** | Package LLDs for `format` and `semantic-layer` (including Apache Ossie mapping) + `FormatTokenRef` resolution                                                            | `docs/format/lld.md`, `docs/semantic/lld.md`, `src/spec/d3Format.ts`, `src/theme/generated/themes.ts` consumers                                                 | Package LLD gate + `npm run lld:check` + `npm run verify`               |
-| **3B** | Semantic measures + `KpiCompareTo` period offsets + client `transforms.ts` parity                                                                                        | `src/spec/schema.ts`, `docs/lld/kpi-value.props.ts`, `src/data/transforms.ts`, `src/renderers/{KpiCard,FlintChart,VegaLiteChart,PlotlyChart,vegaChartData}.ts*` | `npm run spec:schema` + unit & e2e invariance tests                     |
+| **3A** | Package LLDs for `format` and `semantic-layer` (including Apache Ossie mapping) + `FormatTokenRef` resolution                                                            | `docs/format/lld.md`, `docs/semantic/lld.md`, `src/spec/d3Format.ts`, `src/theme/generated/themes.ts` consumers                                                 | Package LLD gate + `pnpm run lld:check` + `pnpm run verify`             |
+| **3B** | Semantic measures + `KpiCompareTo` period offsets + client `transforms.ts` parity                                                                                        | `src/spec/schema.ts`, `docs/lld/kpi-value.props.ts`, `src/data/transforms.ts`, `src/renderers/{KpiCard,FlintChart,VegaLiteChart,PlotlyChart,vegaChartData}.ts*` | `pnpm run spec:schema` + unit & e2e invariance tests                    |
 | **3C** | Typed `source: 'api'` contract + open-source backend adapters (SQLite, DuckDB, PostgreSQL, GraphQL) + auth/cache/abort/contracts                                         | `src/spec/schema.ts`, `src/data/useDatasets.ts`, `scripts/lib/specs.ts`, backend adapters, `tests/unit/api-datasets.test.ts`                                    | Mock & embedded (SQLite/DuckDB) contract suite + `verify`               |
 | **3D** | OpenMetadata catalog discovery & semantic synthesis, Apache Ossie ↔ Power BI TMDL converters, complex DAX bridge, Metric Catalog MCP, optional Power BI/Rayfin host seam | `scripts/powerbi/parse-dax.ts`, `scripts/powerbi/map-visuals.ts`, OpenMetadata/Ossie synthesis CLI, `scripts/mcp/metrics.ts`, `.mcp.json`                       | Power BI, OpenMetadata & Ossie golden tests + MCP smoke test + `verify` |
 
@@ -397,5 +397,5 @@ When Phase 3 steps 3A–3D are eventually built, acceptance requires:
 
 1. **Zero regressions on existing dashboards:** `revenue-overview` and `sp500-today` render byte-identical numbers, KPI deltas, and Playwright Linux screenshot baselines (`tests/e2e/interactions.spec.ts` and `dashboards.spec.ts`).
 2. **Transform parity:** Property/unit tests confirm `DatasetQuery` pushdown and client `transforms.ts` produce identical groups, aggregates, UTC Sunday-split weeks, and partial-period filtering.
-3. **LLD & catalog integrity:** `npm run lld:check`, `npm run catalog:build -- --check`, `npm run spec:schema -- --check`, `npm run spec:validate`, and `npm run verify` all pass with zero warnings.
+3. **LLD & catalog integrity:** `pnpm run lld:check`, `pnpm run catalog:build --check`, `pnpm run spec:schema --check`, `pnpm run spec:validate`, and `pnpm run verify` all pass with zero warnings.
 4. **Power BI bridge honesty:** Any DAX construct outside `simple`, `unit-scaled`, `RatioMeasureExpr`, or `PeriodOffsetExpr` continues to be logged verbatim in `docs/powerbi-importer/reports/<id>.import-report.md` and is never silently approximated.

@@ -23,7 +23,7 @@ them, never the other way round (do not edit a spec to dodge work unless asked).
 4. Register it in `src/components/d3/registry.tsx` (TypeScript errors until you do).
 5. Add or update its catalog LLD (`docs/lld/<id>.md` + `<id>.props.ts`), Storybook story
    (`src/stories/.../<id>.stories.tsx`), and regenerate `catalog.json` via
-   `npm run catalog:build` (it fails without an LLD and a story).
+   `pnpm run catalog:build` (it fails without an LLD and a story).
 6. Put any data shaping in a pure function and unit-test it in `tests/unit/` (including `chartData`).
 
 ## Changing renderers or the schema
@@ -37,7 +37,7 @@ them, never the other way round (do not edit a spec to dodge work unless asked).
 
 ## Done means
 
-`npm run verify` passes and `npm run test:e2e` renders every panel without errors. If a visual
+`pnpm run verify` passes and `pnpm run test:e2e` renders every panel without errors. If a visual
 change is intended, update baselines and inspect the new panel PNGs in
 `tests/e2e/dashboards.spec.ts-snapshots/` before reporting (remember: on macOS `--update-snapshots`
 writes gitignored `*-darwin.png`; committed Linux CI baselines are updated in Docker per the

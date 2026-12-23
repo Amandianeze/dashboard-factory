@@ -28,7 +28,7 @@ Two things come out of that:
 ### In scope (v1)
 
 - `briefs/<id>.brief.md`: committed briefs with a small front matter (§2) and three to start.
-- `npm run factory:run -- <brief>`: one headless run of one brief, local or CI (§3).
+- `pnpm run factory:run <brief>`: one headless run of one brief, local or CI (§3).
 - Telemetry: a JSON record per run, plus validation events captured from the existing hook (§4).
 - `.github/workflows/factory.yml`: runs briefs in the CI container and uploads the evidence (§5).
 
@@ -72,7 +72,7 @@ the first `product-mix` run built a sound all-Vega-Lite dashboard and failed onl
 | `product-mix`     | `sales_daily` | Flint forms (waterfall or bump), heatmap, a brush interaction |
 | `market-session`  | `sp500_*`     | Intraday line, candlestick (Flint), KPIs from a one-row set   |
 
-A brief's `id` must not collide with a committed dashboard. `npm run factory:check` validates the
+A brief's `id` must not collide with a committed dashboard. `pnpm run factory:check` validates the
 front matter (it joins `verify`).
 
 ---
@@ -95,10 +95,10 @@ claude -p "/new-dashboard $(cat brief body)" \
 
 - **Not `--bare`.** The run must load the project's hooks, agents, skills and CLAUDE.md: the
   harness is what's under test. (Bare mode skips all of them.)
-- **Permissions:** `acceptEdits` plus the project's existing allow list (`npm run:*`, `npx tsc`,
+- **Permissions:** `acceptEdits` plus the project's existing allow list (`pnpm run:*`, `pnpm exec tsc`,
   …). Nothing can prompt (`--permission-prompts none`); anything outside the list is denied and
   shows up in `permission_denials`. The agent never gets a push credential (§6).
-- **Stop gate:** the existing `Stop` and `SubagentStop` hooks block finishing while `npm run
+- **Stop gate:** the existing `Stop` and `SubagentStop` hooks block finishing while `pnpm run
 verify` fails, unchanged.
 - **Structured end:** `--json-schema` makes the final answer a `RunReport`: spec path, panels with
   renderer and kind, D3 components added, review findings applied and deferred. The command's
@@ -115,8 +115,8 @@ compared. Locally, `factory:run` works the same on macOS (darwin screenshots, as
 The run passes when all hold, checked by the runner after Claude exits, not by Claude:
 
 1. The CLI exited 0 and the final `result` has `subtype: "success"`.
-2. `dashboards/<id>.dashboard.yaml` exists and `npm run verify` passes.
-3. `npx playwright test -g "<id> renders every panel" --update-snapshots` passes: every panel draws,
+2. `dashboards/<id>.dashboard.yaml` exists and `pnpm run verify` passes.
+3. `pnpm exec playwright test -g "<id> renders every panel" --update-snapshots` passes: every panel draws,
    no console errors (baselines are written, so this checks rendering, not pixels).
 4. `chart-alternatives` passes for the new dashboard (summary and table view per chart).
 5. The spec does what the brief asked (`checkExpect`): its title is the brief's `title`; every
@@ -171,7 +171,7 @@ compile checks ran — the summariser reports per renderer:
   (`Vega-Lite compile failed`, `Flint warning (dropped-encoding)`,
   `field … is not declared in dataset …`), so the same mistake on different fields counts once.
 
-`npm run factory:report` aggregates every `run.json` + `validation.jsonl` it is given into one table
+`pnpm run factory:report` aggregates every `run.json` + `validation.jsonl` it is given into one table
 per renderer, for the ADR-002 revisit.
 
 ---
@@ -184,7 +184,7 @@ per renderer, for the ADR-002 revisit.
   (default: false).
 - **Job per brief** (matrix), in the CI container, `timeout-minutes: 45`, `concurrency` per brief.
 - **Secret:** `ANTHROPIC_API_KEY`, passed only to the `factory:run` step. Not available to fork PRs.
-- **Steps:** checkout, Inter, `npm ci`, install the pinned `@anthropic-ai/claude-code`, `factory:run`,
+- **Steps:** checkout, Inter, `pnpm install --frozen-lockfile`, install the pinned `@anthropic-ai/claude-code`, `factory:run`,
   upload `factory-runs/`, write a job summary (pass/fail, turns, cost, per-renderer validity).
 - **`open_pr: true`:** after a passing run, a separate step (not the agent) commits the spec and
   baselines to `factory/<brief>-<run>` and opens a **draft** PR with `run.json` in the body.
@@ -204,7 +204,7 @@ per renderer, for the ADR-002 revisit.
   baselines, and anything else it added (a D3 component, a regenerated catalog) — even on a
   dirty local tree. A new check, **changes recorded**, fails the run if the patch can't be made.
 - `max_budget_usd` (default 5) is a dispatch input, checked to be a number before anything runs.
-- Grading's `npm run verify` gets `DESIGN_DIFF_BASE` (the dispatched commit), as in `ci.yml`.
+- Grading's `pnpm run verify` gets `DESIGN_DIFF_BASE` (the dispatched commit), as in `ci.yml`.
 - Before upload, the run job searches the evidence for the API key. Logs mask secrets, artifacts
   don't; if it is found, the evidence is withheld and the job fails.
 - A PR opened with the workflow token doesn't start CI by itself (GitHub's rule against
@@ -212,8 +212,8 @@ per renderer, for the ADR-002 revisit.
   token can't push changes under `.github/workflows/`, so a run that edits a workflow gets no PR.
 - In the PR body, the agent's notes get a zero-width space after every `@`, so they can't
   mention anyone.
-- Known limit: the `Stop` hook runs `npm run verify` with a 300 s timeout. If verify is slower on
-  a CI runner, the hook times out and stops gating; the runner's own `npm run verify` check
+- Known limit: the `Stop` hook runs `pnpm run verify` with a 300 s timeout. If verify is slower on
+  a CI runner, the hook times out and stops gating; the runner's own `pnpm run verify` check
   still grades the run.
 
 **As built (PR 3): collecting runs for the revisit.** The revisit (§9.4) reads about 10 runs per
@@ -225,7 +225,7 @@ brief, and a PR 2 dispatch gave one per brief, kept for 30 days and reported alo
   opens a PR from that brief's first passing run, picked by `run.json` rather than artifact name
   (a `factory-a-*` pattern would also match brief `a-b`).
 - **Retention 90 days** (GitHub's ceiling without a repository setting) instead of 30.
-- **`npm run factory:collect`** downloads every completed dispatch's artifacts into
+- **`pnpm run factory:collect`** downloads every completed dispatch's artifacts into
   `factory-runs/collected/<dispatch id>/` with `gh` (read access only), skipping dispatches it
   already has and ones whose artifacts are gone. Cancelled and failed dispatches are included:
   their finished runs still count. Run it before artifacts expire. Only `gh`'s "no artifacts"
@@ -252,7 +252,7 @@ findings on PR 3, fixed before the revisit reads any numbers:
   saying when the brief and renderer tables mix more than one setup or commit, and how many runs
   started from uncommitted changes. One setup across several commits still counts as pooled: the
   harness under test changes between commits. `--model` and `--claude-code` keep one setup's runs
-  (`npm run factory:report -- --model claude-opus-5-5 factory-runs`). Commits are disclosed,
+  (`pnpm run factory:report --model claude-opus-5-5 factory-runs`). Commits are disclosed,
   not split: every dispatch runs on a newer master, and splitting by commit would leave about
   one run per cell.
 - **"Valid first time" counts runs, not panels.** Panels written in one run share a session, a

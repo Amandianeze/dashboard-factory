@@ -2,7 +2,7 @@ dist
 node_modules
 public/data
 dashboards/dashboard.schema.json
-package-lock.json
+pnpm-lock.yaml
 playwright-report
 test-results
 docs/tokens/contrast-matrix.md

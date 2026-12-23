@@ -4,7 +4,7 @@ id: sp500-today
 title: S&P 500 today
 description: >-
   The S&P 500's latest session from Yahoo Finance (^GSPC): where it closed against the prior close
-  and how it traded intraday. Refresh with npm run data:yahoo, then npm run data:fixtures.
+  and how it traded intraday. Refresh with pnpm run data:yahoo, then pnpm run data:fixtures.
 
 datasets:
   bars:

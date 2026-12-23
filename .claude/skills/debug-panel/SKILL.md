@@ -10,7 +10,7 @@ Look first, then change one thing. Do not edit the spec at random until validati
 ## 1. Reproduce one or more panels
 
 ```
-npm run panel:render -- <dashboard-id> [<panel-id> ... | --all]
+pnpm run panel:render <dashboard-id> [<panel-id> ... | --all]
   [--filter <filter-id>=<v1,v2>]...
   [--theme light|dark|hc]
   [--viewport <WxH>]
@@ -33,7 +33,7 @@ Exit code 1 when there are alerts, console/page errors, or filter/range/brush/dr
 `--range` fills the interval `From`/`To` inputs; `--brush` drags across the source panel's `<svg>`
 using normalized fractions `0..1` (default `0.35,0.6`).
 
-Also run `npm run spec:validate -- dashboards/<id>.dashboard.yaml` and `npm run data:profile`.
+Also run `pnpm run spec:validate dashboards/<id>.dashboard.yaml` and `pnpm run data:profile`.
 
 ## 2. Symptom → cause
 
@@ -41,7 +41,7 @@ Also run `npm run spec:validate -- dashboards/<id>.dashboard.yaml` and `npm run 
 | --------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Panel box fine, svg height 0 or tiny          | Row `height` too small for title + chart, or `autosize` / `width`/`height` overridden | Raise `layout.rows[].height`; remove `width`/`height`/`autosize` from the panel spec     |
 | Alert "Panel failed to render: …"             | Error thrown in the renderer; text is the real message                                | Read the message; for VL, search it in the compiled `.vega.json`                         |
-| Alert mentioning a field / `Infinite extent`  | Field not in the data, or all values null/strings                                     | `npm run data:profile`; fix `fields` type or the fixture                                 |
+| Alert mentioning a field / `Infinite extent`  | Field not in the data, or all values null/strings                                     | `pnpm run data:profile`; fix `fields` type or the fixture                                |
 | KPI shows `—`                                 | `aggregate` returned NaN: no rows (filter excludes everything) or non-numeric values  | Check `--filter`; profile the field                                                      |
 | Buckets look shifted by a day, odd first/last | Local `timeUnit` on UTC date strings, or partial weeks                                | Use `utc*` units; make fixture cover whole Sunday-start weeks                            |
 | Legend/axis title overlaps the plot (Plotly)  | Spec `layout` override replaced themed axes (shallow merge)                           | Override only leaf keys you must; remember `xaxis: {…}` replaces the whole themed object |
@@ -53,5 +53,5 @@ Also run `npm run spec:validate -- dashboards/<id>.dashboard.yaml` and `npm run 
 ## 3. Close out
 
 - Fix the cause (spec, fixture, or renderer code). Never loosen the schema or a test.
-- Re-run `npm run panel:render` and Read the new screenshot; do not assume it is fixed.
-- Then `npm run verify`. If a baseline legitimately changes, see the `visual-baselines` skill.
+- Re-run `pnpm run panel:render` and Read the new screenshot; do not assume it is fixed.
+- Then `pnpm run verify`. If a baseline legitimately changes, see the `visual-baselines` skill.
