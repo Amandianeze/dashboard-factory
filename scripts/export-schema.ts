@@ -8,8 +8,20 @@ import { z } from 'zod';
 import { DashboardSpec } from '../src/spec/schema';
 import { DASHBOARD_DIR } from './lib/specs';
 
+/**
+ * Zod 4.6.7 writes these check names as `format`. They are not JSON Schema formats, so a strict
+ * validator refuses the schema; the `pattern` beside each one carries the constraint.
+ */
+const ZOD_ONLY_FORMATS = ['starts_with', 'ends_with'];
+
 // What an author writes: fields with defaults are optional (`io: 'input'`).
-const schema = z.toJSONSchema(DashboardSpec, { target: 'draft-07', io: 'input' });
+const schema = z.toJSONSchema(DashboardSpec, {
+  target: 'draft-07',
+  io: 'input',
+  override: ({ jsonSchema }) => {
+    if (ZOD_ONLY_FORMATS.includes(String(jsonSchema.format))) delete jsonSchema.format;
+  },
+});
 const out = join(DASHBOARD_DIR, 'dashboard.schema.json');
 const text = JSON.stringify(schema, null, 2) + '\n';
 if (process.argv.includes('--check')) {
