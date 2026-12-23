@@ -96,11 +96,26 @@ export function vegaLiteConfig(t: Lookup, f: Formats): Config {
       gradientLength: t.num('chart.legend.gradient-length'),
     },
     title: { color: t.color('chart.label.text-strong'), font: label.fontFamily },
+    // Facet headers read as the axis does: muted labels, a title at the axis title weight.
+    header: {
+      labelColor: t.color('chart.label.text'),
+      titleColor: t.color('chart.label.text'),
+      labelFontSize: label.fontSize,
+      titleFontSize: label.fontSize,
+      titleFontWeight: t.weight('chart.axis.title-weight'),
+    },
     range: {
       category: t.list('color.data.categorical'),
       ramp: t.list('color.data.sequential.blue'),
       heatmap: t.list('color.data.sequential.blue'),
       diverging: t.list('color.data.diverging.blue-orange'),
+    },
+    // A mark with no colour encoding is a single series (DESIGN.md › Data Visualization).
+    mark: { color: t.color('color.data.categorical.1') },
+    // Text marks are value labels: the strong label ink, as in Flint.
+    text: {
+      color: t.color('chart.label.text-strong'),
+      fontSize: label.fontSize,
     },
     line: { strokeWidth: t.num('chart.mark.line-width') },
     bar: { cornerRadiusEnd: t.num('chart.mark.bar-radius') },

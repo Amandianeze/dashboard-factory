@@ -15,7 +15,7 @@
  * .ts/.tsx files are parsed with the TypeScript compiler API, so only real literals count
  * (comments and identifiers are ignored). CSS is scanned declaration by declaration.
  */
-import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, relative, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -51,14 +51,34 @@ export interface Hit {
   context: string;
 }
 
+/**
+ * A hex colour, or a colour function with its arguments. The arguments can nest calls two deep
+ * (`oklch(calc(0.7 - var(--d)) 0.2 250)`); deeper than that, the match ends at the first `)`.
+ * A function name starts after anything but a letter, a digit or `-`: Tailwind writes a space
+ * as `_` (`_rgb(0,0,0)`).
+ */
 const COLOR_RE =
-  /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\([^)]*\)/g;
+  /#[0-9a-f]{3,8}\b|(?<![a-z0-9-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\((?:(?:[^()]|\((?:[^()]|\([^()]*\))*\))*|[^)]*)\)/gi;
 
 /**
- * A Tailwind arbitrary value or property in a class string: `p-[13px]`, `hover:w-[217px]`,
- * `[top:13px]`. Components style through these, so a raw length here is a raw design value.
+ * `value` without the names of the token variables it reads, so a digit in a name (`--space-2`)
+ * is not a number. A fallback stays in (`var(--a, #f00)`): a raw fallback is still a raw value.
  */
-const ARBITRARY_RE = /(?:^|\s)(?:[^\s[\]]*-)?\[([^\]]+)\]/g;
+const withoutTokenNames = (value: string) => value.replace(/var\(\s*--[\w-]+\s*/g, 'var(');
+
+/** Only token variables: no number and no hex colour is left without the token names. */
+const onlyTokens = (value: string) =>
+  /var\(\s*--/.test(value) && !/\d|#[0-9a-f]{3,8}\b/i.test(withoutTokenNames(value));
+
+/**
+ * A Tailwind arbitrary value or property at the start of a variant or a utility: `p-[13px]`,
+ * `[top:13px]`, `@[600px]`. Components style through these, so a raw length here is a raw design value.
+ */
+const ARBITRARY_RE = /^(?:[^[\]]*[-@])?\[([^\]]+)\]/;
+/** The colons that part a class into its variants and its utility: those outside brackets. */
+const VARIANT_COLON_RE = /:(?![^[]*\])/;
+/** A variant that asks for a size (`min-[723px]:`, `@max-[50vw]:`); the others select. */
+const SIZE_QUERY_RE = /^(?:@(?:min-|max-)?|min-|max-)\[/;
 
 /** Property name → category for numeric / length values. Order matters (first match wins). */
 const PROP_RULES: [RegExp, Category][] = [
@@ -120,7 +140,7 @@ function scanCss(file: string, text: string) {
     if (!decl) return;
     const [, prop, value] = decl as unknown as [string, string, string];
     const ctx = `${media ? media + ' ' : ''}${selector} { ${prop}: ${value} }`;
-    if (/var\(--/.test(value) && !/\d/.test(value.replace(/var\([^)]*\)/g, ''))) {
+    if (onlyTokens(value)) {
       hits.push({
         file,
         line: i + 1,
@@ -239,13 +259,20 @@ function scanTs(file: string, text: string) {
   const visit = (node: ts.Node) => {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       const prop = propName(node) ?? '';
-      for (const m of node.text.matchAll(ARBITRARY_RE)) {
-        // Token variables and zero are fine (`h-[var(--space-2)]`, `m-[0]`); any other number is raw.
-        const rest = m[1]!.replace(/var\(--[\w-]+\)/g, '').replace(/\b0\b/g, '');
-        if (/\d/.test(rest)) add(node, 'size', m[1]!, prop || 'className');
+      for (const cls of node.text.split(/\s+/)) {
+        const parts = cls.split(VARIANT_COLON_RE);
+        parts.forEach((part, i) => {
+          const value = ARBITRARY_RE.exec(part)?.[1];
+          if (!value) return;
+          // Token variables and zero are fine (`h-[var(--space-2)]`, `m-[0]`); any other number is raw.
+          const rest = withoutTokenNames(value).replace(/\b0\b/g, '');
+          // In front of the utility only a size query counts; `data-[step=2]:` selects.
+          const judged = i === parts.length - 1 || SIZE_QUERY_RE.test(part);
+          if (judged && /\d/.test(rest)) add(node, 'size', value, prop || 'className');
+        });
       }
       const colors = node.text.match(COLOR_RE);
-      if (colors) colors.forEach((c) => add(node, 'color', c, prop));
+      if (colors) colors.filter((c) => !onlyTokens(c)).forEach((c) => add(node, 'color', c, prop));
       else if (/family/i.test(prop) || /sans-serif|serif|monospace/.test(node.text))
         add(node, 'font-family', node.text, prop);
       else if (/^\d+(\.\d+)?(px|em|rem|ms|s)$/.test(node.text))
@@ -384,4 +411,12 @@ async function main() {
   console.log(`wrote ${hits.length} rows to ${OUT}`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();
+/** Whether this file is the program that was run, through whatever symlink. */
+function isEntry() {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false; // The entry is not a file (stdin, eval): this module was imported.
+  }
+}
+if (isEntry()) await main();

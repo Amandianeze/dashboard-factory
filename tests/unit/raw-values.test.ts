@@ -31,10 +31,23 @@ describe('raw design values in source', () => {
     expect(
       found(
         tsx(
-          'm-[0] top-[0] h-[var(--space-2)] w-(--skeleton-kpi-width) bg-(--button-primary-bg) [font:var(--kpi-value-typography-font)] data-[state=open]:flex',
+          'm-[0] top-[0] h-[var(--space-2)] p-[var(--space-2,var(--space-1))] w-(--skeleton-kpi-width) bg-(--button-primary-bg) [font:var(--kpi-value-typography-font)] data-[state=open]:flex',
         ),
       ),
     ).toEqual([]);
+  });
+
+  it('judges the utility and size queries, not the selectors in front of a utility', () => {
+    expect(
+      found(
+        tsx('data-[step=2]:block data-[size=13px]:block [&:nth-child(2)]:m-[0] [&>svg]:p-[13px]'),
+      ),
+    ).toEqual(['size 13px']);
+    expect(
+      found(
+        tsx('min-[723px]:flex max-[50vw]:flex @min-[72ch]:flex @[600px]:flex @max-[var(--x)]:flex'),
+      ),
+    ).toEqual(['size 723px', 'size 50vw', 'size 72ch', 'size 600px']);
   });
 
   it('finds colours written with any CSS colour function', () => {
@@ -43,6 +56,48 @@ describe('raw design values in source', () => {
     ).toEqual(['color oklch(60% 0.2 250)', 'color color-mix(in srgb, red, blue)']);
     expect(found('.x {\n  color: lab(50% 40 59);\n}\n', 'src/x.css')).toEqual([
       'color lab(50% 40 59)',
+    ]);
+    // Tailwind writes a space as `_`; a mix of tokens alone holds no raw value.
+    expect(
+      found(tsx('bg-[linear-gradient(var(--color-bg-surface),_rgb(0,0,0))] collab(1)')),
+    ).toEqual(['color rgb(0,0,0)']);
+    expect(
+      found(
+        `export const s = { a: 'color-mix(in srgb, var(--a), var(--b))', b: 'color-mix(in srgb, var(--a) 40%, var(--b))' };`,
+      ),
+    ).toEqual(['color color-mix(in srgb, var(--a) 40%, var(--b))']);
+    // A raw fallback inside var() is still a raw value.
+    expect(
+      found(
+        `export const s = { a: 'rgb(var(--accent-channels, 255 0 0))', b: 'color-mix(in srgb, var(--a, #ff0000), var(--b))', c: 'color-mix(in srgb, var(--a-1, var(--c-2)), var(--b))' };`,
+      ),
+    ).toEqual([
+      'color rgb(var(--accent-channels, 255 0 0))',
+      'color color-mix(in srgb, var(--a, #ff0000), var(--b))',
+    ]);
+    // Arguments that nest calls stay one colour.
+    expect(found(`export const c = 'oklch(calc(0.7 - var(--delta)) 0.2 250)';`)).toEqual([
+      'color oklch(calc(0.7 - var(--delta)) 0.2 250)',
+    ]);
+  });
+
+  it('finds a raw colour mixed with a token, in any letter case (CSS)', () => {
+    const css = [
+      '.x {',
+      '  color: color-mix(in srgb, var(--brand), #fff);',
+      '  background: OKLCH(60% 0.2 250);',
+      '  border-color: color-mix(in srgb, var(--a), var(--b));',
+      // A digit in a token name is not a number, also in a fallback and before a space.
+      '  outline-color: rgb(var(--color-1, var(--color-2)));',
+      '  fill: rgb(var(--accent-2 ));',
+      '}',
+    ].join('\n');
+    expect(hitsIn('src/x.css', css).map((h) => `${h.kind}: ${h.value}`)).toEqual([
+      'raw-usage: color-mix(in srgb, var(--brand), #fff)',
+      'raw-usage: OKLCH(60% 0.2 250)',
+      'token-reference: color-mix(in srgb, var(--a), var(--b))',
+      'token-reference: rgb(var(--color-1, var(--color-2)))',
+      'token-reference: rgb(var(--accent-2 ))',
     ]);
   });
 });

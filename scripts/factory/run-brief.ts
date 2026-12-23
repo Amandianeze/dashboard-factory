@@ -216,13 +216,9 @@ if (spec?.spec) {
     '--reporter=line',
   ]);
   check('chart text alternatives', alts.ok, alts.output);
-  const rowsOf = (path: string) => {
-    const rows = loadFixture(path);
-    return typeof rows === 'string' ? [] : rows;
-  };
-  const expect = checkExpect(brief, spec.spec, rowsOf);
+  const expect = checkExpect(brief, spec.spec, loadFixture);
   check('brief expectations', expect.length === 0, expect.join('\n'));
-  const donts = designDonts(spec.spec, rowsOf);
+  const donts = await designDonts(spec.spec, loadFixture);
   check("DESIGN.md Don'ts", donts.length === 0, donts.join('\n'));
 }
 
@@ -260,7 +256,7 @@ check(
   !between ? 'git could not snapshot the working tree' : (patch?.output ?? 'no changes'),
 );
 // The checks above ran in this tree, so they count only if the run left them as it found them.
-const offLimits = protectedChanges(nameStatus, brief.id);
+const offLimits = protectedChanges(nameStatus, brief.id, Object.keys(spec?.spec?.panels ?? {}));
 check('gates, inputs and other dashboards untouched', offLimits.length === 0, offLimits.join('\n'));
 const passed = checks.every((c) => c.ok);
 const version = sh(bin, ['--version']);

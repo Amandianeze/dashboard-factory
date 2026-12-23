@@ -152,7 +152,7 @@ describe('a run', () => {
       file: 'briefs/market-session.brief.md',
       body: BODY,
     } as Brief;
-    const session = [{ close: 7720.39, change: -23.59, high: 7732.21 }];
+    const session = [{ close: 7720.39, change: -23.59, high: 7732.21, previous_close: 7743.98 }];
     const rowsOf = (path: string) =>
       path === 'sp500_session.json' ? session : [{ close: 1, revenue: 1 }];
     const kpi = (field: string) => ({
@@ -196,8 +196,9 @@ describe('a run', () => {
         'data: sales_daily.json is not in the brief',
         'data: no panel uses sp500_intraday.json',
         'data: no panel uses sp500_session.json',
-        'kpis: no KPI panel shows 7720.39 (KPI panels show: 1)',
-        'kpis: no KPI panel shows -23.59 (KPI panels show: 1)',
+        // A number from data the brief did not give is not the brief's number.
+        'kpis: no KPI panel shows 7720.39 (KPI panels show: none)',
+        'kpis: no KPI panel shows -23.59 (KPI panels show: none)',
       ]);
     });
 
@@ -225,6 +226,47 @@ describe('a run', () => {
       expect(grade(built, rounded)).toEqual([]);
     });
 
+    it('counts the change a KPI card shows next to its value', () => {
+      // One card: the close, and its change from the previous close.
+      const versus = (show: string[]) => ({
+        ...built,
+        panels: {
+          close: { ...kpi('close'), comparison: { compareTo: { field: 'previous_close' }, show } },
+          price: built.panels.price,
+        },
+      });
+      expect(grade(versus(['delta', 'delta-pct']))).toEqual([]);
+      expect(grade(versus(['delta-pct']))).toEqual([
+        'kpis: no KPI panel shows -23.59 (KPI panels show: 7720.39, -0.0030462372061910332)',
+      ]);
+    });
+
+    it('fails a chart that carries its own data in place of the fixture', () => {
+      const own = { values: [{ time: '09:30', close: 123 }] };
+      const price = (spec: object) => ({
+        ...built,
+        panels: { ...built.panels, price: { ...built.panels.price, spec } },
+      });
+      const error = ['data: panel "price" carries its own data; a chart reads its dataset'];
+      expect(grade(price({ layer: [{ data: own, mark: 'line' }] }))).toEqual(error);
+      expect(
+        grade(price({ mark: 'line', transform: [{ lookup: 'time', from: { data: own } }] })),
+      ).toEqual(error);
+      expect(grade(price({ layer: [{ mark: 'line' }] }))).toEqual([]);
+      // `usermeta` is free-form and is not read as data.
+      expect(grade(price({ mark: 'line', usermeta: { data: 'labels' } }))).toEqual([]);
+    });
+
+    it('fails when a fixture does not load, and does not grade numbers on no rows', () => {
+      const missing = (path: string) =>
+        path === 'sp500_session.json' ? 'fixture sp500_session.json not found' : rowsOf(path);
+      expect(checkExpect(market, built as never, missing)).toEqual([
+        'data: fixture sp500_session.json not found',
+        'kpis: no KPI panel shows 7720.39 (KPI panels show: none)',
+        'kpis: no KPI panel shows -23.59 (KPI panels show: none)',
+      ]);
+    });
+
     it('checks the panel count', () => {
       const more = { ...market, expect: { minPanels: 5 } } as Brief;
       expect(grade(built, more)).toEqual(['expected at least 5 panels, got 3']);
@@ -246,7 +288,22 @@ describe('a run', () => {
         ['A', 'tests/unit/pareto.test.ts'],
         ['M', 'tests/unit/components.test.ts'],
       );
-      expect(protectedChanges(changes, 'mix')).toEqual([]);
+      expect(protectedChanges(changes, 'mix', ['trend'])).toEqual([]);
+    });
+
+    it('owns only the baselines of its own panels', () => {
+      // `mix-chromium-more` is another dashboard's id; `mix--other` is not a panel of this run.
+      const changes = z(
+        ['M', `${snaps}/mix-chromium-more--trend-chromium-linux.png`],
+        ['M', `${snaps}/mix-chromium-more-chromium-linux.png`],
+        ['A', `${snaps}/mix--other-chromium-linux.png`],
+        ['A', `${snaps}/mix--trend-chromium-darwin.png`],
+      );
+      expect(protectedChanges(changes, 'mix', ['trend'])).toEqual([
+        `M ${snaps}/mix-chromium-more--trend-chromium-linux.png`,
+        `M ${snaps}/mix-chromium-more-chromium-linux.png`,
+        `A ${snaps}/mix--other-chromium-linux.png`,
+      ]);
     });
 
     it('fails a run that changed a gate, a fixture, a brief or another dashboard', () => {
@@ -256,6 +313,11 @@ describe('a run', () => {
         ['D', 'tests/unit/transforms.test.ts'],
         ['M', '.claude/hooks/stop-verify.mjs'],
         ['M', 'package.json'],
+        ['M', '.gitignore'],
+        ['M', '.prettierrc.json'],
+        ['M', '.prettierignore'],
+        ['M', '.nvmrc'],
+        ['M', 'AGENTS.md'],
         ['M', 'public/data/sales_daily.json'],
         ['M', 'briefs/mix.brief.md'],
         ['M', 'dashboards/revenue-overview.dashboard.yaml'],
@@ -263,12 +325,17 @@ describe('a run', () => {
         ['M', `${snaps}/revenue-overview-chromium-linux.png`],
         ['M', 'tests/e2e/themes.spec.ts-snapshots/foundations-chromium-linux.png'],
       );
-      expect(protectedChanges(changes, 'mix')).toEqual([
+      expect(protectedChanges(changes, 'mix', ['trend'])).toEqual([
         'M scripts/lib/specs.ts',
         'M tests/e2e/dashboards.spec.ts',
         'D tests/unit/transforms.test.ts',
         'M .claude/hooks/stop-verify.mjs',
         'M package.json',
+        'M .gitignore',
+        'M .prettierrc.json',
+        'M .prettierignore',
+        'M .nvmrc',
+        'M AGENTS.md',
         'M public/data/sales_daily.json',
         'M briefs/mix.brief.md',
         'M dashboards/revenue-overview.dashboard.yaml',
@@ -284,7 +351,7 @@ describe('a run', () => {
         ['A', 'dashboards/other.dashboard.yaml'],
         ['A', 'public/data/made_up.json'],
       );
-      expect(protectedChanges(changes, 'mix')).toEqual([
+      expect(protectedChanges(changes, 'mix', ['trend'])).toEqual([
         'A scripts/skip.ts',
         'A dashboards/other.dashboard.yaml',
         'A public/data/made_up.json',
@@ -327,6 +394,13 @@ describe('telemetry', () => {
     expect(
       errorKind('panels.t.kind: Invalid option: expected one of "chart-panel"|"kpi-card"'),
     ).toBe('Invalid option');
+    // A missing field and a wrong type stay apart in the report.
+    expect(errorKind('title: Invalid input: expected string, received undefined')).toBe(
+      'Invalid input, expected string, received undefined',
+    );
+    expect(errorKind('filters: Invalid input: expected array, received string')).toBe(
+      'Invalid input, expected array, received string',
+    );
     expect(errorKind('panels.share.spec: field "margin" is not declared in dataset "sales"')).toBe(
       'field … is not declared in dataset …',
     );

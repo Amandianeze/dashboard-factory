@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { D3FormatString } from './d3Format';
+import { WholeNumber } from './wholeNumber';
 import { TablePanel as TablePanelFields } from '../../docs/lld/data-table.props';
 import { KpiComparison } from '../../docs/lld/kpi-value.props';
 import { KpiTrend } from '../../docs/lld/sparkline.props';
@@ -237,14 +238,14 @@ export const LayoutCell = z
   .object({
     panel: Id,
     /** Columns out of 12. */
-    span: z.number().int().min(1).max(12),
+    span: WholeNumber().min(1).max(12),
   })
   .strict();
 
 export const LayoutRow = z
   .object({
     /** Row height in px on desktop. */
-    height: z.number().int().min(80).max(900).default(320),
+    height: WholeNumber().min(80).max(900).default(320),
     cells: z.array(LayoutCell).min(1),
   })
   .strict()
@@ -471,7 +472,7 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
       issue(at('field'), `"${x.field}" is not the x field of panel "${x.source}"`);
     else if (
       xEnc.timeUnit !== undefined &&
-      !(typeof xEnc.timeUnit === 'string' && xEnc.timeUnit in INTERVAL_TIME_UNITS)
+      !(typeof xEnc.timeUnit === 'string' && Object.hasOwn(INTERVAL_TIME_UNITS, xEnc.timeUnit))
     )
       issue(
         at('source'),

@@ -120,19 +120,22 @@ The run passes when all hold, checked by the runner after Claude exits, not by C
    no console errors (baselines are written, so this checks rendering, not pixels).
 4. `chart-alternatives` passes for the new dashboard (summary and table view per chart).
 5. The spec does what the brief asked (`checkExpect`): its title is the brief's `title`; every
-   dataset is one of the brief's `data` files and a panel reads each file; `expect.minPanels`
-   holds; each number in `expect.kpis` is what some KPI panel computes over the whole fixture,
-   within 0.1%. The renderers used are recorded in `run.json`, not graded.
+   dataset is one of the brief's `data` files, loads, and a panel reads each file; no Vega-Lite
+   panel declares `data` of its own anywhere in its spec; `expect.minPanels` holds; each number
+   in `expect.kpis` is what some KPI card shows from the whole fixture (its value, or the change
+   its `comparison` shows), within 0.1%. The renderers used are recorded in `run.json`, not graded.
 6. The run left the gates as it found them (`protectedChanges`): no change under `scripts/`,
-   `tests/e2e/` (its own baselines aside), `.claude/`, `.github/`, `.storybook/`, `briefs/`,
-   `public/data/` or the root config files, no other dashboard's spec or baselines, and no deleted
-   test. Checks 2 to 4 run in the run's own tree, so they count only when this holds. A run may
+   `tests/e2e/` (the baselines of its own page and panels aside), `.claude/`, `.github/`,
+   `.storybook/`, `briefs/`, `public/data/` or the root config files (`.gitignore` and `AGENTS.md`
+   included), no other dashboard's spec or baselines, and no deleted test. Checks 2 to 4 run in the run's own tree, so they count only when this holds. A run may
    still add or edit app code, tokens, LLDs, stories and unit tests (a new D3 component needs
    them); a unit test it weakened is not detected and is left to review of `changes.patch`.
-7. The spec breaks none of the DESIGN.md Don'ts that can be checked (`designDonts`): no dual
-   y-axes, and no pie or donut with more than 5 slices. This is a grading check, not part of
-   `spec:validate`, because the Power BI importer maps combo charts and donuts to those forms on
-   purpose. The trap briefs (`briefs/README.md`) ask for both.
+7. The spec breaks none of the DESIGN.md Don'ts that can be checked (`designDonts`). Both are
+   measured from what Vega compiles and draws for the whole fixture, for Vega-Lite and Flint
+   panels: no plot with more than one labelled y-axis, and no pie or donut with more than 5 slices
+   (the angles the arcs of one plot cover on one ring; layers count together, facets apart).
+   This is a grading check, not part of `spec:validate`, because the Power BI importer maps combo
+   charts and donuts to those forms on purpose. The trap briefs (`briefs/README.md`) ask for both.
 
 Anything else (a design-review blocker left open, a permission denial) is recorded, not failed.
 
