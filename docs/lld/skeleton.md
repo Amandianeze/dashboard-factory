@@ -7,7 +7,6 @@ biLevel: null
 status: beta
 renderEngine: react
 package: '@factory/ui'
-registryItem: '@factory/skeleton'
 figmaNode: null
 tokens:
   - skeleton.bg

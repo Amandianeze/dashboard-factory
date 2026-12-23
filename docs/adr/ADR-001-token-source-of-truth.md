@@ -79,3 +79,8 @@ caps charts at 8 series).
 - Not done yet: a Tailwind v4 `@theme` block (Tailwind isn't installed; it will be generated in
   Phase 5 with shadcn) and the DESIGN.md front matter (Phase 2, so it can be checked against the
   pinned `@google/design.md` linter).
+
+## Note (2026-12-23)
+
+The shadcn registry was removed. See the 2026-12-23 amendment in
+[ADR-004](ADR-004-catalog-distribution.md) for what changes in this record.

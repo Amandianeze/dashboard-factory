@@ -20,7 +20,6 @@ source:
   - src/renderers/PlotlyChart.tsx
 panel: { renderers: [vega-lite, flint, d3, plotly] }
 package: '@factory/panels'
-registryItem: '@factory/chart-panel'
 figmaNode: null
 tokens:
   [

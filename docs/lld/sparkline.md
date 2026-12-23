@@ -7,7 +7,6 @@ biLevel: object
 status: beta
 renderEngine: d3
 package: '@factory/panels'
-registryItem: '@factory/sparkline'
 figmaNode: null
 tokens:
   - sparkline.width

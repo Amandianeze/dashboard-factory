@@ -82,8 +82,6 @@ export const CatalogItem = z
 
     /* ----------------------------------------------------- LLD (Phase 4) */
     package: z.enum(PACKAGES).optional(),
-    /** Always `@factory/<id>` (ADR-004). */
-    registryItem: z.string().optional(),
     /** Code Connect node; null until a Figma file exists (Gate 0, decision 1). */
     figmaNode: z.string().nullable().optional(),
     /** Existing tokens the item consumes (semantic, component, density or motion tier). */
@@ -141,7 +139,6 @@ export const CatalogItem = z
 
     const lldFields = [
       'package',
-      'registryItem',
       'figmaNode',
       'tokens',
       'props',
@@ -156,8 +153,6 @@ export const CatalogItem = z
     if (needsFullLld(item)) {
       for (const f of lldFields)
         if (item[f] === undefined) issue(f, `required: this item needs a full LLD`);
-      if (item.registryItem !== undefined && item.registryItem !== `@factory/${item.id}`)
-        issue('registryItem', `must be "@factory/${item.id}"`);
       if (item.props && item.props !== `./${item.id}.props.ts`)
         issue('props', `must be "./${item.id}.props.ts" (or null for engine-drawn items)`);
       if (item.props === null && item.renderEngine === 'react')

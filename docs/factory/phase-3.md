@@ -272,7 +272,7 @@ Phase 3 fulfills that comment without requiring a live backend during `npm run v
 
 ### 4.4 MCP metric catalog exposure (`.mcp.json`)
 
-Today `.mcp.json` configures four MCP servers: `playwright`, `context7`, `shadcn`, and `storybook` (`http://localhost:6006/mcp`). When agents author dashboards (`/new-dashboard`, `spec-author`), they discover UI components via `catalog.json` / Storybook MCP, but have no structured catalog for approved business metrics, dimensions, and grain rules.
+Today `.mcp.json` configures three MCP servers: `playwright`, `context7`, and `storybook` (`http://localhost:6006/mcp`). When agents author dashboards (`/new-dashboard`, `spec-author`), they discover UI components via `catalog.json` / Storybook MCP, but have no structured catalog for approved business metrics, dimensions, and grain rules.
 
 Phase 3 adds a read-only **Metric Catalog MCP server** (`scripts/mcp/metrics.ts`, registered in `.mcp.json` under `metrics` using stdio transport):
 
