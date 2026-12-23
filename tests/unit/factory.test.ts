@@ -3,10 +3,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { RULES, type Finding, type RuleId } from '../../scripts/eval/grade';
 import { COMPILE_SKIPPED } from '../../scripts/lib/specs';
 import {
   briefStats,
   checkBrief,
+  evalRuleStats,
+  runEval,
   clusteredWilson,
   filterRuns,
   firstPassClusters,
@@ -607,7 +610,8 @@ describe('factory:report', () => {
         validation: { panels: panelOutcomes(events) },
       },
     ]);
-    expect(out).toContain('| mix-1 | S1 | fail | pnpm run verify | 41 | $2.37 |');
+    expect(out).toContain('| mix-1 | S1 | fail | pnpm run verify | – | 41 | $2.37 |');
+    expect(out).not.toContain('## Eval findings by rule');
     expect(out).toContain('| S1 | unknown | unknown | 1 | mix | unknown |');
     expect(out).toContain('One setup (S1) and one commit.');
     expect(out).toContain('Passed 0 of 1; total $2.37');
@@ -819,6 +823,97 @@ describe('factory:report', () => {
     ]);
     expect(by.get('kpi')).toEqual([{ k: 1, n: 1 }]);
     expect(reportMarkdown([r1, r2])).toMatch(/\| vega-lite \| 3 \| 2 \| 67% \(/);
+  });
+
+  describe('eval grade of a run (docs/factory/eval.md)', () => {
+    const finding = (rule: RuleId, panel: string): Finding => ({
+      rule,
+      severity: RULES[rule],
+      panel,
+      evidence: 'evidence',
+    });
+    const graded = (runId: string, passed: boolean, findings: Finding[]): RunFile => ({
+      ...run(runId, 'a', passed, 2),
+      eval: runEval(() => findings),
+    });
+
+    it('records the findings with their counts; a spec with no blocker passes', () => {
+      const found = [finding('choice.dual-axis', 'trend'), finding('text.tooltip-format', 'rank')];
+      expect(runEval(() => found)).toEqual({
+        pass: false,
+        blocker: 1,
+        'should-fix': 1,
+        nit: 0,
+        findings: found,
+      });
+      expect(runEval(() => [])).toEqual({
+        pass: true,
+        blocker: 0,
+        'should-fix': 0,
+        nit: 0,
+        findings: [],
+      });
+    });
+
+    it('records why a spec could not be graded instead of a clean grade', () => {
+      expect(runEval(() => 'fixture x.json not found')).toEqual({
+        error: 'fixture x.json not found',
+      });
+      expect(
+        runEval(() => {
+          throw new Error('boom');
+        }),
+      ).toEqual({ error: 'boom' });
+    });
+
+    it('shows the grade per run as blocker/should-fix/nit, and never changes Result', () => {
+      const out = reportMarkdown([
+        graded('a-1', true, [finding('choice.dual-axis', 'trend')]),
+        graded('a-2', false, [finding('text.tooltip-format', 'rank')]),
+        { ...run('a-3', 'a', true, 2), eval: runEval(() => 'does not parse') },
+        run('a-4', 'a', true, 2), // recorded before runs were graded
+      ]);
+      expect(out).toContain('| a-1 | S1 | pass | – | fail (1/0/0) | 20 | $2.00 |');
+      expect(out).toContain('| a-2 | S1 | fail | – | pass (0/1/0) | 20 | $2.00 |');
+      expect(out).toContain('| a-3 | S1 | pass | – | error | 20 | $2.00 |');
+      expect(out).toContain('| a-4 | S1 | pass | – | – | 20 | $2.00 |');
+      expect(out).toContain('Passed 3 of 4;');
+      expect(out).toContain(
+        'Graded 2 of 4 runs: 1 with a blocker; 1 could not be graded; 1 has no eval record.',
+      );
+    });
+
+    it('rolls findings up per rule: blockers first, then the rule most runs break', () => {
+      const runs = [
+        graded('a-1', true, [
+          finding('text.tooltip-format', 'rank'),
+          finding('text.tooltip-format', 'share'),
+          finding('text.title-specific', 'rank'),
+        ]),
+        graded('a-2', true, [
+          finding('text.tooltip-format', 'rank'),
+          finding('choice.sorted-bars', 'mix'),
+          finding('choice.pie-slices', 'mix'),
+        ]),
+        run('a-3', 'a', true, 2),
+      ];
+      expect(evalRuleStats(runs)).toEqual([
+        { rule: 'choice.pie-slices', severity: 'blocker', findings: 1, runs: 1 },
+        { rule: 'text.tooltip-format', severity: 'should-fix', findings: 3, runs: 2 },
+        { rule: 'choice.sorted-bars', severity: 'should-fix', findings: 1, runs: 1 },
+        { rule: 'text.title-specific', severity: 'nit', findings: 1, runs: 1 },
+      ]);
+      const out = reportMarkdown(runs);
+      expect(out).toContain('## Eval findings by rule');
+      expect(out).toContain('| text.tooltip-format | should-fix | 3 | 2 of 2 |');
+      expect(out).toContain('| choice.pie-slices | blocker | 1 | 1 of 2 |');
+    });
+
+    it('says so when every graded run is clean', () => {
+      const out = reportMarkdown([graded('a-1', true, [])]);
+      expect(out).toContain('| a-1 | S1 | pass | – | pass (0/0/0) | 20 | $2.00 |');
+      expect(out).toContain('No findings in the 1 graded run.');
+    });
   });
 
   it('finds run.json in a run folder or anywhere under a folder of runs', () => {

@@ -137,7 +137,8 @@ The run passes when all hold, checked by the runner after Claude exits, not by C
    This is a grading check, not part of `spec:validate`, because the Power BI importer maps combo
    charts and donuts to those forms on purpose. The trap briefs (`briefs/README.md`) ask for both.
 
-Anything else (a design-review blocker left open, a permission denial) is recorded, not failed.
+Anything else (a design-review blocker left open, a permission denial, the rubric grade of the spec
+in [eval.md §5](./eval.md)) is recorded, not failed.
 
 ---
 
@@ -147,12 +148,12 @@ Anything else (a design-review blocker left open, a permission denial) is record
 
 `factory-runs/<run-id>/` (CI artifact; not committed):
 
-| File                  | Contents                                                                                                 |
-| --------------------- | -------------------------------------------------------------------------------------------------------- |
-| `run.json`            | brief, model, Claude Code version, git SHA, pass/fail per §3.3 check, turns, cost, duration, `RunReport` |
-| `validation.jsonl`    | one line per spec validation during the run (§4.2)                                                       |
-| `transcript.jsonl`    | the `stream-json` output                                                                                 |
-| the spec, screenshots | `dashboards/<id>.dashboard.yaml` and the panel PNGs                                                      |
+| File                  | Contents                                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `run.json`            | brief, model, Claude Code version, git SHA, pass/fail per §3.3 check, turns, cost, duration, `RunReport`, `eval` |
+| `validation.jsonl`    | one line per spec validation during the run (§4.2)                                                               |
+| `transcript.jsonl`    | the `stream-json` output                                                                                         |
+| the spec, screenshots | `dashboards/<id>.dashboard.yaml` and the panel PNGs                                                              |
 
 ### 4.2 Validation events (the ADR-002 number)
 
@@ -172,7 +173,8 @@ compile checks ran — the summariser reports per renderer:
   `field … is not declared in dataset …`), so the same mistake on different fields counts once.
 
 `pnpm run factory:report` aggregates every `run.json` + `validation.jsonl` it is given into one table
-per renderer, for the ADR-002 revisit.
+per renderer, for the ADR-002 revisit. It also shows each run's rubric grade and the findings per
+rule ([eval.md §5](./eval.md)).
 
 ---
 

@@ -19,8 +19,11 @@ design-reviewer, which still judges what a rule cannot (purpose, label overlap, 
   `factory-runs/<run>/<id>.dashboard.yaml`, and prints the findings. `--json` prints JSON. Grading
   never fails the command; only a spec that does not parse does.
 
-Out of scope for v1: screenshots, an LLM judge, scores in `run.json` and `factory:report` (next
-step), and rules that `spec:validate`, `lint:no-raw-values` or the e2e tests already enforce (§3).
+- `pnpm run factory:run` grades the spec a run built and records the result in `run.json`;
+  `pnpm run factory:report` shows it (§5).
+
+Out of scope for v1: screenshots, an LLM judge, and rules that `spec:validate`,
+`lint:no-raw-values` or the e2e tests already enforce (§3).
 
 ## 2. Rules
 
@@ -64,3 +67,24 @@ named in `"spec"` (the committed dashboards are graded in place, so they cannot 
 
 Each rule has a case that fires it and stays clean otherwise. Agents must not edit `evals/` to make
 a check pass (`AGENTS.md`, "Stop and ask before"): a golden case changes only when a rule changes.
+
+## 5. In factory runs
+
+`pnpm run factory:run` grades the spec once it exists and validates, and writes the result to
+`run.json` as `eval`: `pass`, the `blocker`, `should-fix` and `nit` counts, and the `findings`. When
+the spec cannot be graded (a fixture does not load, or the grader throws), `eval` is
+`{ "error": … }`, never a clean grade. A run that built no valid spec has no `eval`.
+
+The grade is **recorded, not a check**: it does not change a run's `passed`, so a rule that is
+wrong cannot lower the pass rates the ADR-002 revisit reads. Revisit this once each brief has about
+10 graded runs.
+
+`pnpm run factory:report` adds an Eval column to the runs table (`pass (0/1/0)` is no blocker, one
+should-fix, no nit; `error` is a spec that could not be graded; `–` is a run with no eval record)
+and an "Eval findings by rule" table: findings per rule and the number of graded runs that break
+it, blockers first.
+
+Two eval blockers overlap a check that does fail a run, the DESIGN.md Don'ts
+([phase-4.md §3.3](./phase-4.md), check 7): dual y-axes, and a pie or donut with more than 5
+slices. `choice.pie-slices` is stricter (more than 3, from the `chart-choice` skill), so a pie with
+4 or 5 slices is an eval blocker on a run that passes.
