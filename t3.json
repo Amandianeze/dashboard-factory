@@ -1,0 +1,15 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "Install",
+      "command": "npm ci",
+      "runOnWorktreeCreate": true
+    },
+    {
+      "name": "Dev server",
+      "command": "npm run dev",
+      "previewUrl": "http://localhost:5173"
+    }
+  ]
+}
