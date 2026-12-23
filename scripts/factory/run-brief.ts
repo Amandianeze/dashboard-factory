@@ -19,6 +19,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { gradeFile } from '../eval/cli';
 import { checkSpecFile, DASHBOARD_DIR, designDonts, loadFixture } from '../lib/specs';
 import { ROOT } from '../lib/root';
 import {
@@ -33,6 +34,7 @@ import {
   readAgentModels,
   readEvents,
   readTranscript,
+  runEval,
   RUN_DIR,
   type RunFile,
   type RunOptions,
@@ -223,6 +225,15 @@ if (spec?.spec) {
   const donts = await designDonts(spec.spec, loadFixture);
   check("DESIGN.md Don'ts", donts.length === 0, donts.join('\n'));
 }
+// The rubric grade (docs/factory/eval.md) is recorded in run.json; it is not a check.
+const graded =
+  spec?.spec && spec.errors.length === 0 ? runEval(() => gradeFile(specFile)) : undefined;
+if (graded)
+  console.error(
+    'error' in graded
+      ? `· eval: not graded (${graded.error.split('\n')[0]})`
+      : `· eval: ${graded.pass ? 'pass' : 'fail'} (${graded.blocker} blocker, ${graded['should-fix']} should-fix, ${graded.nit} nit); recorded, not a check`,
+  );
 
 /* 3. Evidence. */
 const events = readEvents(existsSync(telemetry) ? readFileSync(telemetry, 'utf8') : '');
@@ -277,6 +288,7 @@ const run = {
   changedFiles,
   wallMs: Date.now() - started,
   result,
+  eval: graded,
   validation: {
     events: events.filter((e) => e.file === specRel).length,
     panels: panelOutcomes(events.filter((e) => e.file === specRel)),

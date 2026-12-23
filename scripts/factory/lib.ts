@@ -10,6 +10,7 @@ import { computeDeltas } from '../../src/components/panels/kpi-value';
 import { aggregate, type Row } from '../../src/data/transforms';
 import { ID_PATTERN } from '../../src/spec/schema';
 import type { DashboardSpec } from '../../src/spec/types';
+import { summarize, type Finding, type RuleId, type Severity } from '../eval/grade';
 import { DASHBOARD_DIR, FIXTURE_DIR } from '../lib/specs';
 import { ROOT } from '../lib/root';
 
@@ -508,6 +509,57 @@ export interface RunFile {
   claudeCode?: string;
   gitSha?: string;
   gitDirty?: boolean;
+  /** Absent on a run recorded before runs were graded, and when the run built no valid spec. */
+  eval?: RunEval;
+}
+
+/**
+ * A run's rubric grade (docs/factory/eval.md): the findings and their counts, or why the spec
+ * could not be graded. Recorded in run.json and reported; never part of `passed`.
+ */
+export type RunEval = (ReturnType<typeof summarize> & { findings: Finding[] }) | { error: string };
+
+/** Grade a run's spec. A grader that fails is recorded as an error, not as a clean grade. */
+export function runEval(grade: () => Finding[] | string): RunEval {
+  try {
+    const got = grade();
+    return typeof got === 'string' ? { error: got } : { ...summarize(got), findings: got };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export interface EvalRuleStats {
+  rule: RuleId;
+  severity: Severity;
+  findings: number;
+  /** Graded runs with at least one finding of this rule. */
+  runs: number;
+}
+
+const SEVERITY_ORDER: Severity[] = ['blocker', 'should-fix', 'nit'];
+
+/** Findings per rule over the graded runs: blockers first, then the rule most runs break. */
+export function evalRuleStats(runs: RunFile[]): EvalRuleStats[] {
+  const by = new Map<RuleId, EvalRuleStats>();
+  for (const r of runs) {
+    if (!r.eval || 'error' in r.eval) continue;
+    const seen = new Set<RuleId>();
+    for (const f of r.eval.findings) {
+      const s = by.get(f.rule) ?? { rule: f.rule, severity: f.severity, findings: 0, runs: 0 };
+      s.findings++;
+      if (!seen.has(f.rule)) s.runs++;
+      seen.add(f.rule);
+      by.set(f.rule, s);
+    }
+  }
+  return [...by.values()].sort(
+    (a, b) =>
+      SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity) ||
+      b.runs - a.runs ||
+      b.findings - a.findings ||
+      a.rule.localeCompare(b.rule),
+  );
 }
 
 /**
@@ -739,7 +791,8 @@ export const findRunFiles = (dir: string): string[] =>
 
 /**
  * Markdown for a CI job summary: one row per run, the setups the runs came from, a row per brief
- * (cost and pass rate), how close the set is to the ADR-002 revisit, then the per-renderer table.
+ * (cost and pass rate), how close the set is to the ADR-002 revisit, then the per-renderer table
+ * and, when a run has an eval record, the rubric findings per rule.
  * `briefs` lists the committed briefs, so one with no runs yet still shows. When the runs span
  * more than one setup or commit, the pooled tables say so.
  */
@@ -781,6 +834,42 @@ export function reportMarkdown(runs: RunFile[], briefs: string[] = []): string {
       ? `Pooled: these tables mix ${runs.length} runs from ${sets.length} setup${sets.length > 1 ? 's' : ''} and ${commits} commit${commits > 1 ? 's' : ''} (see Setups). To read one setup alone, pass \`--model\` and \`--claude-code\`.`
       : `One setup (${sets[0]!.id}) and one commit.`;
 
+  const graded = runs.flatMap((r) => (r.eval && !('error' in r.eval) ? [r.eval] : []));
+  const ungraded = runs.filter((r) => r.eval && 'error' in r.eval).length;
+  const unrecorded = runs.filter((r) => !r.eval).length;
+  const blocked = graded.filter((g) => !g.pass).length;
+  const grade = ({ eval: e }: RunFile) =>
+    !e
+      ? '–'
+      : 'error' in e
+        ? 'error'
+        : `${e.pass ? 'pass' : 'fail'} (${e.blocker}/${e['should-fix']}/${e.nit})`;
+  const rules = evalRuleStats(runs);
+  const evalSection =
+    unrecorded === runs.length
+      ? []
+      : [
+          '',
+          '## Eval findings by rule',
+          '',
+          "The rubric grade of each run's spec (`docs/factory/eval.md`): the Eval column shows pass (no blocker) or fail, then the blocker/should-fix/nit counts. It is recorded, not part of Result.",
+          '',
+          `Graded ${graded.length} of ${runs.length} run${runs.length > 1 ? 's' : ''}: ${blocked} with a blocker${ungraded ? `; ${ungraded} could not be graded` : ''}${unrecorded ? `; ${unrecorded} ${unrecorded > 1 ? 'have' : 'has'} no eval record` : ''}.`,
+          '',
+          ...(rules.length
+            ? [
+                '| Rule | Severity | Findings | Runs |',
+                '| --- | --- | --: | --: |',
+                ...rules.map(
+                  (s) =>
+                    `| ${s.rule} | ${s.severity} | ${s.findings} | ${s.runs} of ${graded.length} |`,
+                ),
+              ]
+            : graded.length
+              ? [`No findings in the ${graded.length} graded run${graded.length > 1 ? 's' : ''}.`]
+              : []),
+        ];
+
   const clusters = firstPassClusters(runs);
   const clustered = (renderer: string) => {
     const c = clusteredWilson(clusters.get(renderer) ?? []);
@@ -790,11 +879,11 @@ export function reportMarkdown(runs: RunFile[], briefs: string[] = []): string {
   return [
     `## Factory runs (${runs.length})`,
     '',
-    '| Run | Setup | Result | Failed checks | Turns | Cost |',
-    '| --- | --- | --- | --- | --: | --: |',
+    '| Run | Setup | Result | Failed checks | Eval | Turns | Cost |',
+    '| --- | --- | --- | --- | --- | --: | --: |',
     ...runs.map(
       (r) =>
-        `| ${r.runId} | ${setupId.get(setupKey(r))} | ${r.passed ? 'pass' : 'fail'} | ${failed(r)} | ${r.result?.numTurns ?? '–'} | ${money(r.result?.costUsd)} |`,
+        `| ${r.runId} | ${setupId.get(setupKey(r))} | ${r.passed ? 'pass' : 'fail'} | ${failed(r)} | ${grade(r)} | ${r.result?.numTurns ?? '–'} | ${money(r.result?.costUsd)} |`,
     ),
     '',
     `Passed ${runs.filter((r) => r.passed).length} of ${runs.length}; total ${money(cost)} (client-side estimate).`,
@@ -839,5 +928,6 @@ export function reportMarkdown(runs: RunFile[], briefs: string[] = []): string {
       (s) =>
         `| ${s.renderer} | ${s.panels} | ${clusters.get(s.renderer)?.length ?? 0} | ${pct(s.firstPass, s.panels)} (${clustered(s.renderer)}) | ${s.meanAttempts.toFixed(1)} | ${s.neverValid} | ${s.invalidAtEnd} | ${topKinds(s.kinds)} |`,
     ),
+    ...evalSection,
   ].join('\n');
 }
