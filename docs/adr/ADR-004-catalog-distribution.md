@@ -65,10 +65,9 @@ one app today.
      over token variables (ADR-003), so the registry was packaging only.
   4. `catalog.json` and the Storybook MCP already tell agents what exists. A second catalog and a
      second MCP server were duplicate surface.
-- **What replaces it:** nothing today. When a second app arrives (for example a Fabric App
-  scaffolded with Rayfin CLI, ADR-006), split into npm packages (`@factory/tokens`, `@factory/ui`,
-  `@factory/panels`) with React as a peer dependency, as its own ADR. Phase 7's `theme` pack will
-  install those packages instead of running `shadcn add`.
+- **What replaces it:** nothing today. When a second app arrives, split into npm packages
+  (`@factory/tokens`, `@factory/ui`, `@factory/panels`) with React as a peer dependency, as its
+  own ADR. Phase 7's `theme` pack will install those packages instead of running `shadcn add`.
 - **Effects on other records:**
   - ADR-001: `tokens.css` no longer emits the shadcn variable aliases (`--background`, `--primary`,
     `--chart-1`, …). No component read them.
