@@ -184,13 +184,14 @@ export function analyzeCalendarPeriods(temporalValues: unknown[]): CalendarPerio
   return { maxDaysInAnyWeek, maxDaysInAnyMonth, partialWeeks, partialMonths };
 }
 
+/** A value as text. Fixture JSON can hold an object, and `String()` throws on some of those. */
+const text = (v: unknown): string => (typeof v === 'object' ? JSON.stringify(v) : String(v));
+
 function sortDistinct(values: unknown[]): unknown[] {
   if (values.every((v) => typeof v === 'number')) {
     return [...(values as number[])].sort((a, b) => a - b);
   }
-  return [...values].sort((a, b) =>
-    String(a).localeCompare(String(b), undefined, { numeric: true }),
-  );
+  return [...values].sort((a, b) => text(a).localeCompare(text(b), undefined, { numeric: true }));
 }
 
 /** Profile one field across all rows; infers type when `declaredType` is omitted. */
@@ -241,10 +242,7 @@ export function profileField(field: string, rows: Row[], declaredType?: FieldTyp
       );
     }
   } else {
-    const longest = present.reduce<string>(
-      (m, v) => (String(v).length > m.length ? String(v) : m),
-      '',
-    );
+    const longest = present.reduce<string>((m, v) => (text(v).length > m.length ? text(v) : m), '');
     notes.push(`longest label ${longest.length} chars`);
     if (distinct > 8) notes.push(`⚠ ${distinct} categories: >8 colored series is unreadable`);
   }

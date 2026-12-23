@@ -227,6 +227,13 @@ describe('fixture rows (every row, not a sample)', () => {
     );
   });
 
+  it('reports a value that cannot be turned into text', () => {
+    const errors = errorsWith((rows) => (rows[5]!.region = { toString: 17 }));
+    expect(errors).toContain(
+      'datasets.sales.fields.region: 1 values do not fit "nominal" (e.g. {"toString":17})',
+    );
+  });
+
   it('accepts a date in the first century', () => {
     expect(errorsWith((rows) => (rows.at(-1)!.date = '0099-01-01'))).toEqual([]);
   });

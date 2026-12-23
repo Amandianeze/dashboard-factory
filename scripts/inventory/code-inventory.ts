@@ -54,9 +54,15 @@ export interface Hit {
 /**
  * A hex colour, or a colour function with its arguments. The arguments can nest calls two deep
  * (`oklch(calc(0.7 - var(--d)) 0.2 250)`); deeper than that, the match ends at the first `)`.
+ * A function name starts after anything but a letter, a digit or `-`: Tailwind writes a space
+ * as `_` (`_rgb(0,0,0)`).
  */
 const COLOR_RE =
-  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\((?:(?:[^()]|\((?:[^()]|\([^()]*\))*\))*|[^)]*)\)/gi;
+  /#[0-9a-f]{3,8}\b|(?<![a-z0-9-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\((?:(?:[^()]|\((?:[^()]|\([^()]*\))*\))*|[^)]*)\)/gi;
+
+/** Only token variables: no number and no hex colour outside the `var()` calls. */
+const onlyTokens = (value: string) =>
+  /var\(--/.test(value) && !/\d|#[0-9a-f]{3,8}\b/i.test(value.replace(/var\([^)]*\)/g, ''));
 
 /**
  * A Tailwind arbitrary value or property at the start of a variant or a utility: `p-[13px]`,
@@ -128,9 +134,7 @@ function scanCss(file: string, text: string) {
     if (!decl) return;
     const [, prop, value] = decl as unknown as [string, string, string];
     const ctx = `${media ? media + ' ' : ''}${selector} { ${prop}: ${value} }`;
-    const withoutVars = value.replace(/var\([^)]*\)/g, '');
-    // Only tokens: no number and no hex colour is left outside the var() calls.
-    if (/var\(--/.test(value) && !/\d|#[0-9a-f]{3,8}\b/i.test(withoutVars)) {
+    if (onlyTokens(value)) {
       hits.push({
         file,
         line: i + 1,
@@ -262,7 +266,7 @@ function scanTs(file: string, text: string) {
         });
       }
       const colors = node.text.match(COLOR_RE);
-      if (colors) colors.forEach((c) => add(node, 'color', c, prop));
+      if (colors) colors.filter((c) => !onlyTokens(c)).forEach((c) => add(node, 'color', c, prop));
       else if (/family/i.test(prop) || /sans-serif|serif|monospace/.test(node.text))
         add(node, 'font-family', node.text, prop);
       else if (/^\d+(\.\d+)?(px|em|rem|ms|s)$/.test(node.text))

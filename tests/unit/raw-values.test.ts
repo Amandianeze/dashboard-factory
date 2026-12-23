@@ -57,6 +57,15 @@ describe('raw design values in source', () => {
     expect(found('.x {\n  color: lab(50% 40 59);\n}\n', 'src/x.css')).toEqual([
       'color lab(50% 40 59)',
     ]);
+    // Tailwind writes a space as `_`; a mix of tokens alone holds no raw value.
+    expect(
+      found(tsx('bg-[linear-gradient(var(--color-bg-surface),_rgb(0,0,0))] collab(1)')),
+    ).toEqual(['color rgb(0,0,0)']);
+    expect(
+      found(
+        `export const s = { a: 'color-mix(in srgb, var(--a), var(--b))', b: 'color-mix(in srgb, var(--a) 40%, var(--b))' };`,
+      ),
+    ).toEqual(['color color-mix(in srgb, var(--a) 40%, var(--b))']);
     // Arguments that nest calls stay one colour.
     expect(found(`export const c = 'oklch(calc(0.7 - var(--delta)) 0.2 250)';`)).toEqual([
       'color oklch(calc(0.7 - var(--delta)) 0.2 250)',
