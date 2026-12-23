@@ -4,6 +4,7 @@ title: S&P 500 session
 data: [sp500_intraday.json, sp500_session.json]
 expect:
   minPanels: 4
+  kpis: [7720.39, -23.59] # the close, and the change from the previous close in points
 ---
 
 For a trader glancing at one day's S&P 500 session after the close.
