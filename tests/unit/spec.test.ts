@@ -305,6 +305,23 @@ describe("DESIGN.md Don'ts that factory grading enforces (designDonts)", () => {
     const donut = pie('product');
     const outline = { ...donut, mark: { ...donut.mark, fillOpacity: 0, stroke: 'black' } };
     expect(await errorsWithTrend({ layer: [donut, outline] })).toEqual([]);
+    // Also when the outline gets its angles another way (a share of the total, for a tooltip):
+    // the same five wedges, with angles that differ in the last bits.
+    const five = [25, 12, 30, 34, 20].map((revenue, i) => ({ product: `p${i}`, revenue }));
+    const shares = {
+      transform: [
+        { joinaggregate: [{ op: 'sum', field: 'revenue', as: 'total' }] },
+        { calculate: 'datum.revenue / datum.total', as: 'share' },
+      ],
+      mark: outline.mark,
+      encoding: { theta: { field: 'share', type: 'quantitative' }, color: byProduct },
+    };
+    expect(
+      await errorsWithTrend(
+        { layer: [donut, shares], resolve: { scale: { theta: 'independent' } } },
+        five,
+      ),
+    ).toEqual([]);
     // Four pies of 4 slices (one per region of the fixture) are not a pie of 16.
     expect(
       await errorsWithTrend({

@@ -72,7 +72,9 @@ async function drawn(vl: TopLevelSpec): Promise<{ yAxes: number; slices: number 
             if (arc.startAngle === arc.endAngle) continue;
             const ring = [arc.x, arc.y, arc.innerRadius, arc.outerRadius].join();
             const spans = rings.get(ring) ?? new Set();
-            rings.set(ring, spans.add(`${arc.startAngle},${arc.endAngle}`));
+            // To a millionth of a radian: two ways to compute one angle differ in the last bits.
+            const span = [arc.startAngle, arc.endAngle].map((a) => Number(a).toFixed(6)).join();
+            rings.set(ring, spans.add(span));
           }
       }
       slices = Math.max(slices, ...[...rings.values()].map((spans) => spans.size));
