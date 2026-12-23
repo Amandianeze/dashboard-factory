@@ -138,6 +138,19 @@ describe('validators catch bad palettes', () => {
     );
   });
 
+  it('does not take an inherited object key for a role', () => {
+    const dir = tokensCopy();
+    edit(
+      dir,
+      'component/panel.tokens.json',
+      (d) => (d.panel.status.constructor = { $type: 'color', $value: '{color.text.danger}' }),
+    );
+    const errors = validate(resolveAll(dir), dir).findings.filter((f) => f.level === 'error');
+    expect(errors.map((f) => f.message).join('\n')).toMatch(
+      /"constructor" does not say what the colour paints/,
+    );
+  });
+
   it('flags categorical colours that collide for colour-blind viewers', () => {
     // A red and a green of similar lightness: distinct in normal vision, not under deuteranopia.
     const errors = errorsOf(

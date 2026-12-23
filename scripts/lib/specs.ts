@@ -94,7 +94,10 @@ export function loadFixture(path: string, fixtureDir = FIXTURE_DIR): Row[] | str
   if (!existsSync(file))
     return `fixture public/data/${path} not found (run npm run data:fixtures?)`;
   const rows: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  return Array.isArray(rows) ? (rows as Row[]) : `fixture ${path} is not an array`;
+  if (!Array.isArray(rows)) return `fixture ${path} is not an array`;
+  if (rows.some((r) => typeof r !== 'object' || r === null || Array.isArray(r)))
+    return `fixture ${path} must be an array of row objects`;
+  return rows as Row[];
 }
 
 /**

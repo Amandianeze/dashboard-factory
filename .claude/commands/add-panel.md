@@ -11,6 +11,7 @@ Add a panel to an existing dashboard. Arguments: $ARGUMENTS
    panel in the layout (keep spans ≤ 12 per row), and add it to relevant filters' `appliesTo`.
 3. If a new D3 component is needed, use the **chart-builder** subagent.
 4. `npm run spec:validate -- dashboards/<id>.dashboard.yaml`, then `npm run verify`.
-5. Update this dashboard's baselines only: run the container command in the `visual-baselines`
-   skill with `-g <dashboard-id>`. Never run `--update-snapshots` without `-g <dashboard-id>`: it
-   rewrites every committed baseline. Look at the new panel's screenshot, and report.
+5. Update this dashboard's baselines only: run the "Update only what you changed" command in the
+   `visual-baselines` skill, with its anchored `-g` pattern. Never run `--update-snapshots` without
+   that pattern: it rewrites every committed baseline. Look at the new panel's screenshot, and
+   report.

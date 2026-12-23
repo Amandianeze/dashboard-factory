@@ -37,12 +37,33 @@ describe('raw design values in source', () => {
     ).toEqual([]);
   });
 
+  it('judges the utility after its variants; a variant counts only when it holds a length', () => {
+    expect(
+      found(tsx('data-[step=2]:block [&:nth-child(2)]:m-[0] [&>svg]:p-[13px] min-[723px]:flex')),
+    ).toEqual(['size 13px', 'size 723px']);
+  });
+
   it('finds colours written with any CSS colour function', () => {
     expect(
       found(`export const s = { a: 'oklch(60% 0.2 250)', b: 'color-mix(in srgb, red, blue)' };`),
     ).toEqual(['color oklch(60% 0.2 250)', 'color color-mix(in srgb, red, blue)']);
     expect(found('.x {\n  color: lab(50% 40 59);\n}\n', 'src/x.css')).toEqual([
       'color lab(50% 40 59)',
+    ]);
+  });
+
+  it('finds a raw colour mixed with a token, in any letter case (CSS)', () => {
+    const css = [
+      '.x {',
+      '  color: color-mix(in srgb, var(--brand), #fff);',
+      '  background: OKLCH(60% 0.2 250);',
+      '  border-color: color-mix(in srgb, var(--a), var(--b));',
+      '}',
+    ].join('\n');
+    expect(hitsIn('src/x.css', css).map((h) => `${h.kind}: ${h.value}`)).toEqual([
+      'raw-usage: color-mix(in srgb, var(--brand), #fff)',
+      'raw-usage: OKLCH(60% 0.2 250)',
+      'token-reference: color-mix(in srgb, var(--a), var(--b))',
     ]);
   });
 });
