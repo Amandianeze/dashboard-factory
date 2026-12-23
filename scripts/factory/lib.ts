@@ -353,6 +353,7 @@ export interface RendererStats {
 export const errorKind = (e: string) =>
   e
     .replace(/^[^:]*:\s*/, '')
+    .replace(/^Invalid input: /, 'Invalid input, ') // keep zod's expected and received types
     .replace(/"[^"]*"|'[^']*'/g, '…')
     .replace(/\s*\|\s*/g, ' / ') // zod's 'Expected a | b' would split a Markdown table cell
     .split(':')[0]!
