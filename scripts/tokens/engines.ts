@@ -100,8 +100,6 @@ export function vegaLiteConfig(t: Lookup, f: Formats): Config {
     header: {
       labelColor: t.color('chart.label.text'),
       titleColor: t.color('chart.label.text'),
-      labelFont: label.fontFamily,
-      titleFont: label.fontFamily,
       labelFontSize: label.fontSize,
       titleFontSize: label.fontSize,
       titleFontWeight: t.weight('chart.axis.title-weight'),
@@ -117,7 +115,6 @@ export function vegaLiteConfig(t: Lookup, f: Formats): Config {
     // Text marks are value labels: the strong label ink, as in Flint.
     text: {
       color: t.color('chart.label.text-strong'),
-      font: label.fontFamily,
       fontSize: label.fontSize,
     },
     line: { strokeWidth: t.num('chart.mark.line-width') },
