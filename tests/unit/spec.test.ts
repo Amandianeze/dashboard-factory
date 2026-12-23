@@ -76,6 +76,22 @@ describe('cross-reference validation', () => {
     expect(errorsFor(s).join('\n')).toMatch(/row spans must total 12 or less/);
   });
 
+  it('still reports the other errors when a span is not a whole number', () => {
+    const s = example();
+    s.layout.rows[0].cells[0].span = 6.5;
+    s.layout.rows[0].cells.push({ panel: 'nope', span: 12 });
+    const errors = errorsFor(s).join('\n');
+    expect(errors).toMatch(/cells\.0\.span: expected a whole number/);
+    expect(errors).toMatch(/row spans must total 12 or less/);
+    expect(errors).toMatch(/unknown panel "nope"/);
+  });
+
+  it('rejects a span that is a hair below a whole number', () => {
+    const s = example();
+    s.layout.rows[0].cells[0].span = 3.999999999999999;
+    expect(errorsFor(s).join('\n')).toMatch(/cells\.0\.span: expected a whole number/);
+  });
+
   it('rejects invalid d3-format specifiers (e.g. an unquoted "$, .0f" in flow YAML)', () => {
     const s = example();
     s.panels.revenue_total.format = '$, .0f';

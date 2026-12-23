@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import type { Row } from '../../src/data/transforms';
 import { D3FormatString } from '../../src/spec/d3Format';
+import { WholeNumber } from '../../src/spec/wholeNumber';
 import { BADGE_TONES } from './badge.props';
 
 export const TableColumn = z
@@ -35,7 +36,7 @@ export const TablePanel = z
       .strict()
       .optional(),
     /** Rows shown before "Show all". */
-    limit: z.number().int().min(1).max(10_000).default(50),
+    limit: WholeNumber().min(1).max(10_000).default(50),
   })
   .strict();
 export type TablePanel = z.infer<typeof TablePanel>;
