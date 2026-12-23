@@ -4,6 +4,7 @@ title: Regional revenue review
 data: [sales_daily.json]
 expect:
   minPanels: 4
+  kpis: [3496113, 27744] # total revenue and total orders
 ---
 
 For the regional sales leads' Monday review. They want to know whether each region is ahead of or

@@ -41,8 +41,7 @@
     "design:taste": "tsx scripts/design-md/cli.ts taste",
     "catalog:build": "tsx scripts/catalog/build.ts",
     "lld:check": "tsx scripts/lld/check.ts",
-    "registry:build": "tsx scripts/registry/build.ts",
-    "verify": "pnpm run typecheck && pnpm run lint && pnpm run lint:no-raw-values && pnpm run tokens:validate --quiet && pnpm run tokens:build --check && pnpm run design:check && pnpm run design:lint && pnpm run design:diff && pnpm run lld:check && pnpm run catalog:build --check && pnpm run registry:build --check && pnpm run spec:schema --check && pnpm run spec:validate && pnpm run factory:check && pnpm run eval && pnpm run test && pnpm run test:stories",
+    "verify": "pnpm run typecheck && pnpm run lint && pnpm run lint:no-raw-values && pnpm run tokens:validate --quiet && pnpm run tokens:build --check && pnpm run design:check && pnpm run design:lint && pnpm run design:diff && pnpm run lld:check && pnpm run catalog:build --check && pnpm run spec:schema --check && pnpm run spec:validate && pnpm run factory:check && pnpm run eval && pnpm run test && pnpm run test:stories",
     "eval": "tsx scripts/eval/cli.ts"
   },
   "dependencies": {
@@ -60,7 +59,7 @@
     "vega-embed": "^7.3.0",
     "vega-lite": "^6.5.0",
     "yaml": "^2.9.1",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -85,15 +84,13 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.13.0",
     "prettier": "^3.9.10",
-    "shadcn": "4.23.0",
     "storybook": "10.6.8",
     "tailwindcss": "4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.1",
     "vite": "^8.3.5",
-    "vitest": "^5.0.5",
-    "zod-to-json-schema": "^3.25.2"
+    "vitest": "^5.0.5"
   },
   "packageManager": "pnpm@12.25.1"
 }

@@ -6,8 +6,7 @@
  *
  * Outputs (all write-protected by .claude/hooks/guard-paths.mjs):
  *   tokens.css            CSS custom properties: :root, [data-theme], [data-density],
- *                         prefers-color-scheme / prefers-contrast / prefers-reduced-motion,
- *                         plus shadcn variable aliases
+ *                         prefers-color-scheme / prefers-contrast / prefers-reduced-motion
  *   themes.ts             typed resolved values per theme and density, and formats
  *   engines.ts            Vega-Lite config, Flint theme and Plotly theme per theme
  *   figma-variables.json  collections (Primitives, Data viz, Semantic, Density, Component)
@@ -86,10 +85,6 @@ function buildCss(): string {
     `${selector} {\n${[...extra, ...tokens.flatMap((t) => cssDecls(t, set.tokens.get(t.path)!.resolved))].map((l) => `  ${l}`).join('\n')}\n}`;
   const scheme = (theme: string) => [`color-scheme: ${theme === 'dark' ? 'dark' : 'light'};`];
   const durations = groups.none.filter((t) => t.type === 'duration');
-  const alias = (name: string, path: string) => {
-    if (!base.tokens.has(path)) throw new Error(`shadcn alias ${name} → unknown ${path}`);
-    return `${name}: var(${cssVar(path)});`;
-  };
   return [
     `/* ${HEADER} */`,
     block(':root', base, groups.none),
@@ -109,25 +104,6 @@ function buildCss(): string {
       block(`[data-density='${d}']`, setOf('light', d), groups.density),
     ),
     `@media (prefers-reduced-motion: reduce) {\n  :root {\n${durations.map((t) => `    ${cssVar(t.path)}: 0ms;`).join('\n')}\n  }\n}`,
-    `/* shadcn/ui variable aliases, so copied-in components follow the semantic tier. */\n:root {\n${[
-      alias('--background', 'color.bg.canvas'),
-      alias('--foreground', 'color.text.primary'),
-      alias('--card', 'color.bg.surface'),
-      alias('--card-foreground', 'color.text.primary'),
-      alias('--popover', 'color.bg.surface-raised'),
-      alias('--popover-foreground', 'color.text.primary'),
-      alias('--primary', 'color.bg.accent'),
-      alias('--primary-foreground', 'color.text.on-accent'),
-      alias('--muted-foreground', 'color.text.muted'),
-      alias('--destructive', 'color.status.danger'),
-      alias('--border', 'color.border.subtle'),
-      alias('--input', 'color.border.control'),
-      alias('--ring', 'color.focus.ring'),
-      alias('--radius', 'radius.panel'),
-      ...[1, 2, 3, 4, 5].map((i) => alias(`--chart-${i}`, `color.data.categorical.${i}`)),
-    ]
-      .map((l) => `  ${l}`)
-      .join('\n')}\n}`,
     '',
   ].join('\n\n');
 }

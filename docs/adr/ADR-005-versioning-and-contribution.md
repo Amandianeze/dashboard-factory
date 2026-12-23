@@ -58,3 +58,8 @@ self-approve.
   (same look, same API), otherwise a minor with the old path deprecated.
 - Phase 8 automates the checks this ADR describes (deprecation warnings, semver hints from the
   token and catalog diffs).
+
+## Note (2026-12-23)
+
+The shadcn registry was removed. See the 2026-12-23 amendment in
+[ADR-004](ADR-004-catalog-distribution.md) for what changes in this record.

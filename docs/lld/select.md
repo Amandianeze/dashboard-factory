@@ -11,7 +11,6 @@ source:
   - src/components/ui/select.tsx
   - src/dashboard/FilterBar.tsx
 package: '@factory/ui'
-registryItem: '@factory/select'
 figmaNode: null
 tokens:
   [

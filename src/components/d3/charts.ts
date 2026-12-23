@@ -69,4 +69,4 @@ export const d3Charts = {
 } satisfies Record<string, CatalogEntry>;
 
 export type D3ChartName = keyof typeof d3Charts;
-export const isD3ChartName = (name: string): name is D3ChartName => name in d3Charts;
+export const isD3ChartName = (name: string): name is D3ChartName => Object.hasOwn(d3Charts, name);

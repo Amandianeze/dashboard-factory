@@ -145,7 +145,7 @@ const panelKinds = (items: Item[]) =>
 
 /* ---------------------------------------------------------------- coverage */
 
-/** Published Storybook and registry (GitHub Pages, ADR-004). */
+/** Published Storybook (GitHub Pages). */
 export const SITE = 'https://amandianeze.github.io/dashboard-factory';
 
 const walk = (dir: string): string[] =>
@@ -164,20 +164,11 @@ export const storyId = (title: string) =>
 
 export interface Coverage {
   story: { file: string; title: string; url: string } | null;
-  registry: { name: string; url: string } | null;
 }
 
-/** Story file (src/stories/**\/<id>.stories.tsx) and registry entry per catalog item. */
+/** Story file (src/stories/**\/<id>.stories.tsx) per catalog item. */
 export function coverage(items: Item[]): Map<string, Coverage> {
   const stories = walk(join(ROOT, 'src/stories')).filter((f) => f.endsWith('.stories.tsx'));
-  const registryPath = join(ROOT, 'registry/registry.json');
-  const inRegistry = new Set<string>(
-    existsSync(registryPath)
-      ? (JSON.parse(readFileSync(registryPath, 'utf8')) as { items: { name: string }[] }).items.map(
-          (i) => i.name,
-        )
-      : [],
-  );
   return new Map(
     items.map((i) => {
       const file = stories.find((f) => f.endsWith(`/${i.id}.stories.tsx`));
@@ -197,16 +188,13 @@ export function coverage(items: Item[]): Map<string, Coverage> {
                   url: `${SITE}/?path=/docs/${storyId(title)}--docs`,
                 }
               : null,
-          registry: inRegistry.has(i.id)
-            ? { name: `@factory/${i.id}`, url: `${SITE}/r/${i.id}.json` }
-            : null,
         },
       ];
     }),
   );
 }
 
-/** Gate 5: every built item has an LLD (enforced by the schema), a story and a registry entry. */
+/** Gate 5: every built item has an LLD (enforced by the schema) and a story. */
 export function coverageErrors(items: Item[], cov: Map<string, Coverage>): string[] {
   return items
     .filter((i) => i.status === 'beta' || i.status === 'stable')
@@ -216,11 +204,6 @@ export function coverageErrors(items: Item[], cov: Map<string, Coverage>): strin
         ...(c.story
           ? []
           : [`docs/lld/${i.id}.md: built but has no story (src/stories/**/${i.id}.stories.tsx)`]),
-        ...(c.registry
-          ? []
-          : [
-              `docs/lld/${i.id}.md: built but not in registry/registry.json (pnpm run registry:build)`,
-            ]),
       ];
     });
 }
@@ -265,7 +248,7 @@ function buildTaxonomyBlock(items: Item[]): string {
   const count = (pred: (i: Item) => boolean) => all.filter(pred).length;
 
   out.push(
-    `**${all.length} items:** ${count((i) => i.status === 'stable')} stable, ${count((i) => i.status === 'beta')} beta (built with an LLD, a story and a registry entry; not yet used long enough to call stable), ${count((i) => i.status === 'proposed')} proposed (gaps), ${count((i) => i.status === 'deprecated')} deprecated.`,
+    `**${all.length} items:** ${count((i) => i.status === 'stable')} stable, ${count((i) => i.status === 'beta')} beta (built with an LLD and a story; not yet used long enough to call stable), ${count((i) => i.status === 'proposed')} proposed (gaps), ${count((i) => i.status === 'deprecated')} deprecated.`,
     '',
   );
 

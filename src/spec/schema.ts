@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { D3FormatString } from './d3Format';
+import { WholeNumber } from './wholeNumber';
 import { TablePanel as TablePanelFields } from '../../docs/lld/data-table.props';
 import { KpiComparison } from '../../docs/lld/kpi-value.props';
 import { KpiTrend } from '../../docs/lld/sparkline.props';
@@ -23,7 +24,7 @@ export const FieldType = z.enum(['quantitative', 'temporal', 'nominal', 'ordinal
 export type FieldType = z.infer<typeof FieldType>;
 
 const Fields = z
-  .record(FieldType)
+  .record(z.string(), FieldType)
   .refine((f) => Object.keys(f).length > 0, 'declare at least one field');
 
 const DatasetCommon = {
@@ -37,6 +38,7 @@ const DatasetCommon = {
    */
   semantics: z
     .record(
+      z.string(),
       z.union([
         z.string().min(1),
         z.object({ semanticType: z.string().min(1), unit: z.string().optional() }).passthrough(),
@@ -150,7 +152,7 @@ export const VegaLitePanel = z
     renderer: z.literal('vega-lite'),
     /** A Vega-Lite spec WITHOUT `data`, `width` or `height` — the runtime injects those. */
     spec: z
-      .record(z.unknown())
+      .record(z.string(), z.unknown())
       .refine((s) => !('data' in s), 'omit `data`; the runtime injects the panel dataset')
       .refine(
         (s) => !('width' in s) && !('height' in s),
@@ -166,7 +168,7 @@ export const D3Panel = z
     /** Name of a chart in src/components/d3/charts.ts. */
     component: z.string().min(1),
     /** Validated against that chart's propsSchema. */
-    props: z.record(z.unknown()).default({}),
+    props: z.record(z.string(), z.unknown()).default({}),
   })
   .strict();
 
@@ -187,11 +189,11 @@ export const PlotlyPanel = z
         mode: z.enum(['markers', 'lines', 'lines+markers']).optional(),
       })
       .strict(),
-    layout: z.record(z.unknown()).default({}),
+    layout: z.record(z.string(), z.unknown()).default({}),
   })
   .strict();
 
-const FlintEncoding = z.union([z.string().min(1), z.record(z.unknown())]);
+const FlintEncoding = z.union([z.string().min(1), z.record(z.string(), z.unknown())]);
 
 export const FlintPanel = z
   .object({
@@ -207,10 +209,10 @@ export const FlintPanel = z
         chartType: z.string().min(1),
         /** Channel → field name, or { field, aggregate, sortOrder, … }. Arrays fold measures. */
         encodings: z
-          .record(z.union([FlintEncoding, z.array(FlintEncoding).min(1)]))
+          .record(z.string(), z.union([FlintEncoding, z.array(FlintEncoding).min(1)]))
           .refine((e) => Object.keys(e).length > 0, 'declare at least one encoding'),
         /** Template-specific options (see getChartOptions in flint-chart). */
-        chartProperties: z.record(z.unknown()).optional(),
+        chartProperties: z.record(z.string(), z.unknown()).optional(),
       })
       .strict(),
   })
@@ -236,14 +238,14 @@ export const LayoutCell = z
   .object({
     panel: Id,
     /** Columns out of 12. */
-    span: z.number().int().min(1).max(12),
+    span: WholeNumber().min(1).max(12),
   })
   .strict();
 
 export const LayoutRow = z
   .object({
     /** Row height in px on desktop. */
-    height: z.number().int().min(80).max(900).default(320),
+    height: WholeNumber().min(80).max(900).default(320),
     cells: z.array(LayoutCell).min(1),
   })
   .strict()
@@ -257,11 +259,11 @@ const DashboardObject = z
     id: Id,
     title: z.string().min(1),
     description: z.string().optional(),
-    datasets: z.record(DatasetSpec),
+    datasets: z.record(z.string(), DatasetSpec),
     filters: z.array(FilterSpec).default([]),
     interactions: z.array(InteractionSpec).default([]),
     layout: z.object({ rows: z.array(LayoutRow).min(1) }).strict(),
-    panels: z.record(PanelSpec),
+    panels: z.record(z.string(), PanelSpec),
   })
   .strict();
 
@@ -299,6 +301,12 @@ export function flintFieldRefs(encodings: Record<string, unknown>): string[] {
   return [...new Set(Object.values(encodings).flatMap(refs))];
 }
 
+/** A spec-supplied name looked up among own keys only, so "constructor" is not a dataset. */
+const own = <T>(record: Record<string, T>, key: string): T | undefined =>
+  Object.hasOwn(record, key) ? record[key] : undefined;
+const ownField = (ds: { fields: Record<string, FieldType> } | undefined, field: string) =>
+  ds && own(ds.fields, field);
+
 function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
   const issue = (path: (string | number)[], message: string) =>
     ctx.addIssue({ code: z.ZodIssueCode.custom, path, message });
@@ -306,7 +314,7 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
   for (const [key, ds] of Object.entries(d.datasets)) {
     if (!ID_PATTERN.test(key)) issue(['datasets', key], `invalid dataset id "${key}"`);
     for (const f of Object.keys(ds.semantics ?? {}))
-      if (!(f in ds.fields))
+      if (!Object.hasOwn(ds.fields, f))
         issue(['datasets', key, 'semantics', f], `field "${f}" is not declared in "${key}".fields`);
   }
   for (const key of Object.keys(d.panels))
@@ -316,7 +324,7 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
   const placed = new Map<string, number>();
   d.layout.rows.forEach((row, r) =>
     row.cells.forEach((cell, c) => {
-      if (!d.panels[cell.panel])
+      if (!own(d.panels, cell.panel))
         issue(['layout', 'rows', r, 'cells', c, 'panel'], `unknown panel "${cell.panel}"`);
       placed.set(cell.panel, (placed.get(cell.panel) ?? 0) + 1);
     }),
@@ -335,12 +343,12 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
         ['panels', id, 'kind'],
         `kind "${p.kind}" renders with ${allowed.join(' | ')}, not "${p.renderer}"`,
       );
-    const ds = d.datasets[p.dataset];
+    const ds = own(d.datasets, p.dataset);
     if (!ds) {
       issue(['panels', id, 'dataset'], `unknown dataset "${p.dataset}"`);
       continue;
     }
-    const has = (f: string) => f in ds.fields;
+    const has = (f: string) => Object.hasOwn(ds.fields, f);
     const need = (path: (string | number)[], f: string | undefined) => {
       if (f !== undefined && !has(f))
         issue(['panels', id, ...path], `field "${f}" is not declared in dataset "${p.dataset}"`);
@@ -413,12 +421,12 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
   d.filters.forEach((f, i) => {
     if (filterIds.has(f.id)) issue(['filters', i, 'id'], `duplicate filter id "${f.id}"`);
     filterIds.add(f.id);
-    const ds = d.datasets[f.dataset];
+    const ds = own(d.datasets, f.dataset);
     if (!ds) return issue(['filters', i, 'dataset'], `unknown dataset "${f.dataset}"`);
-    if (!(f.field in ds.fields))
+    if (!Object.hasOwn(ds.fields, f.field))
       issue(['filters', i, 'field'], `field "${f.field}" is not declared in "${f.dataset}"`);
     f.appliesTo.forEach((pid, j) => {
-      const p = d.panels[pid];
+      const p = own(d.panels, pid);
       if (!p) issue(['filters', i, 'appliesTo', j], `unknown panel "${pid}"`);
       else if (p.dataset !== f.dataset)
         issue(
@@ -433,14 +441,14 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
     const at = (...path: (string | number)[]) => ['interactions', i, ...path];
     if (filterIds.has(x.id)) issue(at('id'), `duplicate filter or interaction id "${x.id}"`);
     filterIds.add(x.id);
-    const src = d.panels[x.source];
+    const src = own(d.panels, x.source);
     if (!src) return issue(at('source'), `unknown panel "${x.source}"`);
     if (src.renderer !== 'vega-lite')
       return issue(
         at('source'),
         `panel "${x.source}" (${src.renderer}) can't be an interaction source; use a vega-lite panel`,
       );
-    const fieldType = d.datasets[src.dataset]?.fields[x.field];
+    const fieldType = ownField(own(d.datasets, src.dataset), x.field);
     if (!fieldType) issue(at('field'), `field "${x.field}" is not declared in "${src.dataset}"`);
     else if (fieldType !== 'temporal' && fieldType !== 'quantitative')
       issue(at('field'), `interval field "${x.field}" must be temporal or quantitative`);
@@ -464,14 +472,14 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
       issue(at('field'), `"${x.field}" is not the x field of panel "${x.source}"`);
     else if (
       xEnc.timeUnit !== undefined &&
-      !(typeof xEnc.timeUnit === 'string' && xEnc.timeUnit in INTERVAL_TIME_UNITS)
+      !(typeof xEnc.timeUnit === 'string' && Object.hasOwn(INTERVAL_TIME_UNITS, xEnc.timeUnit))
     )
       issue(
         at('source'),
         `panel "${x.source}" x timeUnit ${JSON.stringify(xEnc.timeUnit)} can't be brushed; use ${Object.keys(INTERVAL_TIME_UNITS).join(', ')} or none`,
       );
     x.appliesTo.forEach((pid, j) => {
-      const p = d.panels[pid];
+      const p = own(d.panels, pid);
       if (!p) issue(at('appliesTo', j), `unknown panel "${pid}"`);
       else if (pid === x.source)
         issue(at('appliesTo', j), `panel "${pid}" is the source; a chart doesn't filter itself`);

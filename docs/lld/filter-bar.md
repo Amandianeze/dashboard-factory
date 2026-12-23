@@ -9,7 +9,6 @@ renderEngine: react
 composes: [filter-chip, select, skeleton]
 source: [src/dashboard/FilterBar.tsx]
 package: '@factory/panels'
-registryItem: '@factory/filter-bar'
 figmaNode: null
 tokens: [filter.gap, filter.label.text, filter.label.gap, space.grid.gap, chip.typography]
 newTokens: []

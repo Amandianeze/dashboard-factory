@@ -26,8 +26,9 @@ docker run --rm --ipc=host -v "$PWD":/work -v dashboard-factory-node-modules:/wo
 
 The image has no Inter, and without it Chromium falls back to a single-weight font: every text
 pixel changes and semibold titles render regular. Always install `fonts-inter` first, as CI does
-(`.github/workflows/ci.yml`). Add `-g <dashboard-id>` to run one dashboard (test titles are
-`<id> renders every panel`).
+(`.github/workflows/ci.yml`). Add `-g '(^| )<dashboard-id> renders every panel$'` to run one
+dashboard. `-g` is a regex over the full test title, so a bare `-g <dashboard-id>` also selects
+every dashboard whose id contains that id.
 
 The gate is exact (`maxDiffPixels: 0`, per-pixel `threshold: 0.05` in `playwright.config.ts`):
 rendering in the pinned container is deterministic, so any failing pixel is a real change.
@@ -47,7 +48,7 @@ rendering in the pinned container is deterministic, so any failing pixel is a re
 
 ```
 docker run … bash -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends fonts-inter && npm install -g pnpm@12.25.1 \
-  && pnpm install --frozen-lockfile && pnpm exec playwright test -g <dashboard-id> --update-snapshots"
+  && pnpm install --frozen-lockfile && pnpm exec playwright test -g '(^| )<dashboard-id> renders every panel$' --update-snapshots"
 ```
 
 Never `--update-snapshots` across all dashboards to turn a red run green. After updating, `git status`

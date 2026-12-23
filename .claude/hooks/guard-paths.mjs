@@ -17,7 +17,7 @@ const RULES = [
   ],
   [
     /-snapshots\//,
-    'Screenshot baselines change only via `pnpm run test:e2e --update-snapshots` after a reviewed visual change.',
+    'Screenshot baselines change only via the one-dashboard `--update-snapshots` command in the visual-baselines skill, after a reviewed visual change.',
   ],
   [
     /^src\/theme\/generated\//,
@@ -34,10 +34,6 @@ const RULES = [
   [
     /^(catalog\.json|src\/spec\/generated\/)/,
     'Generated from docs/lld/*.md front matter; edit the LLD then run `pnpm run catalog:build`.',
-  ],
-  [
-    /^(registry\/registry\.json|public\/r\/)/,
-    'Generated from the catalog; edit docs/lld then run `pnpm run registry:build`.',
   ],
   [/^\.env/, 'Never write secrets files.'],
 ];

@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import type { Row } from '../../src/data/transforms';
 import { D3FormatString } from '../../src/spec/d3Format';
+import { WholeNumber } from '../../src/spec/wholeNumber';
 import { BADGE_TONES } from './badge.props';
 
 export const TableColumn = z
@@ -20,7 +21,7 @@ export const TableColumn = z
      */
     conditional: z.enum(['sign']).optional(),
     /** Show values as Badges: value → tone. Unlisted values are neutral. */
-    badges: z.record(z.enum(BADGE_TONES)).optional(),
+    badges: z.record(z.string(), z.enum(BADGE_TONES)).optional(),
   })
   .strict();
 export type TableColumn = z.infer<typeof TableColumn>;
@@ -35,7 +36,7 @@ export const TablePanel = z
       .strict()
       .optional(),
     /** Rows shown before "Show all". */
-    limit: z.number().int().min(1).max(10_000).default(50),
+    limit: WholeNumber().min(1).max(10_000).default(50),
   })
   .strict();
 export type TablePanel = z.infer<typeof TablePanel>;

@@ -22,9 +22,8 @@ them, never the other way round (do not edit a spec to dodge work unless asked).
    token CSS variables / `useTheme().tokens` only (never raw colors/lengths).
 4. Register it in `src/components/d3/registry.tsx` (TypeScript errors until you do).
 5. Add or update its catalog LLD (`docs/lld/<id>.md` + `<id>.props.ts`), Storybook story
-   (`src/stories/.../<id>.stories.tsx`), and regenerate `catalog.json` + `@factory` registry via
-   `pnpm run catalog:build && pnpm run registry:build` (`catalog:build` fails without LLD + story +
-   registry entry).
+   (`src/stories/.../<id>.stories.tsx`), and regenerate `catalog.json` via
+   `pnpm run catalog:build` (it fails without an LLD and a story).
 6. Put any data shaping in a pure function and unit-test it in `tests/unit/` (including `chartData`).
 
 ## Changing renderers or the schema

@@ -42,6 +42,13 @@ export const vegaLiteConfig: Record<ThemeName, Config> = {
       gradientLength: 160,
     },
     title: { color: '#1d1d1b', font: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif' },
+    header: {
+      labelColor: '#6b6b66',
+      titleColor: '#6b6b66',
+      labelFontSize: 11,
+      titleFontSize: 11,
+      titleFontWeight: 500,
+    },
     range: {
       category: [
         '#2f5bea',
@@ -89,6 +96,8 @@ export const vegaLiteConfig: Record<ThemeName, Config> = {
         '#762710',
       ],
     },
+    mark: { color: '#2f5bea' },
+    text: { color: '#1d1d1b', fontSize: 11 },
     line: { strokeWidth: 2 },
     bar: { cornerRadiusEnd: 2 },
     point: { size: 28 },
@@ -125,6 +134,13 @@ export const vegaLiteConfig: Record<ThemeName, Config> = {
       gradientLength: 160,
     },
     title: { color: '#ededea', font: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif' },
+    header: {
+      labelColor: '#a3a39d',
+      titleColor: '#a3a39d',
+      labelFontSize: 11,
+      titleFontSize: 11,
+      titleFontWeight: 500,
+    },
     range: {
       category: [
         '#4c6cff',
@@ -172,6 +188,8 @@ export const vegaLiteConfig: Record<ThemeName, Config> = {
         '#f1ccbc',
       ],
     },
+    mark: { color: '#4c6cff' },
+    text: { color: '#ededea', fontSize: 11 },
     line: { strokeWidth: 2 },
     bar: { cornerRadiusEnd: 2 },
     point: { size: 28 },
@@ -208,6 +226,13 @@ export const vegaLiteConfig: Record<ThemeName, Config> = {
       gradientLength: 160,
     },
     title: { color: '#000000', font: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif' },
+    header: {
+      labelColor: '#474742',
+      titleColor: '#474742',
+      labelFontSize: 11,
+      titleFontSize: 11,
+      titleFontWeight: 500,
+    },
     range: {
       category: [
         '#2f5bea',
@@ -255,6 +280,8 @@ export const vegaLiteConfig: Record<ThemeName, Config> = {
         '#762710',
       ],
     },
+    mark: { color: '#2f5bea' },
+    text: { color: '#000000', fontSize: 11 },
     line: { strokeWidth: 2 },
     bar: { cornerRadiusEnd: 2 },
     point: { size: 28 },
