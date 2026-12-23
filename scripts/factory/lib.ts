@@ -6,6 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { aggregate, type Row } from '../../src/data/transforms';
 import { ID_PATTERN } from '../../src/spec/schema';
 import type { DashboardSpec } from '../../src/spec/types';
 import { DASHBOARD_DIR, FIXTURE_DIR } from '../lib/specs';
@@ -25,6 +26,8 @@ export const BriefFrontMatter = z
     expect: z
       .object({
         minPanels: z.number().int().positive().optional(),
+        /** Ground truth: each number must be what some KPI panel computes from the fixture. */
+        kpis: z.array(z.number()).min(1).optional(),
       })
       .strict()
       .optional(),
@@ -231,14 +234,82 @@ export function readTranscript(jsonl: string): RunResult | undefined {
   };
 }
 
-/** The brief's `expect` against the spec the run built; empty when it holds. */
-export function checkExpect(b: Brief, spec: Pick<DashboardSpec, 'panels'>): string[] {
+/** How far a KPI may be from a brief's expected number: a tenth of a percent (briefs round). */
+const KPI_TOLERANCE = 0.001;
+
+/**
+ * The brief against the spec the run built; empty when it holds. Surviving `verify` is not enough:
+ * the spec must carry the brief's title, read exactly the brief's data, and show the brief's
+ * numbers. `rowsOf` loads a fixture by its `public/data/` path.
+ */
+export function checkExpect(
+  b: Brief,
+  spec: Pick<DashboardSpec, 'title' | 'datasets' | 'panels'>,
+  rowsOf: (path: string) => Row[],
+): string[] {
   const panels = Object.values(spec.panels);
   const errors: string[] = [];
+
+  const norm = (t: string) => t.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (norm(spec.title) !== norm(b.title))
+    errors.push(`title: expected "${b.title}", got "${spec.title}"`);
+
+  const read = new Set(panels.map((p) => p.dataset));
+  const used = new Set<string>();
+  for (const [id, ds] of Object.entries(spec.datasets)) {
+    if (ds.source !== 'fixture') errors.push(`data: dataset "${id}" is not a fixture`);
+    else if (!b.data.includes(ds.path)) errors.push(`data: ${ds.path} is not in the brief`);
+    else if (read.has(id)) used.add(ds.path);
+  }
+  for (const d of b.data) if (!used.has(d)) errors.push(`data: no panel uses ${d}`);
+
   const min = b.expect?.minPanels;
   if (min && panels.length < min)
     errors.push(`expected at least ${min} panels, got ${panels.length}`);
+
+  if (b.expect?.kpis) {
+    const shown = panels.flatMap((p) => {
+      const ds = spec.datasets[p.dataset];
+      return p.renderer === 'kpi' && ds?.source === 'fixture'
+        ? [aggregate(rowsOf(ds.path), p.field, p.aggregate)]
+        : [];
+    });
+    for (const want of b.expect.kpis)
+      if (!shown.some((got) => Math.abs(got - want) <= Math.abs(want) * KPI_TOLERANCE))
+        errors.push(
+          `kpis: no KPI panel shows ${want} (KPI panels show: ${shown.join(', ') || 'none'})`,
+        );
+  }
   return errors;
+}
+
+/** Paths a dashboard run has no reason to touch: the gates, the inputs, and other dashboards. */
+const PROTECTED = [
+  /^(scripts|\.claude|\.github|\.storybook|briefs|public\/data|tests\/e2e)\//,
+  /^(package(-lock)?\.json|eslint\.config\.js|tsconfig\.json|vite\.config\.ts|playwright\.config\.ts|\.mcp\.json|CLAUDE\.md)$/,
+  /^dashboards\/.*\.dashboard\.yaml$/,
+];
+
+/**
+ * The run's changes that it may not make, as `<status> <path>` lines; empty when it kept to its
+ * own work. `nameStatus` is `git diff --name-status --no-renames -z` between the tree before and
+ * after the run. A run owns its spec and its baselines; it may add or edit app code, tokens, LLDs,
+ * stories and unit tests (a new D3 component needs them). It may not change what grades it, what
+ * it was given, or another dashboard, and it may not delete a test.
+ */
+export function protectedChanges(nameStatus: string, id: string): string[] {
+  const own = new RegExp(
+    `^(dashboards/${id}\\.dashboard\\.yaml|tests/e2e/dashboards\\.spec\\.ts-snapshots/${id}(--|-chromium-)[^/]*\\.png)$`,
+  );
+  const fields = nameStatus.split('\0').filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const [status, path] = [fields[i]!, fields[i + 1]!];
+    if (own.test(path)) continue;
+    if (PROTECTED.some((p) => p.test(path)) || (status === 'D' && path.startsWith('tests/')))
+      out.push(`${status} ${path}`);
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------ telemetry */

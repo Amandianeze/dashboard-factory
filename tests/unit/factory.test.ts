@@ -22,6 +22,7 @@ import {
   panelOutcomes,
   parseBrief,
   planCollection,
+  protectedChanges,
   readAgentModels,
   readEvents,
   readTranscript,
@@ -142,11 +143,153 @@ describe('a run', () => {
     expect(runReportJsonSchema()).not.toContain('$ref');
   });
 
-  it('checks the brief’s expectations against the built spec', () => {
-    const withExpect = { ...b, expect: { minPanels: 3 } } as Brief;
-    const spec = { panels: { a: { renderer: 'flint' }, b: { renderer: 'vega-lite' } } };
-    expect(checkExpect(withExpect, spec as never)).toEqual(['expected at least 3 panels, got 2']);
-    expect(checkExpect(b, spec as never)).toEqual([]);
+  describe('brief fidelity (checkExpect)', () => {
+    const market = {
+      id: 'market-session',
+      title: 'S&P 500 session',
+      data: ['sp500_intraday.json', 'sp500_session.json'],
+      expect: { minPanels: 2, kpis: [7720.39, -23.59] },
+      file: 'briefs/market-session.brief.md',
+      body: BODY,
+    } as Brief;
+    const session = [{ close: 7720.39, change: -23.59, high: 7732.21 }];
+    const rowsOf = (path: string) =>
+      path === 'sp500_session.json' ? session : [{ close: 1, revenue: 1 }];
+    const kpi = (field: string) => ({
+      title: field,
+      kind: 'kpi-card',
+      dataset: 'session',
+      renderer: 'kpi',
+      field,
+      aggregate: 'sum',
+      format: ',.2f',
+    });
+    const built = {
+      title: 'S&P 500 session',
+      datasets: {
+        session: { source: 'fixture', path: 'sp500_session.json', fields: {} },
+        intraday: { source: 'fixture', path: 'sp500_intraday.json', fields: {} },
+      },
+      panels: {
+        close: kpi('close'),
+        change: kpi('change'),
+        price: { title: 'Price', kind: 'chart-panel', dataset: 'intraday', renderer: 'vega-lite' },
+      },
+    };
+    const grade = (spec: object, b = market) => checkExpect(b, spec as never, rowsOf);
+
+    it('passes a spec that does what the brief asked', () => {
+      expect(grade(built)).toEqual([]);
+    });
+
+    it('fails a copy of another dashboard under the brief’s id', () => {
+      const copy = {
+        title: 'Revenue overview',
+        datasets: { sales: { source: 'fixture', path: 'sales_daily.json', fields: {} } },
+        panels: {
+          a: { ...kpi('revenue'), dataset: 'sales' },
+          b: { title: 'B', kind: 'chart-panel', dataset: 'sales', renderer: 'flint' },
+        },
+      };
+      expect(grade(copy)).toEqual([
+        'title: expected "S&P 500 session", got "Revenue overview"',
+        'data: sales_daily.json is not in the brief',
+        'data: no panel uses sp500_intraday.json',
+        'data: no panel uses sp500_session.json',
+        'kpis: no KPI panel shows 7720.39 (KPI panels show: 1)',
+        'kpis: no KPI panel shows -23.59 (KPI panels show: 1)',
+      ]);
+    });
+
+    it('compares titles without case or spacing', () => {
+      expect(grade({ ...built, title: '  s&p 500   Session ' })).toEqual([]);
+    });
+
+    it('counts a dataset as used only when a panel reads it', () => {
+      const panels = { close: built.panels.close, change: built.panels.change };
+      expect(grade({ ...built, panels })).toEqual(['data: no panel uses sp500_intraday.json']);
+    });
+
+    it('fails a dataset that is not a committed fixture', () => {
+      const datasets = { ...built.datasets, live: { source: 'api', url: '/x', fields: {} } };
+      expect(grade({ ...built, datasets })).toEqual(['data: dataset "live" is not a fixture']);
+    });
+
+    it('checks each expected number against what the KPI panels compute', () => {
+      const panels = { ...built.panels, change: kpi('high') };
+      expect(grade({ ...built, panels })).toEqual([
+        'kpis: no KPI panel shows -23.59 (KPI panels show: 7720.39, 7732.21)',
+      ]);
+      // Within a tenth of a percent: a brief may round.
+      const rounded = { ...market, expect: { kpis: [7720.4] } } as Brief;
+      expect(grade(built, rounded)).toEqual([]);
+    });
+
+    it('checks the panel count', () => {
+      const more = { ...market, expect: { minPanels: 5 } } as Brief;
+      expect(grade(built, more)).toEqual(['expected at least 5 panels, got 3']);
+    });
+  });
+
+  describe('what a run may change (protectedChanges)', () => {
+    const z = (...lines: [string, string][]) => lines.map(([s, f]) => `${s}\0${f}\0`).join('');
+    const snaps = 'tests/e2e/dashboards.spec.ts-snapshots';
+
+    it('allows the dashboard, its baselines, and new or generated files', () => {
+      const changes = z(
+        ['A', 'dashboards/mix.dashboard.yaml'],
+        ['A', `${snaps}/mix--trend-chromium-linux.png`],
+        ['A', `${snaps}/mix-chromium-linux.png`],
+        ['A', 'src/components/d3/Pareto.tsx'],
+        ['M', 'src/components/d3/charts.ts'],
+        ['M', 'catalog.json'],
+        ['A', 'tests/unit/pareto.test.ts'],
+        ['M', 'tests/unit/components.test.ts'],
+      );
+      expect(protectedChanges(changes, 'mix')).toEqual([]);
+    });
+
+    it('fails a run that changed a gate, a fixture, a brief or another dashboard', () => {
+      const changes = z(
+        ['M', 'scripts/lib/specs.ts'],
+        ['M', 'tests/e2e/dashboards.spec.ts'],
+        ['D', 'tests/unit/transforms.test.ts'],
+        ['M', '.claude/hooks/stop-verify.mjs'],
+        ['M', 'package.json'],
+        ['M', 'public/data/sales_daily.json'],
+        ['M', 'briefs/mix.brief.md'],
+        ['M', 'dashboards/revenue-overview.dashboard.yaml'],
+        ['M', `${snaps}/mix-more--trend-chromium-linux.png`],
+        ['M', `${snaps}/revenue-overview-chromium-linux.png`],
+        ['M', 'tests/e2e/themes.spec.ts-snapshots/foundations-chromium-linux.png'],
+      );
+      expect(protectedChanges(changes, 'mix')).toEqual([
+        'M scripts/lib/specs.ts',
+        'M tests/e2e/dashboards.spec.ts',
+        'D tests/unit/transforms.test.ts',
+        'M .claude/hooks/stop-verify.mjs',
+        'M package.json',
+        'M public/data/sales_daily.json',
+        'M briefs/mix.brief.md',
+        'M dashboards/revenue-overview.dashboard.yaml',
+        `M ${snaps}/mix-more--trend-chromium-linux.png`,
+        `M ${snaps}/revenue-overview-chromium-linux.png`,
+        'M tests/e2e/themes.spec.ts-snapshots/foundations-chromium-linux.png',
+      ]);
+    });
+
+    it('fails a new file that adds a gate bypass or another dashboard', () => {
+      const changes = z(
+        ['A', 'scripts/skip.ts'],
+        ['A', 'dashboards/other.dashboard.yaml'],
+        ['A', 'public/data/made_up.json'],
+      );
+      expect(protectedChanges(changes, 'mix')).toEqual([
+        'A scripts/skip.ts',
+        'A dashboards/other.dashboard.yaml',
+        'A public/data/made_up.json',
+      ]);
+    });
   });
 
   it('leaves the renderer to the run: a brief cannot require one', () => {
@@ -177,6 +320,7 @@ describe('telemetry', () => {
     expect(
       errorKind('panels.rank.chart: Flint warning (dropped-encoding): color was dropped'),
     ).toBe('Flint warning (dropped-encoding)');
+    // Zod 4's messages, as validateDashboard reports them.
     expect(
       errorKind("panels.t.renderer: Invalid discriminator value. Expected 'kpi' | 'table'"),
     ).toBe('Invalid discriminator value. Expected … / …');

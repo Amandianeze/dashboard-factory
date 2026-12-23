@@ -19,6 +19,71 @@ export const COMPILE_SKIPPED =
 /** A typical half-width layout cell; Flint's layout warnings depend on the size it is given. */
 const FLINT_CHECK_SIZE = { width: 560, height: 300 };
 
+/** DESIGN.md › Do's and Don'ts: "Don't use pie or donut charts with more than 5 slices". */
+const MAX_PIE_SLICES = 5;
+const DONTS = "(DESIGN.md › Do's and Don'ts)";
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * The DESIGN.md Don'ts a Vega-Lite spec can be checked for, anywhere in its view tree: dual
+ * y-axes, and a pie or donut (an arc with theta, coloured by a field) with too many slices.
+ */
+function vegaLiteDonts(spec: unknown, rows: Row[]): string[] {
+  if (Array.isArray(spec)) return spec.flatMap((v) => vegaLiteDonts(v, rows));
+  if (!isRecord(spec)) return [];
+  const out: string[] = [];
+  const resolve = spec.resolve;
+  if (isRecord(resolve) && isRecord(resolve.scale) && resolve.scale.y === 'independent')
+    out.push(
+      `dual y-axes (resolve.scale.y: independent) need an ADR; use two panels or index both series ${DONTS}`,
+    );
+  const mark = isRecord(spec.mark) ? spec.mark.type : spec.mark;
+  const encoding = spec.encoding;
+  if (mark === 'arc' && isRecord(encoding) && encoding.theta && isRecord(encoding.color)) {
+    const field = encoding.color.field;
+    const slices = typeof field === 'string' ? new Set(rows.map((r) => r[field])).size : 0;
+    if (slices > MAX_PIE_SLICES)
+      out.push(
+        `pie or donut with ${slices} slices ("${String(field)}"); use a sorted bar above ${MAX_PIE_SLICES} ${DONTS}`,
+      );
+  }
+  for (const key of ['layer', 'concat', 'hconcat', 'vconcat', 'spec'])
+    out.push(...vegaLiteDonts(spec[key], rows));
+  return out;
+}
+
+/**
+ * The DESIGN.md Don'ts a spec can be checked for, as `panels.<id>…` lines: dual y-axes, and a pie
+ * or donut with more than 5 slices. `rowsOf` loads a fixture by its `public/data/` path.
+ *
+ * Factory grading applies this to what a run authored. It is not part of `checkSpecFile`: the
+ * Power BI importer maps a combo chart to two axes and a donut to an arc on purpose, and reports
+ * them as approximated (docs/powerbi-importer/lld.md), so an imported dashboard may hold both.
+ */
+export function designDonts(
+  spec: Pick<DashboardSpec, 'datasets' | 'panels'>,
+  rowsOf: (path: string) => Row[],
+): string[] {
+  const out: string[] = [];
+  for (const [id, panel] of Object.entries(spec.panels)) {
+    const ds = spec.datasets[panel.dataset];
+    const rows = ds?.source === 'fixture' ? rowsOf(ds.path) : [];
+    if (panel.renderer === 'vega-lite')
+      for (const dont of vegaLiteDonts(panel.spec, rows)) out.push(`panels.${id}.spec: ${dont}`);
+    if (panel.renderer === 'flint' && /^(Pie|Donut) Chart$/.test(panel.chart.chartType)) {
+      const color = panel.chart.encodings.color;
+      const field = isRecord(color) ? color.field : color;
+      const slices = typeof field === 'string' ? new Set(rows.map((r) => r[field])).size : 0;
+      if (slices > MAX_PIE_SLICES)
+        out.push(
+          `panels.${id}.chart: pie or donut with ${slices} slices ("${field as string}"); use a sorted bar above ${MAX_PIE_SLICES} ${DONTS}`,
+        );
+    }
+  }
+  return out;
+}
+
 export const listSpecFiles = () =>
   readdirSync(DASHBOARD_DIR)
     .filter((f) => f.endsWith('.dashboard.yaml'))

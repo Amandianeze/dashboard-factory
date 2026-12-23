@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { checkSpecFile, listSpecFiles, loadFixture } from '../../scripts/lib/specs';
+import { checkSpecFile, designDonts, listSpecFiles, loadFixture } from '../../scripts/lib/specs';
 import type { Row } from '../../src/data/transforms';
 import { validateDashboard } from '../../src/spec/validate';
 
@@ -169,6 +169,48 @@ describe('names that are also Object.prototype properties', () => {
     )!;
     panel.component = 'constructor';
     expect(errorsFor(d3).join('\n')).toMatch(/unknown D3 chart "constructor"/);
+  });
+});
+
+describe("DESIGN.md Don'ts that factory grading enforces (designDonts)", () => {
+  const sales = loadFixture('sales_daily.json') as Row[];
+  /** The example with its `trend` panel's Vega-Lite spec replaced. */
+  const errorsWithTrend = (spec: Record<string, unknown>) => {
+    const s = example();
+    s.panels.trend.spec = spec;
+    s.interactions = [];
+    const r = validateDashboard(s);
+    if (!r.ok) throw new Error(r.errors.join('\n'));
+    return designDonts(r.spec, () => sales);
+  };
+  const y = (field: string) => ({ field, aggregate: 'sum', type: 'quantitative' });
+  const pie = (slices: string) => ({
+    mark: { type: 'arc', innerRadius: 40 },
+    encoding: { theta: y('revenue'), color: { field: slices, type: 'nominal' } },
+  });
+
+  it('refuses dual y-axes', () => {
+    const x = { field: 'date', type: 'temporal' };
+    const dual = {
+      layer: [
+        { mark: 'bar', encoding: { x, y: y('revenue') } },
+        { mark: 'line', encoding: { x, y: y('orders') } },
+      ],
+      resolve: { scale: { y: 'independent' } },
+    };
+    expect(errorsWithTrend(dual)).toEqual([
+      "panels.trend.spec: dual y-axes (resolve.scale.y: independent) need an ADR; use two panels or index both series (DESIGN.md › Do's and Don'ts)",
+    ]);
+    // The same layers on one shared axis are fine.
+    expect(errorsWithTrend({ layer: dual.layer })).toEqual([]);
+  });
+
+  it('refuses a pie or donut with more than 5 slices', () => {
+    // The fixture has 4 regions and 119 days.
+    expect(errorsWithTrend(pie('region'))).toEqual([]);
+    expect(errorsWithTrend(pie('date'))).toEqual([
+      'panels.trend.spec: pie or donut with 119 slices ("date"); use a sorted bar above 5 (DESIGN.md › Do\'s and Don\'ts)',
+    ]);
   });
 });
 

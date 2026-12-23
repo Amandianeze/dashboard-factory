@@ -5,7 +5,7 @@ import { View, parse as parseVega } from 'vega';
 import { compile } from 'vega-lite';
 import { describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
-import { checkSpecFile, listSpecFiles, loadFixture } from '../../scripts/lib/specs';
+import { checkSpecFile, designDonts, listSpecFiles, loadFixture } from '../../scripts/lib/specs';
 import type { Row } from '../../src/data/transforms';
 import {
   canFitHeight,
@@ -259,5 +259,23 @@ describe('flint spec validation', () => {
     const s = example();
     s.panels.heatmap.chart.chartType = 'Sankey';
     expect(checkModified(s)).toMatch(/panels.heatmap.chart: Flint error/);
+  });
+
+  it('refuses a Flint pie or donut with more than 5 slices', () => {
+    const pie = (slices: string) => {
+      const s = example();
+      s.panels.heatmap.chart = {
+        chartType: 'Donut Chart',
+        encodings: { size: 'revenue', color: slices },
+      };
+      const r = validateDashboard(s);
+      if (!r.ok) throw new Error(r.errors.join('\n'));
+      return designDonts(r.spec, () => rows);
+    };
+    // 119 days in the fixture; 4 regions.
+    expect(pie('date')).toEqual([
+      'panels.heatmap.chart: pie or donut with 119 slices ("date"); use a sorted bar above 5 (DESIGN.md › Do\'s and Don\'ts)',
+    ]);
+    expect(pie('region')).toEqual([]);
   });
 });
