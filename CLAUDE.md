@@ -8,31 +8,32 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 
 ## Commands
 
-| Command                                     | What it does                                                                                |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `pnpm run dev`                              | Vite dev server (index lists every dashboard; `#/d/<id>` opens one)                         |
-| `pnpm run verify`                           | typecheck, lint, no-raw-values, tokens, specs, unit tests ("done")                          |
-| `pnpm run spec:validate [file]`             | Schema, cross-refs, catalog props, every fixture row, VL + Flint checks                     |
-| `pnpm run test:e2e`                         | Builds, renders every dashboard in Chromium, per-panel screenshots                          |
-| `pnpm run new:dashboard <id> "<Title>"`     | Scaffold a new spec (always use this; never start from a blank)                             |
-| `pnpm run import:powerbi <pbip>`            | Convert a Power BI `.pbip` (PBIR v2 + TMDL) page into a spec + import report                |
-| `pnpm run factory:run <brief>`              | Headless `/new-dashboard` run of `briefs/<id>.brief.md`, graded; evidence → `factory-runs/` |
-| `pnpm run factory:check` / `factory:report` | Validate briefs (in `verify`) / per-brief cost and per-renderer tables from runs            |
-| `pnpm run factory:collect`                  | Download past `factory.yml` dispatches' evidence to `factory-runs/collected/` (`gh`)        |
-| `pnpm run spec:schema`                      | Regenerate `dashboards/dashboard.schema.json` after schema changes                          |
-| `pnpm run catalog:build [--check]`          | LLD front matter → `catalog.json`, panel `kind` enum, taxonomy tables                       |
-| `pnpm run lld:check`                        | LLD front matter (tokens, files, ADRs) and template sections, all items                     |
-| `pnpm run storybook` / `storybook:build`    | Storybook 10 on :6006 (MCP at `/mcp`) / static build in `storybook-static/`                 |
-| `pnpm run test:stories`                     | Every story as a browser test: renders, play function, axe (in `verify`)                    |
-| `pnpm run data:fixtures`                    | Regenerate deterministic fixture data in `public/data/`                                     |
-| `pnpm run data:profile [spec\|json]`        | Check every fixture row against declared/inferred types, distincts, partial periods         |
-| `pnpm run panel:render <dash> [panels]`     | Render panels in Chromium (`--all`, `--theme`, `--viewport`, `--range`, `--brush`)          |
-| `pnpm run tokens:build [--check]`           | DTCG `tokens/` → `src/theme/generated/` (CSS vars, themes, engines)                         |
-| `pnpm run tokens:validate`                  | Contrast, CVD separability, ramps, references; writes contrast matrix                       |
-| `pnpm run lint:no-raw-values`               | Fail on colours/lengths outside `src/theme/` (`raw-ok:` to justify)                         |
-| `pnpm run design:build` / `design:check`    | DESIGN.md front matter from tokens / fresh + DTCG round-trip                                |
-| `pnpm run design:lint` / `design:diff`      | @google/design.md lint + section order / regressions vs `master`                            |
-| `pnpm run design:taste "Do …"`              | Add a reviewed rule to Do's and Don'ts on a taste/* branch, for a PR                        |
+| Command                                     | What it does                                                                                   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `pnpm run dev`                              | Vite dev server (index lists every dashboard; `#/d/<id>` opens one)                            |
+| `pnpm run verify`                           | typecheck, lint, no-raw-values, tokens, specs, unit tests ("done")                             |
+| `pnpm run spec:validate [file]`             | Schema, cross-refs, catalog props, every fixture row, VL + Flint checks                        |
+| `pnpm run test:e2e`                         | Builds, renders every dashboard in Chromium, per-panel screenshots                             |
+| `pnpm run new:dashboard <id> "<Title>"`     | Scaffold a new spec (always use this; never start from a blank)                                |
+| `pnpm run import:powerbi <pbip>`            | Convert a Power BI `.pbip` (PBIR v2 + TMDL) page into a spec + import report                   |
+| `pnpm run factory:run <brief>`              | Headless `/new-dashboard` run of `briefs/<id>.brief.md`, graded; evidence → `factory-runs/`    |
+| `pnpm run factory:check` / `factory:report` | Validate briefs (in `verify`) / per-brief cost and per-renderer tables from runs               |
+| `pnpm run factory:collect`                  | Download past `factory.yml` dispatches' evidence to `factory-runs/collected/` (`gh`)           |
+| `pnpm run eval [spec\|run-dir]`             | Rubric grader (`docs/factory/eval.md`): golden cases in `evals/` (in `verify`), or grade specs |
+| `pnpm run spec:schema`                      | Regenerate `dashboards/dashboard.schema.json` after schema changes                             |
+| `pnpm run catalog:build [--check]`          | LLD front matter → `catalog.json`, panel `kind` enum, taxonomy tables                          |
+| `pnpm run lld:check`                        | LLD front matter (tokens, files, ADRs) and template sections, all items                        |
+| `pnpm run storybook` / `storybook:build`    | Storybook 10 on :6006 (MCP at `/mcp`) / static build in `storybook-static/`                    |
+| `pnpm run test:stories`                     | Every story as a browser test: renders, play function, axe (in `verify`)                       |
+| `pnpm run data:fixtures`                    | Regenerate deterministic fixture data in `public/data/`                                        |
+| `pnpm run data:profile [spec\|json]`        | Check every fixture row against declared/inferred types, distincts, partial periods            |
+| `pnpm run panel:render <dash> [panels]`     | Render panels in Chromium (`--all`, `--theme`, `--viewport`, `--range`, `--brush`)             |
+| `pnpm run tokens:build [--check]`           | DTCG `tokens/` → `src/theme/generated/` (CSS vars, themes, engines)                            |
+| `pnpm run tokens:validate`                  | Contrast, CVD separability, ramps, references; writes contrast matrix                          |
+| `pnpm run lint:no-raw-values`               | Fail on colours/lengths outside `src/theme/` (`raw-ok:` to justify)                            |
+| `pnpm run design:build` / `design:check`    | DESIGN.md front matter from tokens / fresh + DTCG round-trip                                   |
+| `pnpm run design:lint` / `design:diff`      | @google/design.md lint + section order / regressions vs `master`                               |
+| `pnpm run design:taste "Do …"`              | Add a reviewed rule to Do's and Don'ts on a taste/* branch, for a PR                           |
 
 ## Architecture
 

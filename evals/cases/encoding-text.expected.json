@@ -1,0 +1,9 @@
+{
+  "findings": [
+    "encoding.max-series@series",
+    "encoding.utc-time@local_time",
+    "text.tooltip-format@tip",
+    "text.title-specific@generic",
+    "tokens.no-config@themed"
+  ]
+}

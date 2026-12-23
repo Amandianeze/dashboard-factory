@@ -1,0 +1,333 @@
+# yaml-language-server: $schema=../../dashboards/dashboard.schema.json
+# Real agent output: factory run product-mix-2026-12-07T01-55-00-435Z (factory-runs/ is not committed).
+version: 1
+id: product-mix
+title: Product mix
+description: >-
+  How the product mix is shifting: monthly revenue share, rank and each product's part in the change
+  in revenue, compared across whole calendar months.
+
+# Design notes (for maintainers, not shown to readers):
+# - The fixture runs Sun 2026-04-05 to Sat 2026-08-01, so April is partial and August is a single
+#   Saturday. Monthly comparisons use whole months only (days seen == days in month); otherwise a
+#   one-day "month" dominates. Brushed ranges snap to weeks, which straddle months, so the same rule
+#   applies after brushing; panels show a message when the range holds too few whole months.
+# - share, rank and contribution are Vega-Lite, not Flint Slope/Bump/Waterfall: Flint cannot bucket
+#   daily rows into months or pick the first/last month inside a brushed range.
+
+datasets:
+  sales:
+    source: fixture
+    path: sales_daily.json
+    description: One row per day × region × product.
+    fields:
+      date: temporal
+      region: nominal
+      product: nominal
+      orders: quantitative
+      revenue: quantitative
+    semantics:
+      date: Date
+      region: Region
+      product: Category
+      orders: Count
+      revenue: { semanticType: Amount, unit: USD }
+
+filters: []
+
+interactions:
+  - id: weeks
+    label: Weeks
+    type: interval
+    source: weekly_revenue
+    field: date
+    appliesTo: [share, rank, contribution]
+
+layout:
+  rows:
+    - height: 260
+      cells:
+        - { panel: weekly_revenue, span: 12 }
+    - height: 340
+      cells:
+        - { panel: share, span: 7 }
+        - { panel: rank, span: 5 }
+    - height: 280
+      cells:
+        - { panel: contribution, span: 12 }
+
+panels:
+  weekly_revenue:
+    title: Weekly revenue by product
+    description: Drag across weeks to show only those weeks in the other panels.
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark:
+        type: line
+      encoding:
+        x:
+          field: date
+          timeUnit: utcyearweek
+          type: temporal
+          title: null
+        y:
+          field: revenue
+          aggregate: sum
+          type: quantitative
+          title: null
+          axis:
+            format: '$~s'
+        color:
+          field: product
+          type: nominal
+          title: null
+        tooltip:
+          - field: date
+            timeUnit: utcyearweek
+            type: temporal
+            title: Week
+          - field: product
+            type: nominal
+          - field: revenue
+            aggregate: sum
+            type: quantitative
+            title: Revenue
+            format: '$,.0f'
+
+  share:
+    title: Share of revenue by product, by whole month
+    description: Each product's share of the month's revenue. Partial months are left out.
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      transform:
+        - { timeUnit: utcyearmonth, field: date, as: month }
+        - { calculate: 'time(datum.month)', as: month_t }
+        - joinaggregate:
+            - { op: distinct, field: date, as: days_seen }
+          groupby: [month_t]
+        - calculate: 'utcdate(utc(utcyear(datum.month_t), utcmonth(datum.month_t) + 1, 0))'
+          as: days_in_month
+        - calculate: 'datum.days_seen == datum.days_in_month ? datum.month_t : null'
+          as: whole_t
+        - joinaggregate:
+            - { op: min, field: whole_t, as: first_t }
+      layer:
+        - transform:
+            - filter: 'isValid(datum.whole_t)'
+            - aggregate:
+                - { op: sum, field: revenue, as: month_total }
+              groupby: [month_t, product]
+            - joinaggregate:
+                - { op: sum, field: month_total, as: all_products }
+              groupby: [month_t]
+            - { calculate: 'datum.month_total / datum.all_products', as: share }
+          mark: { type: line, point: true }
+          encoding:
+            x:
+              field: month_t
+              type: temporal
+              timeUnit: utcyearmonth
+              title: null
+              axis: { format: '%b %Y', tickCount: month }
+            y:
+              field: share
+              type: quantitative
+              title: null
+              scale: { zero: true }
+              axis: { format: '.0%' }
+            color:
+              field: product
+              type: nominal
+              title: null
+            tooltip:
+              - { field: month_t, type: temporal, timeUnit: utcyearmonth, title: Month }
+              - { field: product, type: nominal }
+              - { field: share, type: quantitative, title: Share, format: '.1%' }
+              - { field: month_total, type: quantitative, title: Revenue, format: '$,.0f' }
+        - transform:
+            - filter: '!isValid(datum.first_t)'
+            - aggregate:
+                - { op: count, as: n }
+          mark:
+            type: text
+            x: { expr: 'width / 2' }
+            y: { expr: 'height / 2' }
+            align: center
+          encoding:
+            text: { value: Select a range that covers at least one whole month }
+
+  rank:
+    title: Rank by revenue, first vs last whole month
+    description: Products ranked by revenue in the first and last whole month of the range.
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      transform:
+        - { timeUnit: utcyearmonth, field: date, as: month }
+        - { calculate: 'time(datum.month)', as: month_t }
+        - joinaggregate:
+            - { op: distinct, field: date, as: days_seen }
+          groupby: [month_t]
+        - calculate: 'utcdate(utc(utcyear(datum.month_t), utcmonth(datum.month_t) + 1, 0))'
+          as: days_in_month
+        - calculate: 'datum.days_seen == datum.days_in_month ? datum.month_t : null'
+          as: whole_t
+        - joinaggregate:
+            - { op: min, field: whole_t, as: first_t }
+            - { op: max, field: whole_t, as: last_t }
+      layer:
+        - transform:
+            - filter: 'datum.first_t < datum.last_t && (datum.month_t == datum.first_t || datum.month_t == datum.last_t)'
+            - aggregate:
+                - { op: sum, field: revenue, as: month_total }
+              groupby: [month_t, first_t, last_t, product]
+            - window:
+                - { op: rank, as: rank }
+              sort: [{ field: month_total, order: descending }]
+              groupby: [month_t]
+            - { calculate: "utcFormat(datum.month_t, '%b %Y')", as: month_label }
+          encoding:
+            x:
+              field: month_label
+              type: ordinal
+              title: null
+              sort: { field: month_t }
+              axis: { labelAngle: 0 }
+            y:
+              field: rank
+              type: quantitative
+              title: Rank
+              scale: { reverse: true, domain: [0.5, 4.5] }
+              axis: { tickMinStep: 1, format: d }
+            color:
+              field: product
+              type: nominal
+              legend: null
+          layer:
+            - mark: { type: line, point: true }
+              encoding:
+                tooltip:
+                  - { field: product, type: nominal }
+                  - { field: month_label, type: ordinal, title: Month }
+                  - { field: rank, type: quantitative, title: Rank }
+                  - { field: month_total, type: quantitative, title: Revenue, format: '$,.0f' }
+            - transform:
+                - filter: 'datum.month_t == datum.first_t'
+              mark: { type: text, dx: -8, align: right }
+              encoding:
+                text: { field: product, type: nominal }
+            - transform:
+                - filter: 'datum.month_t == datum.last_t'
+              mark: { type: text, dx: 8, align: left }
+              encoding:
+                text: { field: product, type: nominal }
+        - transform:
+            - filter: '!(datum.first_t < datum.last_t)'
+            - aggregate:
+                - { op: count, as: n }
+          mark:
+            type: text
+            x: { expr: 'width / 2' }
+            y: { expr: 'height / 2' }
+            align: center
+          encoding:
+            text: { value: Select a range that covers two or more whole months }
+
+  contribution:
+    title: Change in average daily revenue by product, first vs last whole month
+    description: >-
+      Each bar is a product's average daily revenue in the last whole month minus the first. The
+      bars add up to the net change in total average daily revenue.
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      transform:
+        - { timeUnit: utcyearmonth, field: date, as: month }
+        - { calculate: 'time(datum.month)', as: month_t }
+        - joinaggregate:
+            - { op: distinct, field: date, as: days_seen }
+          groupby: [month_t]
+        - calculate: 'utcdate(utc(utcyear(datum.month_t), utcmonth(datum.month_t) + 1, 0))'
+          as: days_in_month
+        - calculate: 'datum.days_seen == datum.days_in_month ? datum.month_t : null'
+          as: whole_t
+        - joinaggregate:
+            - { op: min, field: whole_t, as: first_t }
+            - { op: max, field: whole_t, as: last_t }
+      layer:
+        - transform:
+            - filter: 'datum.first_t < datum.last_t && (datum.month_t == datum.first_t || datum.month_t == datum.last_t)'
+            - aggregate:
+                - { op: sum, field: revenue, as: month_total }
+              groupby: [month_t, first_t, last_t, days_in_month, product]
+            - calculate: '(datum.month_t == datum.last_t ? 1 : -1) * datum.month_total / datum.days_in_month'
+              as: signed
+            - aggregate:
+                - { op: sum, field: signed, as: change }
+              groupby: [first_t, last_t, product]
+            - window:
+                - { op: row_number, as: order }
+                - { op: sum, field: change, as: end }
+              sort: [{ field: change, order: descending }]
+            - joinaggregate:
+                - { op: sum, field: change, as: net }
+            - { calculate: 'datum.end - datum.change', as: start }
+            - fold: [change, net]
+              as: [kind, delta]
+            - filter: "datum.kind == 'change' || datum.order == 1"
+            - calculate: "datum.kind == 'net' ? 'Net change' : datum.product"
+              as: series
+            - calculate: "datum.kind == 'net' ? 0 : datum.start"
+              as: bar_start
+            - calculate: "datum.kind == 'net' ? datum.net : datum.end"
+              as: bar_end
+            - calculate: "datum.kind == 'net' ? 99 : datum.order"
+              as: sort_key
+            - calculate: "utcFormat(datum.first_t, '%b %Y') + ' → ' + utcFormat(datum.last_t, '%b %Y')"
+              as: months
+          mark: { type: bar }
+          encoding:
+            y:
+              field: series
+              type: nominal
+              title: null
+              sort: { field: sort_key, op: min }
+            x:
+              field: bar_start
+              type: quantitative
+              title: Change in average daily revenue
+              scale: { zero: true, nice: true }
+              axis: { format: '$~s' }
+            x2: { field: bar_end }
+            color:
+              field: series
+              type: nominal
+              legend: null
+            tooltip:
+              - { field: series, type: nominal, title: Product }
+              - { field: delta, type: quantitative, title: Change, format: '+$,.0f' }
+              - { field: months, type: nominal, title: Months }
+        - transform:
+            - filter: 'datum.first_t < datum.last_t'
+            - aggregate:
+                - { op: count, as: n }
+          mark: { type: rule }
+          encoding:
+            x: { datum: 0 }
+        - transform:
+            - filter: '!(datum.first_t < datum.last_t)'
+            - aggregate:
+                - { op: count, as: n }
+          mark:
+            type: text
+            x: { expr: 'width / 2' }
+            y: { expr: 'height / 2' }
+            align: center
+          encoding:
+            text: { value: Select a range that covers two or more whole months }

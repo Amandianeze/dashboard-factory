@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=../../dashboards/dashboard.schema.json
+# Golden case: each panel but `sorted` breaks one choice.* rule (docs/factory/eval.md §2).
+version: 1
+id: choice
+title: Choice rules
+datasets:
+  sales:
+    source: fixture
+    path: sales_daily.json
+    fields:
+      date: temporal
+      region: nominal
+      revenue: quantitative
+layout:
+  rows:
+    - cells:
+        - { panel: pie, span: 6 }
+        - { panel: dual, span: 6 }
+    - cells:
+        - { panel: zero, span: 4 }
+        - { panel: unsorted, span: 4 }
+        - { panel: sorted, span: 4 }
+panels:
+  pie:
+    title: Revenue share by region
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: arc
+      encoding:
+        theta: { field: revenue, aggregate: sum, type: quantitative }
+        color: { field: region, type: nominal }
+  dual:
+    title: Weekly revenue, total and average
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      encoding:
+        x: { field: date, timeUnit: utcyearweek, type: temporal }
+      layer:
+        - mark: line
+          encoding:
+            y: { field: revenue, aggregate: sum, type: quantitative }
+        - mark: line
+          encoding:
+            y: { field: revenue, aggregate: mean, type: quantitative }
+      resolve:
+        scale: { y: independent }
+  zero:
+    title: Revenue by region
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: bar
+      encoding:
+        x: { field: region, type: nominal, sort: -y }
+        y: { field: revenue, aggregate: sum, type: quantitative, scale: { zero: false } }
+  unsorted:
+    title: Revenue by region
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: bar
+      encoding:
+        x: { field: region, type: nominal }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+  sorted:
+    title: Revenue by region
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: bar
+      encoding:
+        x: { field: region, type: nominal, sort: -y }
+        y: { field: revenue, aggregate: sum, type: quantitative }
+        tooltip:
+          - { field: region, type: nominal }
+          - { field: revenue, aggregate: sum, type: quantitative, format: '$,.0f' }
