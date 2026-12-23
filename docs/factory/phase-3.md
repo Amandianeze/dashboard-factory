@@ -287,17 +287,14 @@ Security & determinism rules: the MCP server is strictly read-only, reads only c
 
 ### 4.5 Zod 4 upgrade readiness
 
-`package.json` currently pins `"zod": "^3.25.76"` and `"zod-to-json-schema": "^3.25.2"`. `scripts/export-schema.ts` uses `zodToJsonSchema(DashboardSpec, { name: 'DashboardSpec', $refStrategy: 'none' })` to emit `dashboards/dashboard.schema.json`.
+**Done (2026-12-23).** `package.json` pins `"zod": "^4.6.7"` and `zod-to-json-schema` is removed. `scripts/export-schema.ts` emits `dashboards/dashboard.schema.json` with `z.toJSONSchema(DashboardSpec, { target: 'draft-07', io: 'input' })`, and every `z.record` takes an explicit key schema.
 
-Before adding new Phase 3 unions (`FormatSpec`, `KpiCompareTo`, `SemanticMeasure`, extended `DatasetSpec`) to `src/spec/schema.ts`, prepare the schema layer for Zod 4 compatibility:
+For the new Phase 3 unions (`FormatSpec`, `KpiCompareTo`, `SemanticMeasure`, extended `DatasetSpec`) in `src/spec/schema.ts`:
 
-1. **Avoid Zod v3-only patterns in new schemas:**
-   - Prefer 2-arg `z.record(z.string(), valueSchema)` in new schemas and migrate existing 1-arg `z.record(valueSchema)` calls (`src/spec/schema.ts` lines 26, 39, 153, 169, 190, 210, 213, 260, and 264 currently use the 1-arg form; Zod 4 requires explicit key schemas).
-   - Prefer `z.discriminatedUnion` with `.strict()` objects over nested `.superRefine` transforms where JSON Schema needs clean `oneOf` / `anyOf` branches.
-   - Replace deprecated `z.ZodIssueCode.custom` in `crossReferences` (`src/spec/schema.ts` line 304) and `formatZod` (`src/spec/validate.ts` line 9) via a small helper module when migrating.
-2. **JSON Schema generation (`scripts/export-schema.ts`):**
-   - `zod-to-json-schema@3.25.2` targets Zod v3 internals; Zod 4 ships built-in `z.toJSONSchema()`.
-   - When upgrading `zod` to v4 (`zod/v4` or `zod@4.x`), swap `zodToJsonSchema` in `scripts/export-schema.ts` to `z.toJSONSchema(DashboardSpec, ...)` and diff `dashboards/dashboard.schema.json` to guarantee editor YAML autocomplete (`yaml-language-server`) and `npm run spec:schema -- --check` stay identical or strictly compatible.
+- Use two-argument `z.record(z.string(), valueSchema)`.
+- Prefer `z.discriminatedUnion` with `.strict()` objects over nested `.superRefine` transforms where JSON Schema needs clean `oneOf` / `anyOf` branches.
+- `z.ZodIssueCode.custom` is deprecated but still works in Zod 4. Replace it when `crossReferences` or `formatZod` next change.
+- After a schema change, run `npm run spec:schema` and confirm editor YAML autocomplete (`yaml-language-server`) still accepts the committed specs.
 
 ---
 

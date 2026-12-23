@@ -285,8 +285,8 @@ export function resolveAll(dir = TOKENS_DIR): ResolvedSet[] {
 export const FormatFile = z
   .object({
     $description: z.string().optional(),
-    number: z.record(z.string().min(1)),
-    date: z.record(z.string().min(1)),
+    number: z.record(z.string(), z.string().min(1)),
+    date: z.record(z.string(), z.string().min(1)),
   })
   .strict();
 export type Formats = Omit<z.infer<typeof FormatFile>, '$description'>;

@@ -11,5 +11,8 @@ export const D3FormatString = z.string().refine(
       return false;
     }
   },
-  (s) => ({ message: `invalid d3-format specifier "${s}" (quote it in YAML: '$,.0f')` }),
+  {
+    error: (iss) =>
+      `invalid d3-format specifier "${String(iss.input)}" (quote it in YAML: '$,.0f')`,
+  },
 );

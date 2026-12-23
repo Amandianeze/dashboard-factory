@@ -6,7 +6,6 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
-import { zodToJsonSchema } from 'zod-to-json-schema';
 import { ID_PATTERN } from '../../src/spec/schema';
 import type { DashboardSpec } from '../../src/spec/types';
 import { DASHBOARD_DIR, FIXTURE_DIR } from '../lib/specs';
@@ -124,7 +123,7 @@ export const RunReport = z
   .strict();
 export type RunReport = z.infer<typeof RunReport>;
 export const runReportJsonSchema = () =>
-  JSON.stringify(zodToJsonSchema(RunReport, { $refStrategy: 'none', target: 'jsonSchema7' }));
+  JSON.stringify(z.toJSONSchema(RunReport, { target: 'draft-07' }));
 
 export interface RunOptions {
   model: string;
@@ -354,6 +353,7 @@ export interface RendererStats {
 export const errorKind = (e: string) =>
   e
     .replace(/^[^:]*:\s*/, '')
+    .replace(/^Invalid input: /, 'Invalid input, ') // keep zod's expected and received types
     .replace(/"[^"]*"|'[^']*'/g, '…')
     .replace(/\s*\|\s*/g, ' / ') // zod's 'Expected a | b' would split a Markdown table cell
     .split(':')[0]!
