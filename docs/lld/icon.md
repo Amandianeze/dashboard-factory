@@ -7,7 +7,6 @@ biLevel: object
 status: beta
 renderEngine: react
 package: '@factory/ui'
-registryItem: '@factory/icon'
 figmaNode: null
 tokens:
   - icon.size.sm

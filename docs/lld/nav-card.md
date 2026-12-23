@@ -11,7 +11,6 @@ source:
   - src/components/ui/nav-card.tsx
   - src/styles.css
 package: '@factory/ui'
-registryItem: '@factory/nav-card'
 figmaNode: null
 tokens:
   - nav-card.bg

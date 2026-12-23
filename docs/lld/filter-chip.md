@@ -11,7 +11,6 @@ source:
   - src/components/panels/filter-chip.tsx
   - src/styles.css
 package: '@factory/panels'
-registryItem: '@factory/filter-chip'
 figmaNode: null
 tokens:
   - chip.bg

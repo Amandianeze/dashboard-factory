@@ -9,7 +9,6 @@ renderEngine: react
 composes: []
 source: [src/components/ui/formatted-value.tsx, src/renderers/KpiCard.tsx]
 package: '@factory/format'
-registryItem: '@factory/formatted-value'
 figmaNode: null
 tokens: [kpi.value.typography, kpi.value.text, color.text.primary, color.text.muted]
 newTokens: []

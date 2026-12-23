@@ -8,7 +8,6 @@ status: beta
 renderEngine: react
 composes: [label, input, icon]
 package: '@factory/ui'
-registryItem: '@factory/field'
 figmaNode: null
 tokens:
   - field.gap

@@ -1,6 +1,7 @@
 # ADR-004: Catalog distribution (registry, npm packages, or both)
 
-- **Status:** Accepted (Gate 4, 2026-11-21)
+- **Status:** Accepted (Gate 4, 2026-11-21); decision 1 reversed by the 2026-12-23 amendment
+  (shadcn registry removed)
 - **Deciders:** project owner, design-systems agent
 - **References:**
   [shadcn registry: namespaces](https://github.com/shadcn-ui/ui/blob/shadcn@4.21.0/apps/v4/content/docs/registry/namespace.mdx) ·
@@ -48,3 +49,30 @@ one app today.
 - **`registry:base` is not built.** The shadcn docs consulted don't show which config key pins
   Base UI. Until they do, consumers get Base UI only because it is shadcn's current default,
   which is the risk decision 1 named.
+
+## Amendment (2026-12-23): the shadcn registry is removed; packages when a second app arrives
+
+- **Status of decision 1:** reversed. The `@factory` shadcn registry, `registry/registry.json`,
+  `scripts/registry/`, `components.json`, the `registry:build` step in `verify`, the `shadcn`
+  dev dependency and the `shadcn` MCP server are deleted. Decisions 2 and 4 go with it. Decision 3
+  stands: `package` in each LLD is still the boundary for the future split.
+- **Why:**
+  1. No one consumes the registry. There is still one app.
+  2. The December 2026 review (finding 3) showed an install breaks the consumer: React moves to
+     `devDependencies`, version ranges are replaced by pins, and `panel-frame` ships 51 files with
+     the chart engines.
+  3. The components never used shadcn at runtime. They are Base UI + `cva` + Tailwind utilities
+     over token variables (ADR-003), so the registry was packaging only.
+  4. `catalog.json` and the Storybook MCP already tell agents what exists. A second catalog and a
+     second MCP server were duplicate surface.
+- **What replaces it:** nothing today. When a second app arrives (for example a Fabric App
+  scaffolded with Rayfin CLI, ADR-006), split into npm packages (`@factory/tokens`, `@factory/ui`,
+  `@factory/panels`) with React as a peer dependency, as its own ADR. Phase 7's `theme` pack will
+  install those packages instead of running `shadcn add`.
+- **Effects on other records:**
+  - ADR-001: `tokens.css` no longer emits the shadcn variable aliases (`--background`, `--primary`,
+    `--chart-1`, …). No component read them.
+  - ADR-003: Base UI and Lucide stand. "Under shadcn" no longer applies; components are owned code.
+  - ADR-005: a `stable` or `beta` item needs an LLD, a story and tests. The registry item
+    requirement is dropped, and the LLD front matter field `registryItem` is removed.
+  - Gate 5 coverage (`catalog:build`) checks the story only.

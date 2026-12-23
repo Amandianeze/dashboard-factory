@@ -12,7 +12,6 @@ source: [] # files that implement it; empty while proposed
 # panel: { renderers: [] } # organisms only: makes this a dashboard `kind`
 gap: { priority: P2, reason: Why it is needed, from a real screen or review. } # proposed only
 package: '@factory/ui' # @factory/ui | @factory/panels | @factory/format (ADR-004)
-registryItem: '@factory/example-item'
 figmaNode: null # Code Connect node, once a Figma file exists
 tokens: [color.text.primary] # existing semantic/component/density/motion tokens only
 newTokens: [example.bg] # tokens it needs that don't exist yet

@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { crossChecks, loadItems } from '../../scripts/catalog/build';
+import {
+  coverage,
+  coverageErrors,
+  crossChecks,
+  loadItems,
+  storyId,
+} from '../../scripts/catalog/build';
 import { CatalogItem, LLD_SECTIONS } from '../../scripts/catalog/schema';
 import { sectionErrors } from '../../scripts/lld/check';
 import { listSpecFiles } from '../../scripts/lib/specs';
@@ -35,7 +41,6 @@ const item = (over: Record<string, unknown>) =>
     status: 'beta',
     source: ['package.json'],
     ...LLD_FIELDS,
-    registryItem: `@factory/${String(over.id ?? 'thing')}`,
     ...over,
   });
 
@@ -138,7 +143,6 @@ describe('LLD rules (Phase 4)', () => {
     renderEngine: 'react',
     source: ['package.json'],
     package: '@factory/ui',
-    registryItem: '@factory/thing',
     figmaNode: null,
     tokens: ['color.text.primary'],
     props: './thing.props.ts',
@@ -168,8 +172,7 @@ describe('LLD rules (Phase 4)', () => {
     expect(issues(stub)).toMatch(/P3 stubs carry taxonomy fields only/);
   });
 
-  it('pins registryItem and props to the id', () => {
-    expect(issues(full({ registryItem: '@factory/other' }))).toMatch(/@factory\/thing/);
+  it('pins props to the id', () => {
     expect(issues(full({ props: './other.props.ts' }))).toMatch(/thing\.props\.ts/);
     expect(issues(full({ props: null }))).toMatch(/React item has a props interface/);
   });
@@ -208,5 +211,25 @@ describe('LLD rules (Phase 4)', () => {
     expect(sectionErrors(body(LLD_SECTIONS.slice(1))).join()).toMatch(
       /missing section "## Purpose"/,
     );
+  });
+});
+
+describe('catalog coverage (Gate 5)', () => {
+  it('derives Storybook ids from story titles', () => {
+    expect(storyId('Atoms/DeltaIndicator')).toBe('atoms-deltaindicator');
+    expect(storyId('Templates/DashboardTemplate')).toBe('templates-dashboardtemplate');
+  });
+
+  it('every built item has a story', () => {
+    const { items } = loadItems();
+    expect(coverageErrors(items, coverage(items))).toEqual([]);
+  });
+
+  it('reports a built item without a story', () => {
+    const { items } = loadItems();
+    const ghost = { ...items.find((i) => i.id === 'button')!, id: 'ghost-button' };
+    expect(coverageErrors([ghost], coverage([ghost]))).toEqual([
+      'docs/lld/ghost-button.md: built but has no story (src/stories/**/ghost-button.stories.tsx)',
+    ]);
   });
 });

@@ -10,7 +10,6 @@ composes: [panel-frame, formatted-value, kpi-value, sparkline]
 source: [src/renderers/KpiCard.tsx]
 panel: { renderers: [kpi] }
 package: '@factory/panels'
-registryItem: '@factory/kpi-card'
 figmaNode: null
 tokens: [kpi.value.typography, kpi.value.text, panel.status.text, sparkline.gap]
 newTokens: [kpi.label.typography]
