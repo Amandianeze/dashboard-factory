@@ -32,11 +32,16 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
  */
 function yAxesPerPlot(scope: unknown): number {
   if (!isRecord(scope)) return 0;
-  const axes = Array.isArray(scope.axes) ? scope.axes : [];
-  const own = axes.filter(
-    (a) => isRecord(a) && (a.orient === 'left' || a.orient === 'right') && a.labels !== false,
-  ).length;
-  const marks = Array.isArray(scope.marks) ? scope.marks : [];
+  const labelled = (group: Record<string, unknown>) =>
+    (Array.isArray(group.axes) ? group.axes : []).filter(
+      (a) => isRecord(a) && (a.orient === 'left' || a.orient === 'right') && a.labels !== false,
+    ).length;
+  const marks: unknown[] = Array.isArray(scope.marks) ? scope.marks : [];
+  // A facet draws the axes of its plots in header and footer groups beside them.
+  const beside = marks.filter(
+    (m): m is Record<string, unknown> => isRecord(m) && /-(header|footer)$/.test(String(m.role)),
+  );
+  const own = labelled(scope) + beside.reduce((n, m) => n + labelled(m), 0);
   return Math.max(own, ...marks.map(yAxesPerPlot));
 }
 
@@ -48,8 +53,9 @@ interface SceneNode {
 /**
  * What the reader sees when the chart runs, read from the compiled Vega spec and its scenegraph:
  * the y-axes of the plot with the most, and the slices of the pie or donut with the most. The
- * slices of one pie are the arcs of one plot (its layers together) on one ring that have an
- * angle; arcs with a radius of their own (a radial plot) are not slices of a pie.
+ * slices of one pie are the angles the arcs of one plot (its layers together) cover on one
+ * ring: a layer that redraws a wedge, as an outline does, adds none. Arcs with a radius of their
+ * own (a radial plot) are not slices of a pie.
  */
 async function drawn(vl: TopLevelSpec): Promise<{ yAxes: number; slices: number }> {
   const vega = compile(vl).spec;
@@ -58,17 +64,18 @@ async function drawn(vl: TopLevelSpec): Promise<{ yAxes: number; slices: number 
   let slices = 0;
   const walk = (group: SceneNode) => {
     for (const plot of group.items ?? []) {
-      const rings = new Map<string, number>();
+      const rings = new Map<string, Set<string>>();
       for (const mark of plot.items ?? []) {
         if (mark.marktype !== 'arc') walk(mark);
         else
           for (const arc of mark.items ?? []) {
             if (arc.startAngle === arc.endAngle) continue;
             const ring = [arc.x, arc.y, arc.innerRadius, arc.outerRadius].join();
-            rings.set(ring, (rings.get(ring) ?? 0) + 1);
+            const spans = rings.get(ring) ?? new Set();
+            rings.set(ring, spans.add(`${arc.startAngle},${arc.endAngle}`));
           }
       }
-      slices = Math.max(slices, ...rings.values());
+      slices = Math.max(slices, ...[...rings.values()].map((spans) => spans.size));
     }
   };
   // vega-typings types scenegraph() as the root Scene; at runtime it is the Scenegraph holding it.

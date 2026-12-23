@@ -214,14 +214,12 @@ describe("DESIGN.md Don'ts that factory grading enforces (designDonts)", () => {
     mark: { type: 'arc', innerRadius: 40 },
     encoding: { theta: y('revenue'), color: { field: slices, type: 'nominal' } },
   });
-  /** Six products, in `orders` order; the last sells `last`. */
+  /**
+   * Six products, in `orders` order; the last sells `last`. Not spread from a fixture row: Vega
+   * keeps its tuple id on a row it has read, and six rows with one id are one row to it.
+   */
   const six = (last = 1): Row[] =>
-    [1, 1, 1, 1, 1, last].map((revenue, i) => ({
-      ...sales[0],
-      product: `p${i}`,
-      orders: i,
-      revenue,
-    }));
+    [1, 1, 1, 1, 1, last].map((revenue, i) => ({ product: `p${i}`, orders: i, revenue }));
 
   it('refuses dual y-axes on one plot', async () => {
     const x = { field: 'date', type: 'temporal' };
@@ -245,6 +243,15 @@ describe("DESIGN.md Don'ts that factory grading enforces (designDonts)", () => {
     expect(
       await errorsWithTrend({ vconcat: layer, resolve: { scale: { y: 'independent' } } }),
     ).toEqual([]);
+    // Faceted: Vega puts a row's left and right axes in groups beside the cells.
+    const row = { row: { field: 'region', type: 'nominal' } };
+    expect(await errorsWithTrend({ facet: row, spec: { layer } })).toEqual([]);
+    expect(
+      await errorsWithTrend({
+        facet: row,
+        spec: { layer, resolve: { axis: { y: 'independent' } } },
+      }),
+    ).toEqual(dual);
   });
 
   it('refuses a pie or donut that draws more than 5 slices', async () => {
@@ -277,18 +284,27 @@ describe("DESIGN.md Don'ts that factory grading enforces (designDonts)", () => {
 
   it('counts the slices of one pie: across its layers, apart from other pies', async () => {
     const byProduct = { field: 'product', type: 'nominal' };
+    // One pie of six on one angle scale, drawn as two layers of three: wedge i spans i to i + 1.
+    const wedges = six().map((r, i) => ({ ...r, orders: i, revenue: i + 1 }));
     const half = (filter: string) => ({
       transform: [{ filter }],
       mark: 'arc',
-      encoding: { theta: y('revenue'), color: byProduct },
+      encoding: {
+        theta: { field: 'orders', type: 'quantitative', stack: null, scale: { domain: [0, 6] } },
+        theta2: { field: 'revenue' },
+        color: byProduct,
+      },
     });
-    // One pie of six, drawn as two layers of three.
     expect(
       await errorsWithTrend(
         { layer: [half('datum.orders < 3'), half('datum.orders >= 3')] },
-        six(),
+        wedges,
       ),
     ).toEqual(tooMany(6));
+    // A second layer that outlines the same four wedges (for hover) adds no slice.
+    const donut = pie('product');
+    const outline = { ...donut, mark: { ...donut.mark, fillOpacity: 0, stroke: 'black' } };
+    expect(await errorsWithTrend({ layer: [donut, outline] })).toEqual([]);
     // Four pies of 4 slices (one per region of the fixture) are not a pie of 16.
     expect(
       await errorsWithTrend({

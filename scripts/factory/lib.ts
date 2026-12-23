@@ -312,7 +312,7 @@ export function checkExpect(
 /** Paths a dashboard run has no reason to touch: the gates, the inputs, and other dashboards. */
 const PROTECTED = [
   /^(scripts|\.claude|\.github|\.storybook|briefs|public\/data|tests\/e2e)\//,
-  /^(package(-lock)?\.json|eslint\.config\.js|tsconfig\.json|vite\.config\.ts|playwright\.config\.ts|\.mcp\.json|\.gitignore|CLAUDE\.md|AGENTS\.md)$/,
+  /^(package(-lock)?\.json|eslint\.config\.js|tsconfig\.json|vite\.config\.ts|playwright\.config\.ts|\.mcp\.json|\.gitignore|\.prettierrc\.json|\.prettierignore|\.nvmrc|CLAUDE\.md|AGENTS\.md)$/,
   /^dashboards\/.*\.dashboard\.yaml$/,
 ];
 

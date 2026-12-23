@@ -133,7 +133,7 @@ The run passes when all hold, checked by the runner after Claude exits, not by C
 7. The spec breaks none of the DESIGN.md Don'ts that can be checked (`designDonts`). Both are
    measured from what Vega compiles and draws for the whole fixture, for Vega-Lite and Flint
    panels: no plot with more than one labelled y-axis, and no pie or donut with more than 5 slices
-   (the arcs of one plot on one ring that have an angle; layers count together, facets apart).
+   (the angles the arcs of one plot cover on one ring; layers count together, facets apart).
    This is a grading check, not part of `spec:validate`, because the Power BI importer maps combo
    charts and donuts to those forms on purpose. The trap briefs (`briefs/README.md`) ask for both.
 
