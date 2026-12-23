@@ -1,3 +1,5 @@
+Agent rules: see AGENTS.md.
+
 # Dashboard Factory
 
 Spec-first dashboards. Every dashboard is a YAML spec in `dashboards/` validated by a Zod schema;
