@@ -33,7 +33,6 @@
               },
               "path": {
                 "type": "string",
-                "format": "ends_with",
                 "pattern": ".*\\.json$"
               },
               "description": {
@@ -101,7 +100,6 @@
               },
               "endpoint": {
                 "type": "string",
-                "format": "starts_with",
                 "pattern": "^\\/.*"
               },
               "description": {
