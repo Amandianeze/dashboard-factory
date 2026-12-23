@@ -102,7 +102,7 @@ only declares the interaction. `spec:validate` compiles the source with that par
 - `panel "p" is not placed in layout.rows` / `unknown panel` → every panel exactly once in layout.
 - `row spans must total 12 or less`.
 - `kind "x" renders with …, not "y"` → the kind and renderer disagree; KPIs are `kpi-card`, charts
-  are `chart-panel`. `Invalid enum value` on `kind` → not a built panel organism in `catalog.json`.
+  are `chart-panel`. `Invalid option: expected one of …` on `kind` → not a built panel organism in `catalog.json`.
 - `invalid d3-format specifier` → quote it: `format: '$,.0f'`. Unquoted commas inside `{ ... }`
   silently split the value.
 - `omit data` / `omit width/height` → remove them from the Vega-Lite spec.

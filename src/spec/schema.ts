@@ -23,7 +23,7 @@ export const FieldType = z.enum(['quantitative', 'temporal', 'nominal', 'ordinal
 export type FieldType = z.infer<typeof FieldType>;
 
 const Fields = z
-  .record(FieldType)
+  .record(z.string(), FieldType)
   .refine((f) => Object.keys(f).length > 0, 'declare at least one field');
 
 const DatasetCommon = {
@@ -37,6 +37,7 @@ const DatasetCommon = {
    */
   semantics: z
     .record(
+      z.string(),
       z.union([
         z.string().min(1),
         z.object({ semanticType: z.string().min(1), unit: z.string().optional() }).passthrough(),
@@ -150,7 +151,7 @@ export const VegaLitePanel = z
     renderer: z.literal('vega-lite'),
     /** A Vega-Lite spec WITHOUT `data`, `width` or `height` — the runtime injects those. */
     spec: z
-      .record(z.unknown())
+      .record(z.string(), z.unknown())
       .refine((s) => !('data' in s), 'omit `data`; the runtime injects the panel dataset')
       .refine(
         (s) => !('width' in s) && !('height' in s),
@@ -166,7 +167,7 @@ export const D3Panel = z
     /** Name of a chart in src/components/d3/charts.ts. */
     component: z.string().min(1),
     /** Validated against that chart's propsSchema. */
-    props: z.record(z.unknown()).default({}),
+    props: z.record(z.string(), z.unknown()).default({}),
   })
   .strict();
 
@@ -187,11 +188,11 @@ export const PlotlyPanel = z
         mode: z.enum(['markers', 'lines', 'lines+markers']).optional(),
       })
       .strict(),
-    layout: z.record(z.unknown()).default({}),
+    layout: z.record(z.string(), z.unknown()).default({}),
   })
   .strict();
 
-const FlintEncoding = z.union([z.string().min(1), z.record(z.unknown())]);
+const FlintEncoding = z.union([z.string().min(1), z.record(z.string(), z.unknown())]);
 
 export const FlintPanel = z
   .object({
@@ -207,10 +208,10 @@ export const FlintPanel = z
         chartType: z.string().min(1),
         /** Channel → field name, or { field, aggregate, sortOrder, … }. Arrays fold measures. */
         encodings: z
-          .record(z.union([FlintEncoding, z.array(FlintEncoding).min(1)]))
+          .record(z.string(), z.union([FlintEncoding, z.array(FlintEncoding).min(1)]))
           .refine((e) => Object.keys(e).length > 0, 'declare at least one encoding'),
         /** Template-specific options (see getChartOptions in flint-chart). */
-        chartProperties: z.record(z.unknown()).optional(),
+        chartProperties: z.record(z.string(), z.unknown()).optional(),
       })
       .strict(),
   })
@@ -257,11 +258,11 @@ const DashboardObject = z
     id: Id,
     title: z.string().min(1),
     description: z.string().optional(),
-    datasets: z.record(DatasetSpec),
+    datasets: z.record(z.string(), DatasetSpec),
     filters: z.array(FilterSpec).default([]),
     interactions: z.array(InteractionSpec).default([]),
     layout: z.object({ rows: z.array(LayoutRow).min(1) }).strict(),
-    panels: z.record(PanelSpec),
+    panels: z.record(z.string(), PanelSpec),
   })
   .strict();
 

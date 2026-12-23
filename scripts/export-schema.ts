@@ -4,11 +4,12 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { zodToJsonSchema } from 'zod-to-json-schema';
+import { z } from 'zod';
 import { DashboardSpec } from '../src/spec/schema';
 import { DASHBOARD_DIR } from './lib/specs';
 
-const schema = zodToJsonSchema(DashboardSpec, { name: 'DashboardSpec', $refStrategy: 'none' });
+// What an author writes: fields with defaults are optional (`io: 'input'`).
+const schema = z.toJSONSchema(DashboardSpec, { target: 'draft-07', io: 'input' });
 const out = join(DASHBOARD_DIR, 'dashboard.schema.json');
 const text = JSON.stringify(schema, null, 2) + '\n';
 if (process.argv.includes('--check')) {

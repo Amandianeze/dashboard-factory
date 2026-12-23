@@ -20,7 +20,7 @@ export const TableColumn = z
      */
     conditional: z.enum(['sign']).optional(),
     /** Show values as Badges: value → tone. Unlisted values are neutral. */
-    badges: z.record(z.enum(BADGE_TONES)).optional(),
+    badges: z.record(z.string(), z.enum(BADGE_TONES)).optional(),
   })
   .strict();
 export type TableColumn = z.infer<typeof TableColumn>;

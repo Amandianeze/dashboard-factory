@@ -178,10 +178,11 @@ describe('telemetry', () => {
       errorKind('panels.rank.chart: Flint warning (dropped-encoding): color was dropped'),
     ).toBe('Flint warning (dropped-encoding)');
     expect(
-      errorKind(
-        "panels.t.renderer: Invalid enum value. Expected 'kpi' | 'table', received 'chart'",
-      ),
-    ).toBe('Invalid enum value. Expected … / …, received …');
+      errorKind("panels.t.renderer: Invalid discriminator value. Expected 'kpi' | 'table'"),
+    ).toBe('Invalid discriminator value. Expected … / …');
+    expect(
+      errorKind('panels.t.kind: Invalid option: expected one of "chart-panel"|"kpi-card"'),
+    ).toBe('Invalid option');
     expect(errorKind('panels.share.spec: field "margin" is not declared in dataset "sales"')).toBe(
       'field … is not declared in dataset …',
     );

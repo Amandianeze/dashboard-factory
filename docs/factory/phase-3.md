@@ -287,7 +287,7 @@ Security & determinism rules: the MCP server is strictly read-only, reads only c
 
 ### 4.5 Zod 4 upgrade readiness
 
-`package.json` currently pins `"zod": "^3.25.76"` and `"zod-to-json-schema": "^3.25.2"`. `scripts/export-schema.ts` uses `zodToJsonSchema(DashboardSpec, { name: 'DashboardSpec', $refStrategy: 'none' })` to emit `dashboards/dashboard.schema.json`.
+**Done (2026-12-23).** `package.json` pins `"zod": "^4.6.7"` and `zod-to-json-schema` is removed. `scripts/export-schema.ts` emits `dashboards/dashboard.schema.json` with `z.toJSONSchema(DashboardSpec, { target: 'draft-07', io: 'input' })`. The checklist below is the record of what the migration covered; `z.ZodIssueCode.custom` still works in Zod 4 and stays.
 
 Before adding new Phase 3 unions (`FormatSpec`, `KpiCompareTo`, `SemanticMeasure`, extended `DatasetSpec`) to `src/spec/schema.ts`, prepare the schema layer for Zod 4 compatibility:
 
