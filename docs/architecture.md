@@ -6,9 +6,10 @@ This document describes how the workspace works today, verified against `package
 
 ## 1. Spec-to-screen flow
 
-Every dashboard starts as a YAML file in `dashboards/<id>.dashboard.yaml`. At build and load time,
-specs flow through Zod validation, dataset loading, shared filter state, panel chrome, and a single
-renderer switch:
+Every dashboard starts as a YAML file in `dashboards/<id>.dashboard.yaml`. The build bundles the
+raw YAML. When the app loads, `src/dashboard/registry.ts` parses and validates every spec; the
+dashboard view then loads datasets, holds the shared filter state, and renders each panel through
+a single renderer switch. `npm run spec:validate` is a separate, deeper CLI gate inside `verify`.
 
 ```mermaid
 flowchart LR
@@ -43,7 +44,8 @@ flowchart LR
   exact-once placement of every panel in `layout.rows`, `kind` ↔ `renderer` compatibility,
   declared dataset fields for every panel (walking Vega-Lite specs while ignoring `transform[].as`
   derived fields, Flint encodings, KPI `comparison`/`trend` fields, Plotly traces, and Table
-  columns/sort), valid `d3-format` strings (`src/spec/d3Format.ts`), shared dataset between filters
+  columns; a KPI with `aggregate: count` needs no declared `field`, and a Table `sort.field` must
+  be one of its columns), valid `d3-format` strings (`src/spec/d3Format.ts`), shared dataset between filters
   and their `appliesTo` targets, and interaction constraints (single-view `vega-lite` source, no
   hand-written `params`, UTC-only `timeUnit` allowlist, targets share dataset and exclude source).
 - **D3 catalog prop checks (`src/spec/validate.ts`):** After `DashboardSpec.safeParse()`,
@@ -75,8 +77,9 @@ flowchart LR
 - Non-chart panels (`kpi`, `table`) render inside `PanelFrame` (heading, tooltip description,
   `PanelErrorBoundary`). Chart panels (`vega-lite`, `flint`, `d3`, `plotly`) render inside
   `ChartPanel` (`src/components/panels/chart-panel.tsx`), which wraps `PanelFrame` and adds a
-  generated screen-reader summary plus a **Table** toggle powered by the rows each engine actually
-  drew (`src/data/chartData.ts`).
+  generated screen-reader summary plus, when the panel has rows, a **Table** toggle. The table
+  shows the rows the engine drew, or the panel's source rows when the engine cannot report them
+  (`src/data/chartData.ts`).
 
 ### `PanelRenderer` and the four chart engines
 
@@ -96,7 +99,9 @@ flowchart LR
 The runtime does **not** guess or auto-select an engine; each panel spec declares both `kind` and
 `renderer`, and schema validation checks that `kind` allows `renderer`. Engine choice happens at
 **authoring time** (by humans, `spec-author`, or `scripts/powerbi/map-visuals.ts`) following the
-priority order in [ADR-002](adr/ADR-002-chart-authoring-layer.md):
+order in `CLAUDE.md` ("Choosing a renderer"). [ADR-002](adr/ADR-002-chart-authoring-layer.md)
+gives the reasons; its table lists Plotly before D3, which differs from `CLAUDE.md` only in how
+the two last resorts are listed:
 
 1. `kpi` for single headline numbers (with optional comparison/sparkline) and `table` for exact
    lookups.
@@ -132,7 +137,8 @@ flowchart LR
 ```
 
 - **Tier enforcement:** `scripts/tokens/validate.ts` verifies mode parity across themes and
-  densities, requires semantic/component/density tokens to reference lower tiers (so a rebrand edits
+  densities, requires every semantic/component/density token to be a reference (literal `number`
+  tokens are exempt; the design rule is that it references a lower tier, so a rebrand edits
   primitives only), rejects orphan primitives, enforces WCAG contrast (`4.5:1` text, `7:1` in `hc`,
   `3:1` non-text), checks color-vision-deficiency (CVD) separability via CIEDE2000, validates
   sequential/diverging lightness ramps, and checks `tokens/format.json` with `d3-format` /
@@ -143,9 +149,10 @@ flowchart LR
   engine themes (`engines.ts` for Vega-Lite, Flint, and Plotly), a one-way Figma Variables payload
   (`figma-variables.json`), and `public/favicon.svg`.
 - **Runtime theming and Tailwind:** `ThemeProvider` (`src/theme/ThemeProvider.tsx`) sets
-  `data-theme` and `data-density` on `<html>` (precedence: `?theme=` / `?density=` URL query →
-  saved `localStorage` choice from `ThemePicker` → system `prefers-contrast` / `prefers-color-scheme`
-  → `light` / `comfortable`) and exposes resolved values via `useTheme()`. Tailwind v4
+  `data-theme` and `data-density` on `<html>` and exposes resolved values via `useTheme()`. Theme
+  precedence: `?theme=` URL query → saved `localStorage` choice from `ThemePicker` → system
+  `prefers-contrast` / `prefers-color-scheme` → `light`. Density: `?density=` URL query →
+  `comfortable`. `theme` and `density` props on the provider override both (Storybook uses them). Tailwind v4
   (`src/theme/tailwind.css`) loads **utilities only** with no default theme or preflight
   ([ADR-003](adr/ADR-003-primitives-and-icons.md), Phase 5 amendment); components reference CSS
   variables directly, verified by `tests/unit/tailwind-classes.test.ts` and
@@ -173,11 +180,12 @@ flowchart LR
 
 - **Two-ladder taxonomy:** `scripts/catalog/schema.ts` places every item on Frost's UI ladder
   (`atom`, `molecule`, `organism`, `template`) and SQLBI's BI ladder (`object`, `pattern`, `visual`,
-  `page-template`, `report-template`, or `null` for UI-only chrome), and enforces downward-only
-  composition (organisms may compose organisms).
+  `page-template`, `report-template`, or `null` for UI-only chrome). `crossChecks()` in
+  `scripts/catalog/build.ts` enforces downward-only composition (organisms may compose organisms).
 - **Coverage gate:** `npm run catalog:build` fails unless every built (`beta` or `stable`) item has
-  valid front matter, existing source/props/token/ADR links, a Storybook story in
-  `src/stories/<level>/<id>.stories.tsx` (26 story files today).
+  valid front matter, existing source/props/token/ADR links, and a story file
+  `<id>.stories.tsx` anywhere under `src/stories/` whose title matches (`coverage()` in
+  `scripts/catalog/build.ts`; 26 story files today, kept in `src/stories/<level>/` by convention).
 - **Distribution:** none today. The `@factory` shadcn registry was removed (ADR-004 amendment,
   2026-12-23); components stay in `src/` until a second app arrives, then split into npm packages
   (`@factory/tokens`, `ui`, `panels`). `.github/workflows/pages.yml` publishes Storybook and
@@ -192,8 +200,9 @@ validated Dashboard Factory spec, fixture data, and an import report (full desig
 `.pbix` files to `.pbip` folders and optional table CSVs.
 
 1. **Read PBIR v2.0.0 (`read-pbip.ts`):** Resolves `<Name>.pbip` → `.Report` (`definition.pbir`
-   v4.x; rejects PBIR-Legacy v1.0) and `.SemanticModel`. Lists or selects one visible non-tooltip
-   page (`--page` or first visible page), reads `visual.json` projections, and strips invisible
+   v4.x; rejects PBIR-Legacy v1.0) and `.SemanticModel`. `--list-pages` lists the visible non-tooltip
+   pages. `--page` selects any page by id or name; without it the importer takes the first visible
+   non-tooltip page, or the first page when there is none. Reads `visual.json` projections, and strips invisible
    Unicode padding from Power BI titles.
 2. **Parse TMDL & classify DAX (`parse-tmdl.ts`, `parse-dax.ts`):** Parses tables, columns, active
    relationships, and measures. Classifies DAX expressions into four buckets: `placeholder`
@@ -210,9 +219,10 @@ validated Dashboard Factory spec, fixture data, and an import report (full desig
    `D3FormatString` + Flint `semantics`, and clusters canvas pixels into 12-column `LayoutRow[]`.
 4. **Assemble data and emit (`build-dataset.ts`, `emit.ts`):** Builds one denormalized fixture by
    left-joining exported `--csv-dir` CSVs along TMDL relationships or generating deterministic
-   `mulberry32` synthetic rows. Writes `dashboards/<id>.dashboard.yaml`, `public/data/<id>.json`,
-   and `docs/powerbi-importer/reports/<id>.import-report.md` (Mapped / Approximated / Skipped
-   tables), then validates through `checkSpecFile()`. Supports `--list-pages` and `--dry-run`.
+   `mulberry32` synthetic rows. Validates the spec and fixture through `checkSpecFile()` in a
+   temporary folder first; only when that passes, and not with `--dry-run`, writes
+   `dashboards/<id>.dashboard.yaml`, `public/data/<id>.json`, and
+   `docs/powerbi-importer/reports/<id>.import-report.md` (Mapped / Approximated / Skipped tables).
 
 _(Phase 3 forward direction: [ADR-006](adr/ADR-006-open-backend-and-semantic-interoperability.md)
 and [`docs/factory/phase-3.md`](factory/phase-3.md) extend this into bidirectional **Apache Ossie**
@@ -269,7 +279,7 @@ flowchart LR
 | Decision area                   | Summary of choice                                                                                                                                                                                                                                                                                                                                                                                               | Source                                                               |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | Token source of truth & sync    | DTCG 2025.10 JSON in `tokens/` (primitive → semantic → component + density); custom resolver (no Style Dictionary); one-way code → Figma payload (`figma-variables.json`); rebrand edits primitives only.                                                                                                                                                                                                       | [ADR-001](adr/ADR-001-token-source-of-truth.md)                      |
-| Chart authoring layer           | Priority order: `kpi`/`table` → `vega-lite` (default) → `flint` → `d3` (catalog escape hatch) → `plotly` (basic bundle only).                                                                                                                                                                                                                                                                                   | [ADR-002](adr/ADR-002-chart-authoring-layer.md)                      |
+| Chart authoring layer           | `kpi`/`table` → `vega-lite` (default) → `flint`, then the two last resorts: `d3` (catalog escape hatch) and `plotly` (basic bundle only).                                                                                                                                                                                                                                                                       | [ADR-002](adr/ADR-002-chart-authoring-layer.md)                      |
 | UI primitives, icons & Tailwind | Base UI (`@base-ui/react`), owned components (no shadcn); Lucide (`lucide-react`) behind the `Icon` atom; native `<select>` for filters; Phase 5 amendment makes Tailwind v4 utilities-only (no default theme/preflight).                                                                                                                                                                                       | [ADR-003](adr/ADR-003-primitives-and-icons.md)                       |
 | Catalog distribution            | No distribution channel today: the `@factory` shadcn registry was removed (amendment, 2026-12-23). npm package split (`@factory/tokens`, `ui`, `panels`) when a second app arrives.                                                                                                                                                                                                                             | [ADR-004](adr/ADR-004-catalog-distribution.md)                       |
 | Versioning & contribution       | Single SemVer version until package split; `proposed → beta → stable → deprecated` lifecycle; owner-approved LLDs; taste rules change via `design:taste` PRs.                                                                                                                                                                                                                                                   | [ADR-005](adr/ADR-005-versioning-and-contribution.md)                |
@@ -288,8 +298,8 @@ today:
   `apache/ossie-converters` without Fabric lock-in) — then connects that model to **Storybook**
   (`http://localhost:6006/mcp` + `catalog.json`) to assemble the frontend via YAML spec; plus typed
   backend API (`DatasetQuery` pushdown), optional live Power BI Semantic Model adapter and
-  **Fabric Apps / Rayfin CLI** integration seam, API contract validation (`scripts/lib/specs.ts`
-  skips `source: 'api'` datasets), and a local metric catalog exposed over MCP
+  **Fabric Apps / Rayfin CLI** integration seam, API contract validation (`checkSpecFile` in
+  `scripts/lib/specs.ts` skips fixture loading and row checks for `source: 'api'` datasets), and a local metric catalog exposed over MCP
   ([`docs/factory/phase-3.md`](factory/phase-3.md),
   [ADR-006](adr/ADR-006-open-backend-and-semantic-interoperability.md)). _(Note: `DatasetSpec` in
   `src/spec/schema.ts` and `loadDataset()` in `src/data/useDatasets.ts` already include a

@@ -19,7 +19,7 @@
 
 Today every dashboard reads a static JSON fixture (`source: 'fixture'`) into browser memory via `loadDataset` (`src/data/useDatasets.ts`), runs client-side filters, intervals, and rollups in `src/data/transforms.ts`, and duplicates formatting across raw `D3FormatString` specifiers and Flint `DatasetCommon.semantics`. That keeps v1 deterministic, but leaves four architectural debts called out across earlier gates:
 
-1. **No server-side pushdown for `source: 'api'`:** `DatasetSpec` (`src/spec/schema.ts`) already reserves `source: 'api'` with an `endpoint` path, yet `loadDataset` simply fetches a full row array and `checkSpecFile` (`scripts/lib/specs.ts`) skips API datasets entirely.
+1. **No server-side pushdown for `source: 'api'`:** `DatasetSpec` (`src/spec/schema.ts`) already reserves `source: 'api'` with an `endpoint` path, yet `loadDataset` simply fetches a full row array and `checkSpecFile` (`scripts/lib/specs.ts`) skips fixture loading and row checks for API datasets (schema, semantic-type and panel compile checks still run).
 2. **Duplicated format and semantic definitions:** Per `docs/tokens/gate-1.md` (§ Not done / deferred #4) and `docs/adr/ADR-002-chart-authoring-layer.md` (§ Consequences), `tokens/format.json` exists, yet panel specs still repeat raw d3-format strings while Flint reads `datasets.<id>.semantics` (`DatasetCommon.semantics`).
 3. **Field-only KPI comparisons:** Per `docs/lld/gate-4.md` (§ Open questions #2 & Decisions #2), `KpiComparison` (`docs/lld/kpi-value.props.ts`) only supports `compareTo.field` (e.g. `previous_close`), deferring calendar period offsets (YoY, MoM, WoW, YTD) to the semantic layer.
 4. **Complex DAX gaps in Power BI imports:** Per `docs/powerbi-importer/lld.md` (§1 Non-goals, §4.2) and `scripts/powerbi/parse-dax.ts` (`classifyDaxMeasure`), unit-scaled wrappers and complex DAX (`SAMEPERIODLASTYEAR`, `DATEADD`, `TOTALYTD`, `CALCULATE`, `VAR ... RETURN`, `DIVIDE`) are logged as approximated or skipped rather than bound to named semantic measures.
@@ -41,14 +41,14 @@ Today every dashboard reads a static JSON fixture (`source: 'fixture'`) into bro
 
 Every renderer currently consumes filtered `Row[]` produced in the browser by `applyFilters` and pure aggregation helpers in `src/data/transforms.ts`:
 
-| Helper / symbol                                          | Current behavior                                                                                                                                   | Callers                                                                                           |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `applyFilters(rows, panelId, filters, state, intervals)` | Exact string match on `FilterSpec.field` (`selectedValues`) + inclusive `IntervalValue` bounds via `intervalKey`                                   | `Dashboard` page / panel wiring                                                                   |
-| `resolveIntervals` & `INTERVAL_TIME_UNITS`               | Maps Vega-Lite `x.timeUnit` (`utcyearmonthdate` → `day`, `utcyearweek` → `week`, `utcyearmonth` → `month`) to `Period`                             | `src/spec/schema.ts`, `src/data/transforms.ts`                                                    |
-| `periodStart(t, unit)` & `nextPeriodStart(t, unit)`      | UTC calendar bucketing; weeks start Sunday and split at `Date.UTC(y, 0, 1)` to match Vega-Lite `utcyearweek`                                       | `intervalKey`, `normalizeInterval`, `brushToInterval`, `intervalToBrush`, `trendSeries`           |
-| `aggregate(rows, field, op)`                             | Scalar `sum`, `mean`, `min`, `max`, `count`, `distinct` (`NaN` when empty/non-finite)                                                              | `KpiCard` (`src/renderers/KpiCard.tsx`), `groupAggregate`                                         |
-| `groupAggregate(rows, keys, field, op)`                  | Preserves first-seen group order; supports `sum`, `mean`, `count`                                                                                  | `rankRows` (`src/components/d3/charts.ts`), `buildPlotlyFigure` (`src/renderers/plotlyFigure.ts`) |
-| `trendSeries(rows, x, field, op, timeUnit)`              | Orders by `orderKey(x)`, optionally buckets via `periodStart`, drops partial first/last periods when `< median days`, returns `(number \| null)[]` | `KpiCard` → `Sparkline`                                                                           |
+| Helper / symbol                                          | Current behavior                                                                                                                                                                                                  | Callers                                                                                           |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `applyFilters(rows, panelId, filters, state, intervals)` | Exact string match on `FilterSpec.field` (`selectedValues`) + inclusive `IntervalValue` bounds via `intervalKey`                                                                                                  | `Dashboard` page / panel wiring                                                                   |
+| `resolveIntervals` & `INTERVAL_TIME_UNITS`               | Maps Vega-Lite `x.timeUnit` (`utcyearmonthdate` → `day`, `utcyearweek` → `week`, `utcyearmonth` → `month`) to `Period`                                                                                            | `src/spec/schema.ts`, `src/data/transforms.ts`                                                    |
+| `periodStart(t, unit)` & `nextPeriodStart(t, unit)`      | UTC calendar bucketing; weeks start Sunday and split at `Date.UTC(y, 0, 1)` to match Vega-Lite `utcyearweek`                                                                                                      | `intervalKey`, `normalizeInterval`, `brushToInterval`, `intervalToBrush`, `trendSeries`           |
+| `aggregate(rows, field, op)`                             | Scalar `sum`, `mean`, `min`, `max` (`NaN` when no finite value); `count` and `distinct` (`0` when empty)                                                                                                          | `KpiCard` (`src/renderers/KpiCard.tsx`), `groupAggregate`                                         |
+| `groupAggregate(rows, keys, field, op)`                  | Preserves first-seen group order; supports `sum`, `mean`, `count`                                                                                                                                                 | `rankRows` (`src/components/d3/charts.ts`), `buildPlotlyFigure` (`src/renderers/plotlyFigure.ts`) |
+| `trendSeries(rows, x, field, op, timeUnit)`              | Orders by `orderKey(x)`, optionally buckets via `periodStart`, with more than 2 buckets drops a first/last period with fewer distinct days than `min(median days, calendar length)`, returns `(number \| null)[]` | `KpiCard` → `Sparkline`                                                                           |
 
 ### 2.2 Server pushdown vs client parity for `source: 'api'`
 
@@ -73,9 +73,9 @@ export interface DatasetQuery {
 
 1. **UTC calendar-period parity:** Server endpoints implementing `timeUnit: 'day' | 'week' | 'month'` **must** match `periodStart` / `nextPeriodStart` in `src/data/transforms.ts` — specifically UTC boundaries, Sunday-start weeks, and the 1 January year split matching Vega-Lite's `utcyearweek`. Endpoints that cannot emit Vega-Lite-compatible Sunday-split weeks must pre-bucket or declare `granularity` in the dataset contract rather than silently shifting week labels.
 2. **Interval bound flooring:** Just like `normalizeInterval` and `applyFilters`, an interval `{ from, to, unit }` matches a row iff `periodStart(row[field], unit)` lies in `[from, to]` inclusive.
-3. **Partial-period flagging:** `trendSeries` currently drops a leading or trailing period whose distinct-day count is below the median period size. Under server pushdown, pre-aggregated rows lose daily cardinality, so the API response envelope (§4.1) carries `meta.partialPeriods?: Record<string, boolean>` (or `dayCount` per bucket) so `Sparkline` (`KpiCard.tsx`) and `scripts/profile-fixture.ts` preserve the exact partial-period guard without dropping valid pre-aggregated months.
-4. **Empty & null semantics:** `aggregate` returns `NaN` (`null` over JSON) for empty sets or missing numeric values — never `0` — so `FormattedValue` renders `—` and `computeDeltas` (`src/components/panels/kpi-value.tsx`) suppresses misleading `-100%` deltas.
-5. **Two-tier execution mode (`capability`):**
+3. **Partial-period flagging:** `trendSeries` currently drops a leading or trailing period only when there are more than two buckets and its distinct-day count is below the smaller of the median observed day count and the calendar length of the period. Under server pushdown, pre-aggregated rows lose daily cardinality, so the API response envelope (§4.1) carries `meta.partialPeriods?: Record<string, boolean>` (or `dayCount` per bucket) so `Sparkline` (`KpiCard.tsx`) and `scripts/profile-fixture.ts` preserve the exact partial-period guard without dropping valid pre-aggregated months.
+4. **Empty & null semantics:** `aggregate` returns `NaN` (`null` over JSON) for `sum`, `mean`, `min` and `max` over empty sets or missing numeric values — never `0` (`count` and `distinct` return `0` when empty) — so `FormattedValue` renders `—` and `computeDeltas` (`src/components/panels/kpi-value.tsx`) suppresses misleading `-100%` deltas.
+5. **Two-tier execution mode (`mode`):**
    - `raw`: Endpoint returns `Row[]` (filtered or full); client executes `transforms.ts` identically to fixtures (smallest step for initial API endpoints).
    - `pushdown`: Endpoint accepts `DatasetQuery` (`POST` or canonical query params) per panel or batched per dashboard and returns pre-aggregated `Row[]` keyed by the panel's requested `measures` and `groupBy`. Panels whose engine still computes transforms natively (e.g. Vega-Lite `transform` / `bin` / `timeUnit`, or Flint templates) receive the lowest common grain declared by the panel rather than double-aggregating.
 
@@ -126,7 +126,7 @@ Backend connection details and credentials live **only** in server configuration
 
 ### 2.4 Data catalog discovery & dual-catalog factory loop (`OpenMetadata` ↔ `Storybook`)
 
-Dashboard Factory operates as a **two-catalog assembly line** ([ADR-006](../adr/ADR-006-open-backend-and-semantic-interoperability.md)):
+In Phase 3, Dashboard Factory will operate as a **two-catalog assembly line** (proposed; today `.mcp.json` registers only `playwright`, `context7` and `storybook`) ([ADR-006](../adr/ADR-006-open-backend-and-semantic-interoperability.md)):
 
 1. **Discover via OpenMetadata (Data Catalog):** The factory connects to **OpenMetadata** (via its MCP server `{OMURL}/mcp` or REST API) to inspect database/API services (**SQLite**, **DuckDB**, **PostgreSQL**, **GraphQL**, and cataloged **Power BI** assets): table schemas, primary/foreign-key joins, column profiles, data quality checks, lineage, and business glossary terms.
 2. **Synthesize the backend semantic model:** From that catalog metadata plus a dashboard brief, the factory builds its own governed semantic model targeting either:
@@ -257,7 +257,7 @@ To keep Dashboard Factory's semantic layer vendor-neutral while maximizing syner
      - _Optional live Power BI query adapter:_ Organizations already running governed Power BI Semantic Models may optionally wire a Power BI DAX/RLS adapter behind `/api/...` (using Phase 3 `auth: 'bearer'` for Entra ID tokens) while keeping the dashboard spec completely agnostic to whether rows come from DuckDB, PostgreSQL, GraphQL, or Power BI.
    - **Fabric Apps & Rayfin CLI:**
      - **Fabric Apps** scaffolded and deployed via Microsoft's **Rayfin CLI** (`@microsoft/rayfin-cli`, `npx rayfin up`) share Dashboard Factory's code-first, AI-agent-friendly architecture.
-     - Dashboard Factory's `@factory/*` npm packages ([ADR-004](../adr/ADR-004-catalog-distribution.md)), spec-driven panels, Phase 7 host theming (`useHostTheme()`), and host auth hook (`getAuthHeaders` in §4.2) are designed to drop cleanly into a Rayfin-managed Fabric App when teams want Fabric workspace hosting, Entra ID auth, or transactional write-back workflows.
+     - Dashboard Factory's spec-driven panels, the `@factory/*` npm packages (once the package split that [ADR-004](../adr/ADR-004-catalog-distribution.md) defers to a second app exists), Phase 7 host theming (`useHostTheme()`), and host auth hook (`getAuthHeaders` in §4.2) are designed to drop cleanly into a Rayfin-managed Fabric App when teams want Fabric workspace hosting, Entra ID auth, or transactional write-back workflows.
      - **Architectural boundary:** Unlike native Fabric Apps—which default to Fabric-managed BaaS, OneLake, and Power BI Semantic Models—Dashboard Factory keeps its core data storage (**SQLite**, **DuckDB**, **PostgreSQL**, **GraphQL**) and semantic contract (**Apache Ossie**) 100% open-source and runnable outside Microsoft Fabric.
 
 ---
@@ -331,7 +331,7 @@ Currently `useDatasets.ts` creates a single `AbortController` per `datasets` ref
 
 ### 4.3 Contract tests & `spec:validate` (`scripts/lib/specs.ts`)
 
-Line 55 of `scripts/lib/specs.ts` notes:
+`checkSpecFile` in `scripts/lib/specs.ts` notes:
 
 ```ts
 if (ds.source !== 'fixture') continue; // api datasets are checked by contract tests (phase 3)
@@ -363,7 +363,7 @@ Phase 3 completes the **two-catalog MCP topology** by pairing **OpenMetadata MCP
 | Tool          | `get_metric_definition`     | Returns exact field/measure ID, `FormatTokenRef`, `KpiCompareTo` defaults, valid grains (`day` \| `week` \| `month`), and Flint `semanticType` so agents pair metrics with Storybook components without guessing                                            |
 | Tool          | `validate_query_plan`       | Dry-runs a `DatasetQuery` against the semantic catalog (checking field existence, valid grain, and `sum`/`mean` quantitative constraints) before writing YAML                                                                                               |
 
-Security & determinism rules: the local `metrics` MCP server is strictly read-only, reads only committed repository files (no live database credentials, no network calls), and has a `--check` build target (`npm run metrics:build -- --check`) mirroring `catalog:build -- --check`. Live OpenMetadata MCP access is opt-in via host environment variables and never embeds credentials in `.mcp.json` or dashboard specs.
+Security & determinism rules: the local `metrics` MCP server is strictly read-only, reads only committed repository files (no live database credentials, no network calls), and will get a `--check` build target (a proposed `npm run metrics:build -- --check`; the script does not exist yet) mirroring `catalog:build -- --check`. Live OpenMetadata MCP access is opt-in via host environment variables and never embeds credentials in `.mcp.json` or dashboard specs.
 
 ### 4.5 Zod 4 upgrade readiness
 

@@ -418,5 +418,6 @@ two-way, lock-in-free workflow:
   time-intelligence (`SAMEPERIODLASTYEAR`, `DATEADD`, `TOTALYTD`) bind to declarative Phase 3
   semantic measures instead of placeholder columns.
 - **Fabric Apps & Rayfin CLI hosting option:** Teams using **Fabric Apps** and **Rayfin CLI** can
-  embed Dashboard Factory views or `@factory/*` catalog components with host auth/theming while
+  embed Dashboard Factory views (or `@factory/*` packages, once the split that ADR-004 defers
+  exists) with host auth/theming while
   retaining the choice between open-source data backends and live Power BI Semantic Models.

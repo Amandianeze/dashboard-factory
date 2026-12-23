@@ -101,12 +101,13 @@ three goals need to work together:
    - **Fabric Apps & Rayfin CLI:**
      - Dashboard Factory shares a code-first, agent-driven philosophy with **Fabric Apps** built
        with **Rayfin CLI**.
-     - Teams deploying inside Microsoft Fabric can host Dashboard Factory views or install
-       `@factory/*` npm packages ([ADR-004](ADR-004-catalog-distribution.md))
-       inside a Rayfin-scaffolded Fabric App (`npx rayfin up`), pairing Design System Phase 7 host
+     - Teams deploying inside Microsoft Fabric can host Dashboard Factory views inside a
+       Rayfin-scaffolded Fabric App (`npx rayfin up`). Installing `@factory/*` npm packages there
+       needs the package split that [ADR-004](ADR-004-catalog-distribution.md) defers until a
+       second app exists; there is no distribution channel today. Either way pairs Design System Phase 7 host
        theming (`useHostTheme()`) and host bearer-token injection (`getAuthHeaders`) with either
        open-source backends or Power BI Semantic Models.
-     - Outside Fabric, the exact same YAML dashboard specs, `@factory/*` components, OpenMetadata
+     - Outside Fabric, the exact same YAML dashboard specs, catalog components, OpenMetadata
        catalog, Apache Ossie semantic models, and SQLite / DuckDB / PostgreSQL / GraphQL backends
        run completely standalone with zero Fabric dependency.
 
@@ -161,7 +162,7 @@ flowchart LR
   PBIModel -.->|"Imported PBIR / semantic bindings"| Specs
   SB -->|"Components, renderers & tokens"| Specs
   API --> Specs
-  Specs -.->|"Embed / deploy via @factory"| FabricRayfin
+  Specs -.->|"Embed / deploy"| FabricRayfin
 ```
 
 ## Consequences

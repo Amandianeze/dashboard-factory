@@ -14,8 +14,10 @@ npm run test:e2e                   # build, render every dashboard, per-panel sc
 ```
 
 Screenshot baselines are per-OS (`*-chromium-linux.png` ships with the repo for Linux CI). On
-macOS, run `npm run test:e2e -- --update-snapshots` once to create local `*-darwin.png` baselines
-(gitignored: compare and update the committed ones in Docker, see the `visual-baselines` skill).
+macOS, create local `*-darwin.png` baselines one dashboard at a time:
+`npx playwright test -g '(^| )<dashboard-id> renders every panel$' --update-snapshots`. They are
+gitignored; compare and update the committed ones in Docker (see the `visual-baselines` skill).
+Never run `--update-snapshots` without the `-g` pattern: it rewrites every baseline.
 The Linux baselines need Inter: in that container, run
 `apt-get update && apt-get install -y fonts-inter` before Playwright, as CI does.
 
@@ -54,7 +56,7 @@ revenue in each region, and how has the mix shifted week over week?`
 
 ## Next phases
 
-- **2 — Design language:** DTCG tokens → Style Dictionary → CSS vars, Vega-Lite config, Plotly
+- **2 — Design language:** DTCG tokens → custom resolver (ADR-001) → CSS vars, Vega-Lite config, Plotly
   template; chart-grammar rules; cross-panel interactions.
 - **3 — Data catalog, backend & semantic portability:** **OpenMetadata** data catalog (MCP/REST)
   so the factory discovers data and synthesizes its own semantic model — either open-source

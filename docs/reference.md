@@ -19,7 +19,7 @@ Operational reference verified against `package.json`, `src/`, `scripts/`, `.cla
 | `src/data/`                                                        | Dataset loader (`useDatasets.ts`), pure filter/aggregate/interval transforms (`transforms.ts`), and chart text-alternative summaries (`chartData.ts`).                                                                                                                                            |
 | `src/theme/`                                                       | `ThemeProvider.tsx`, `ThemePicker.tsx`, utilities-only `tailwind.css`, and `generated/` (`tokens.css`, `themes.ts`, `engines.ts`, `figma-variables.json`).                                                                                                                                        |
 | `src/foundations/`                                                 | `#/foundations` page rendering all themes, palettes, type scale, and density spacing.                                                                                                                                                                                                             |
-| `src/stories/`                                                     | 26 CSF Factories Storybook stories (`atoms/`, `molecules/`, `organisms/`, `templates/`), one per built catalog item.                                                                                                                                                                              |
+| `src/stories/`                                                     | 26 CSF Factories story files (`atoms/`, `molecules/`, `organisms/`, `templates/`), one per built catalog item; 132 stories in all.                                                                                                                                                                |
 | `scripts/`                                                         | Deterministic codegen, validation, fixture generation, Power BI importer (`powerbi/`), token build (`tokens/`), catalog/LLD (`catalog/`, `lld/`), `DESIGN.md` (`design-md/`), code inventory (`inventory/`), and factory runner (`factory/`).                                                     |
 | `docs/`                                                            | ADRs (`adr/`), component LLDs + `.props.ts` (`lld/`), design docs (`factory/`, `interactions/`, `powerbi-importer/`), generated `tokens/contrast-matrix.md`, `taxonomy.md`, audits (`inventory/`, `design-md/`, `reviews/`), and this doc set (`overview.md`, `architecture.md`, `reference.md`). |
 | `public/`                                                          | Static assets served by Vite and Storybook: generated `data/*.json` fixtures, and generated `favicon.svg`.                                                                                                                                                                                        |
@@ -59,14 +59,14 @@ All 37 scripts defined in `package.json`:
 
 ### Testing and verification
 
-| Script         | Command                          | Purpose                                                                                                                                           |
-| -------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `verify`       | _(15 chained checks; see §4)_    | Fast "done" gate covering types, lint, tokens, `DESIGN.md`, LLDs, catalog, schema, specs, briefs, unit tests, and Storybook tests.                |
-| `test`         | `vitest run --project unit`      | Run all 17 unit test files in `tests/unit/` (Node environment).                                                                                   |
-| `test:watch`   | `vitest --project unit`          | Watch mode for unit tests.                                                                                                                        |
-| `test:stories` | `vitest run --project storybook` | Run all 26 Storybook stories in headless Playwright Chromium (render, play functions, and axe a11y).                                              |
-| `test:e2e`     | `playwright test`                | Build app, serve on `:4173`, render every dashboard/theme in Chromium, test interactions and chart text alternatives, and diff screenshots.       |
-| `panel:render` | `tsx scripts/render-panel.ts`    | Render one panel (`-- <dash> <panel> [--filter id=a,b]`) in Chromium; outputs PNG + compiled Vega/Vega-Lite JSON in `test-results/render-panel/`. |
+| Script         | Command                          | Purpose                                                                                                                                                                                                                                                                                                                |
+| -------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `verify`       | _(15 chained checks; see §4)_    | Fast "done" gate covering types, lint, tokens, `DESIGN.md`, LLDs, catalog, schema, specs, briefs, unit tests, and Storybook tests.                                                                                                                                                                                     |
+| `test`         | `vitest run --project unit`      | Run all 17 unit test files in `tests/unit/` (Node environment).                                                                                                                                                                                                                                                        |
+| `test:watch`   | `vitest --project unit`          | Watch mode for unit tests.                                                                                                                                                                                                                                                                                             |
+| `test:stories` | `vitest run --project storybook` | Run all 132 stories (26 files) in headless Playwright Chromium (render, `play` where defined, and axe a11y).                                                                                                                                                                                                           |
+| `test:e2e`     | `playwright test`                | Build app, serve on `:4173`, render every dashboard/theme in Chromium, test interactions and chart text alternatives, and diff screenshots.                                                                                                                                                                            |
+| `panel:render` | `tsx scripts/render-panel.ts`    | Render one, several or all panels (`-- <dash> [<panel> ... \| --all]`, with `--filter`, `--theme`, `--viewport`, `--range`, `--brush`) in Chromium. Writes to `test-results/render-panel/`: a PNG per panel; for a Vega-Lite panel also the compiled `.vega.json`; for a Flint panel also `.vl.json` and `.vega.json`. |
 
 ### Dashboard specs and Power BI import
 
@@ -171,13 +171,13 @@ Runs 15 commands sequentially and stops on the first failure:
 12. `npm run spec:validate`
 13. `npm run factory:check`
 14. `npm run test` _(unit suites under `tests/unit/`)_
-15. `npm run test:stories` _(26 Storybook stories in headless Chromium)_
+15. `npm run test:stories` _(132 stories in 26 files, in headless Chromium)_
 
 ### `npm run test:stories`
 
 Configured in `vite.config.ts` as the Vitest `storybook` project (`@storybook/addon-vitest` +
 `@vitest/browser-playwright` on headless Chromium). Every story renders inside the real
-`ThemeProvider` (`.storybook/preview.tsx`), executes its `play` function, and fails on any axe-core
+`ThemeProvider` (`.storybook/preview.tsx`), executes its `play` function if it has one, and fails on any axe-core
 accessibility violation (`a11y: { test: 'error' }`). Included in `npm run verify`.
 
 ### `npm run test:e2e`
@@ -217,8 +217,11 @@ Configured in `playwright.config.ts`:
 ### Permissions (`.claude/settings.json`)
 
 - **Allowed:** `npm run:*`, `npm test:*`, `npx tsc/eslint/prettier/vitest/playwright`, and
-  `git status/diff/push/log` _(note: headless `factory:run` adds `--disallowedTools "Bash(git push:*)"`
-  and checks out without credentials)_.
+  `git status/diff/push/log`. The allowlist only skips the permission prompt: `AGENTS.md` still
+  requires that an agent ask before `git push`. Headless `factory:run` adds
+  `--disallowedTools "Bash(git push:*)"`; it runs in the current checkout with the caller's
+  environment. Only the `factory.yml` run job checks out without a git credential
+  (`persist-credentials: false`).
 - **Denied:** reading `.env` or `.env.*`, `git push --force` / `-f`, and `npm publish`.
 
 ### Hooks (`.claude/hooks/`)
@@ -230,7 +233,7 @@ All hooks use shared helpers in `.claude/hooks/lib.mjs` (stdin JSON payload; exi
 | ----------------- | ----------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `guard-paths.mjs` | `PreToolUse` (`Edit\|MultiEdit\|Write`)               | default | Blocks edits to generated/vendored paths (`node_modules/`, `dist/`, `package-lock.json`, `dashboards/dashboard.schema.json`, `public/data/`, `*-snapshots/`, `src/theme/generated/`, `public/favicon.svg`, `docs/tokens/contrast-matrix.md`, `catalog.json`, `src/spec/generated/`, `.env*`) and blocks editing `DESIGN.md` › `Do's and Don'ts` unless on a `taste/*` branch.                                                                                                                 |
 | `post-edit.mjs`   | `PostToolUse` (`Edit\|MultiEdit\|Write`)              | 120 s   | Formats edited files with Prettier; runs `eslint --max-warnings=0` + `tsc --noEmit` on `.ts/.tsx/.js/.mjs`; runs `spec:schema` + `spec:validate` on `src/spec*` or `src/components/d3/charts*`; validates edited `dashboards/*.dashboard.ya?ml` (and appends JSONL telemetry when `FACTORY_TELEMETRY` is set); runs `tokens:build` + `design:build` on `tokens/` or `scripts/tokens/`; runs `design:lint` + `design:check` on `DESIGN.md`; runs `lld:check` on `docs/lld/<id>.{md,props.ts}`. |
-| `stop-verify.mjs` | `Stop`; `SubagentStop` (`spec-author\|chart-builder`) | 300 s   | Blocks completion while `npm run verify` fails. Skips when `stop_hook_active` is true, when the agent is read-only (`verifier`, `design-reviewer`), or when `git status --porcelain` shows no changes in `src`, `dashboards`, `scripts`, `tests`, `public`, `tokens`, `docs/lld`, `DESIGN.md`, or `package.json`.                                                                                                                                                                             |
+| `stop-verify.mjs` | `Stop`; `SubagentStop` (`spec-author\|chart-builder`) | 300 s   | Blocks completion while `npm run verify` fails. Skips when `stop_hook_active` is true, when the agent is read-only (`verifier`, `design-reviewer`), or when `git status --porcelain` shows no changes in `src`, `dashboards`, `scripts`, `tests`, `public`, `tokens`, `docs/lld`, `DESIGN.md`, `package.json`, `briefs`, or `eslint.config.js`.                                                                                                                                               |
 
 ### Subagents (`.claude/agents/`)
 
