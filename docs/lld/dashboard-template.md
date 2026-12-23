@@ -9,7 +9,6 @@ renderEngine: react
 composes: [title-band, filter-bar, kpi-card, chart-panel, skeleton]
 source: [src/dashboard/DashboardView.tsx]
 package: '@factory/panels'
-registryItem: '@factory/dashboard-template'
 figmaNode: null
 tokens:
   [

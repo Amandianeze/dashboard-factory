@@ -7,6 +7,7 @@
 [Transforms](../../src/data/transforms.ts) ·
 [Dataset loader](../../src/data/useDatasets.ts) ·
 [ADR-002: Chart authoring layer](../adr/ADR-002-chart-authoring-layer.md) ·
+[ADR-006: Open backend & semantic interoperability](../adr/ADR-006-open-backend-and-semantic-interoperability.md) ·
 [Gate 1: token architecture](../tokens/gate-1.md) ·
 [Gate 4: LLD system](../lld/gate-4.md) ·
 [Interactions LLD](../interactions/lld.md) ·
@@ -18,7 +19,7 @@
 
 Today every dashboard reads a static JSON fixture (`source: 'fixture'`) into browser memory via `loadDataset` (`src/data/useDatasets.ts`), runs client-side filters, intervals, and rollups in `src/data/transforms.ts`, and duplicates formatting across raw `D3FormatString` specifiers and Flint `DatasetCommon.semantics`. That keeps v1 deterministic, but leaves four architectural debts called out across earlier gates:
 
-1. **No server-side pushdown for `source: 'api'`:** `DatasetSpec` (`src/spec/schema.ts`) already reserves `source: 'api'` with an `endpoint` path, yet `loadDataset` simply fetches a full row array and `checkSpecFile` (`scripts/lib/specs.ts`) skips API datasets entirely.
+1. **No server-side pushdown for `source: 'api'`:** `DatasetSpec` (`src/spec/schema.ts`) already reserves `source: 'api'` with an `endpoint` path, yet `loadDataset` simply fetches a full row array and `checkSpecFile` (`scripts/lib/specs.ts`) skips fixture loading and row checks for API datasets (schema, semantic-type and panel compile checks still run).
 2. **Duplicated format and semantic definitions:** Per `docs/tokens/gate-1.md` (§ Not done / deferred #4) and `docs/adr/ADR-002-chart-authoring-layer.md` (§ Consequences), `tokens/format.json` exists, yet panel specs still repeat raw d3-format strings while Flint reads `datasets.<id>.semantics` (`DatasetCommon.semantics`).
 3. **Field-only KPI comparisons:** Per `docs/lld/gate-4.md` (§ Open questions #2 & Decisions #2), `KpiComparison` (`docs/lld/kpi-value.props.ts`) only supports `compareTo.field` (e.g. `previous_close`), deferring calendar period offsets (YoY, MoM, WoW, YTD) to the semantic layer.
 4. **Complex DAX gaps in Power BI imports:** Per `docs/powerbi-importer/lld.md` (§1 Non-goals, §4.2) and `scripts/powerbi/parse-dax.ts` (`classifyDaxMeasure`), unit-scaled wrappers and complex DAX (`SAMEPERIODLASTYEAR`, `DATEADD`, `TOTALYTD`, `CALCULATE`, `VAR ... RETURN`, `DIVIDE`) are logged as approximated or skipped rather than bound to named semantic measures.
@@ -30,7 +31,7 @@ Today every dashboard reads a static JSON fixture (`source: 'fixture'`) into bro
 1. **Tier 0 harness stabilization is complete** (`scripts/factory/lib.ts` telemetry, `profile-fixture.ts` / `render-panel.ts` headless tooling, model-pinning confound fixes, and ADR-002 benchmark fixtures).
 2. **`factory.yml` calibration runs and the ADR-002 revisit complete** (`docs/factory/phase-4.md` §9.4), so the harness and schema surface under test are not mutated mid-benchmark.
 3. **A formal Phase 3 package LLD gate is approved** (`docs/lld/gate-4.md` § Not done / deferred), adding package LLDs for the `format` module and semantic layer outside `docs/lld/` (e.g. `docs/format/lld.md`, `docs/semantic/lld.md`, following `docs/interactions/lld.md` and `docs/powerbi-importer/lld.md`) so `scripts/catalog/build.ts` and `pnpm run lld:check` (`scripts/lld/check.ts`) remain strictly clean and unaffected.
-4. **Zod 4 readiness check passes** (§4.5), ensuring schema extensions do not lock `zod-to-json-schema` into a brittle migration path.
+4. **Zod 4 upgrade** (§4.5): done (2026-12-23).
 
 ---
 
@@ -40,14 +41,14 @@ Today every dashboard reads a static JSON fixture (`source: 'fixture'`) into bro
 
 Every renderer currently consumes filtered `Row[]` produced in the browser by `applyFilters` and pure aggregation helpers in `src/data/transforms.ts`:
 
-| Helper / symbol                                          | Current behavior                                                                                                                                   | Callers                                                                                           |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `applyFilters(rows, panelId, filters, state, intervals)` | Exact string match on `FilterSpec.field` (`selectedValues`) + inclusive `IntervalValue` bounds via `intervalKey`                                   | `Dashboard` page / panel wiring                                                                   |
-| `resolveIntervals` & `INTERVAL_TIME_UNITS`               | Maps Vega-Lite `x.timeUnit` (`utcyearmonthdate` → `day`, `utcyearweek` → `week`, `utcyearmonth` → `month`) to `Period`                             | `src/spec/schema.ts`, `src/data/transforms.ts`                                                    |
-| `periodStart(t, unit)` & `nextPeriodStart(t, unit)`      | UTC calendar bucketing; weeks start Sunday and split at `Date.UTC(y, 0, 1)` to match Vega-Lite `utcyearweek`                                       | `intervalKey`, `normalizeInterval`, `brushToInterval`, `intervalToBrush`, `trendSeries`           |
-| `aggregate(rows, field, op)`                             | Scalar `sum`, `mean`, `min`, `max`, `count`, `distinct` (`NaN` when empty/non-finite)                                                              | `KpiCard` (`src/renderers/KpiCard.tsx`), `groupAggregate`                                         |
-| `groupAggregate(rows, keys, field, op)`                  | Preserves first-seen group order; supports `sum`, `mean`, `count`                                                                                  | `rankRows` (`src/components/d3/charts.ts`), `buildPlotlyFigure` (`src/renderers/plotlyFigure.ts`) |
-| `trendSeries(rows, x, field, op, timeUnit)`              | Orders by `orderKey(x)`, optionally buckets via `periodStart`, drops partial first/last periods when `< median days`, returns `(number \| null)[]` | `KpiCard` → `Sparkline`                                                                           |
+| Helper / symbol                                          | Current behavior                                                                                                                                                                                                                                                                                                | Callers                                                                                           |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `applyFilters(rows, panelId, filters, state, intervals)` | Exact string match on `FilterSpec.field` (`selectedValues`) + inclusive `IntervalValue` bounds via `intervalKey`                                                                                                                                                                                                | `Dashboard` page / panel wiring                                                                   |
+| `resolveIntervals` & `INTERVAL_TIME_UNITS`               | Maps Vega-Lite `x.timeUnit` (`utcyearmonthdate` → `day`, `utcyearweek` → `week`, `utcyearmonth` → `month`) to `Period`                                                                                                                                                                                          | `src/spec/schema.ts`, `src/data/transforms.ts`                                                    |
+| `periodStart(t, unit)` & `nextPeriodStart(t, unit)`      | UTC calendar bucketing; weeks start Sunday and split at `Date.UTC(y, 0, 1)` to match Vega-Lite `utcyearweek`                                                                                                                                                                                                    | `intervalKey`, `normalizeInterval`, `brushToInterval`, `intervalToBrush`, `trendSeries`           |
+| `aggregate(rows, field, op)`                             | Scalar `sum`, `mean`, `min`, `max` (`NaN` when no finite value); `count` and `distinct` (`0` when empty)                                                                                                                                                                                                        | `KpiCard` (`src/renderers/KpiCard.tsx`), `groupAggregate`                                         |
+| `groupAggregate(rows, keys, field, op)`                  | Preserves first-seen group order; supports `sum`, `mean`, `count`                                                                                                                                                                                                                                               | `rankRows` (`src/components/d3/charts.ts`), `buildPlotlyFigure` (`src/renderers/plotlyFigure.ts`) |
+| `trendSeries(rows, x, field, op, timeUnit)`              | Without `timeUnit`, groups and orders by `orderKey(x)`. With `timeUnit`, buckets dates by `periodStart`, orders by UTC bucket start, and with more than 2 buckets drops a first/last bucket with fewer distinct days than `min(upper-middle observed day count, calendar length)`. Returns `(number \| null)[]` | `KpiCard` → `Sparkline`                                                                           |
 
 ### 2.2 Server pushdown vs client parity for `source: 'api'`
 
@@ -72,11 +73,66 @@ export interface DatasetQuery {
 
 1. **UTC calendar-period parity:** Server endpoints implementing `timeUnit: 'day' | 'week' | 'month'` **must** match `periodStart` / `nextPeriodStart` in `src/data/transforms.ts` — specifically UTC boundaries, Sunday-start weeks, and the 1 January year split matching Vega-Lite's `utcyearweek`. Endpoints that cannot emit Vega-Lite-compatible Sunday-split weeks must pre-bucket or declare `granularity` in the dataset contract rather than silently shifting week labels.
 2. **Interval bound flooring:** Just like `normalizeInterval` and `applyFilters`, an interval `{ from, to, unit }` matches a row iff `periodStart(row[field], unit)` lies in `[from, to]` inclusive.
-3. **Partial-period flagging:** `trendSeries` currently drops a leading or trailing period whose distinct-day count is below the median period size. Under server pushdown, pre-aggregated rows lose daily cardinality, so the API response envelope (§4.1) carries `meta.partialPeriods?: Record<string, boolean>` (or `dayCount` per bucket) so `Sparkline` (`KpiCard.tsx`) and `scripts/profile-fixture.ts` preserve the exact partial-period guard without dropping valid pre-aggregated months.
-4. **Empty & null semantics:** `aggregate` returns `NaN` (`null` over JSON) for empty sets or missing numeric values — never `0` — so `FormattedValue` renders `—` and `computeDeltas` (`src/components/panels/kpi-value.tsx`) suppresses misleading `-100%` deltas.
-5. **Two-tier execution mode (`capability`):**
+3. **Partial-period flagging:** With `timeUnit`, `trendSeries` currently drops a leading or trailing period only when there are more than two buckets and its distinct-day count is below the smaller of the upper-middle observed day count (`sizes[floor(n/2)]` of the sorted per-bucket counts) and the calendar length of the period. Without `timeUnit`, it keeps every group it forms. In either mode, it skips rows with a missing, empty or unorderable `x` value. Under server pushdown, pre-aggregated rows lose daily cardinality, so the API response envelope (§4.1) carries `meta.partialPeriods?: Record<string, boolean>` (or `dayCount` per bucket) so `Sparkline` (`KpiCard.tsx`) and `scripts/profile-fixture.ts` preserve the exact partial-period guard without dropping valid pre-aggregated months.
+4. **Empty & null semantics:** `aggregate` returns `NaN` (`null` over JSON) for `sum`, `mean`, `min` and `max` over empty sets or missing numeric values — never `0` (`count` and `distinct` return `0` when empty) — so `FormattedValue` renders `—` and `computeDeltas` (`src/components/panels/kpi-value.tsx`) suppresses misleading `-100%` deltas.
+5. **Two-tier execution mode (`mode`):**
    - `raw`: Endpoint returns `Row[]` (filtered or full); client executes `transforms.ts` identically to fixtures (smallest step for initial API endpoints).
    - `pushdown`: Endpoint accepts `DatasetQuery` (`POST` or canonical query params) per panel or batched per dashboard and returns pre-aggregated `Row[]` keyed by the panel's requested `measures` and `groupBy`. Panels whose engine still computes transforms natively (e.g. Vega-Lite `transform` / `bin` / `timeUnit`, or Flint templates) receive the lowest common grain declared by the panel rather than double-aggregating.
+
+### 2.3 Open-source backend sources (`SQLite`, `DuckDB`, `PostgreSQL`, `GraphQL`)
+
+A core architectural boundary of Dashboard Factory ([ADR-006](../adr/ADR-006-open-backend-and-semantic-interoperability.md)) is that the **underlying data backend stays open-source and self-hostable** — never locked into Microsoft Fabric or any single cloud BI ecosystem. The Phase 3 backend query layer compiles `DatasetQuery` against four first-class open-source backend adapters:
+
+| Backend source | Role & sweet spot                                                                                   | `DatasetQuery` execution strategy                                                                                                                       | Parity notes                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SQLite**     | Embedded, single-file relational store for local dev, edge/desktop apps, and small operational data | Parameterized SQL builder (`WHERE IN`, `GROUP BY`, `ORDER BY`, `LIMIT`) over `raw` or `pushdown` mode                                                   | Express UTC day/week/month bucketing with explicit UTC date expressions matching `periodStart` / Sunday-split `utcyearweek`; preserve `NULL` aggregates (never `0`) |
+| **DuckDB**     | Embedded analytical OLAP engine for fast aggregations, Parquet/CSV/Iceberg files, and CI parity     | Columnar SQL pushdown (`GROUP BY`, window/period-offset CTEs, ratio aggregates after grouping); ideal reference engine for offline contract tests       | Align `date_trunc` / Sunday-split week logic to `periodStart` (`src/data/transforms.ts`); supports high-cardinality scans without shipping raw rows to browser      |
+| **PostgreSQL** | Production multi-user relational/analytical database with indexing, views, and RBAC/RLS             | Parameterized SQL pushdown with CTEs for `PeriodOffsetExpr` and `RatioMeasureExpr`; supports connection pooling and role-scoped queries                 | Enforce `AT TIME ZONE 'UTC'` on all temporal bucketing and interval predicates; return `meta.partialPeriods` / `meta.asOf` from query metadata                      |
+| **GraphQL**    | Schema-typed API gateway for federated services and operational backends without direct SQL         | Typed GraphQL query/variable compiler mapping `where`, `intervals`, `groupBy`, `measures`, `orderBy`, and `limit` onto declared schema fields/resolvers | Supports `raw` mode (fetch typed nodes + client `transforms.ts`) when a GraphQL server lacks server-side group-by, and `pushdown` mode for analytical resolvers     |
+
+```mermaid
+flowchart LR
+  subgraph Sources["Open-Source Data Sources"]
+    SQLite["SQLite"]
+    DuckDB["DuckDB"]
+    Postgres["PostgreSQL"]
+    GraphQL["GraphQL"]
+  end
+
+  OM["OpenMetadata Data Catalog (MCP + REST)"]
+  Ossie["Apache Ossie Semantic Model (YAML/JSON)"]
+  PBIModel["Power BI Semantic Model (.pbip / TMDL)"]
+  OtherBI["Other BI Semantic Models"]
+  Compiler["Semantic & Query Compiler (DatasetQuery)"]
+  SB["Storybook UI/Viz Catalog (MCP + catalog.json)"]
+  Spec["DashboardSpec (dashboards/*.dashboard.yaml)"]
+
+  SQLite & DuckDB & Postgres & GraphQL --> OM
+  OM -->|"Schemas, lineage & glossary"| Ossie
+  OM -->|"Synthesize / sync"| PBIModel
+  Ossie <-->|"apache/ossie-converters"| PBIModel
+  Ossie <-->|"apache/ossie-converters"| OtherBI
+
+  Ossie --> Compiler
+  Compiler --> SQLite & DuckDB & Postgres & GraphQL
+  Compiler -.->|"Optional live DAX / RLS"| PBIModel
+
+  Ossie -->|"Measures, grains & formats"| Spec
+  SB -->|"Components, renderers & tokens"| Spec
+  Spec -->|"source: api"| Compiler
+```
+
+Backend connection details and credentials live **only** in server configuration / environment variables — never inside `dashboards/*.dashboard.yaml` specs, `catalog.json`, or `run.json`. Dashboard specs reference only relative `/api/...` endpoints and declared semantic dataset/measure IDs.
+
+### 2.4 Data catalog discovery & dual-catalog factory loop (`OpenMetadata` ↔ `Storybook`)
+
+In Phase 3, Dashboard Factory will operate as a **two-catalog assembly line** (proposed; today `.mcp.json` registers only `playwright`, `context7` and `storybook`) ([ADR-006](../adr/ADR-006-open-backend-and-semantic-interoperability.md)):
+
+1. **Discover via OpenMetadata (Data Catalog):** The factory connects to **OpenMetadata** (via its MCP server `{OMURL}/mcp` or REST API) to inspect database/API services (**SQLite**, **DuckDB**, **PostgreSQL**, **GraphQL**, and cataloged **Power BI** assets): table schemas, primary/foreign-key joins, column profiles, data quality checks, lineage, and business glossary terms.
+2. **Synthesize the backend semantic model:** From that catalog metadata plus a dashboard brief, the factory builds its own governed semantic model targeting either:
+   - **Open-source semantic model:** an **Apache Ossie** YAML/JSON model backed by SQLite, DuckDB, PostgreSQL, or GraphQL (executed via the `DatasetQuery` compiler), **or**
+   - **Power BI Semantic Model:** a `.pbip`/TMDL semantic model emitted via `apache/ossie-converters` (or authored via the Power BI Authoring MCP server) for teams standardizing on Power BI / Fabric.
+3. **Connect to Storybook (UI & Visualization Catalog) to build the frontend via spec:** Once the semantic model defines the available measures, dimensions, temporal grains, polarity, and format tokens, the factory queries **Storybook** (`http://localhost:6006/mcp`) and `catalog.json` to select the right built panel organisms (`kpi-card`, `data-table`, `chart-panel`), chart engines ([ADR-002](../adr/ADR-002-chart-authoring-layer.md)), and DTCG tokens, then emits a validated `dashboards/<id>.dashboard.yaml` spec.
 
 ---
 
@@ -186,6 +242,24 @@ export const KpiCompareTo = z.union([
 
 This ensures Power BI pages like `fp-scenario-v2` and `variance-waterfall-extended` (`docs/powerbi-importer/lld.md` §5) retain genuine YoY/margin semantics once Phase 3 lands, while keeping client-side evaluation strictly limited to safe, deterministic declarative ASTs (never `eval` or arbitrary DAX).
 
+### 3.4 Apache Ossie semantic interchange & Power BI / Fabric synergies
+
+To keep Dashboard Factory's semantic layer vendor-neutral while maximizing synergy with Power BI and Microsoft Fabric ([ADR-006](../adr/ADR-006-open-backend-and-semantic-interoperability.md)), Phase 3 adopts **Apache Ossie** (incubating — formerly Open Semantic Interchange / OSI) as the canonical interchange format for repository semantic models:
+
+1. **One open semantic definition, any backend or BI tool:**
+   - Datasets, relationships, dimensions, `SemanticMeasure` definitions, grains, and format metadata can be authored or exported as **Apache Ossie** YAML/JSON alongside the open-source backend adapters (**SQLite**, **DuckDB**, **PostgreSQL**, **GraphQL**).
+   - Using `apache/ossie-converters` (and thin factory adapters), any backend-backed semantic model in Dashboard Factory can be converted to or from **Power BI Semantic Models** (`.pbip`/TMDL), Fabric Semantic Views, and other Ossie-compliant BI semantic layers (e.g., Snowflake Semantic Views) without re-implementing metric definitions.
+   - Constructs outside Apache Ossie's portable core (advanced DAX calculation groups, custom visual-level hacks, engine-specific RLS scripts) are preserved as explicit extensions or flagged in conversion reports rather than silently lost.
+2. **Synergies with Power BI, Fabric Apps, and Rayfin CLI (without Fabric lock-in):**
+   - **Power BI & Power BI Semantic Models:**
+     - _Migrate in:_ `pnpm run import:powerbi` imports `.pbip` (PBIR v2.0.0 + TMDL) layouts and visuals; in Phase 3, TMDL tables, relationships, and supported measures also convert into Apache Ossie definitions so the imported dashboard can immediately run on DuckDB, PostgreSQL, SQLite, or GraphQL.
+     - _Export out:_ Teams who author open semantic models in Dashboard Factory can emit `.pbip`/TMDL Power BI Semantic Models via Apache Ossie so Power BI Desktop and self-service analysts share identical metrics.
+     - _Optional live Power BI query adapter:_ Organizations already running governed Power BI Semantic Models may optionally wire a Power BI DAX/RLS adapter behind `/api/...` (using Phase 3 `auth: 'bearer'` for Entra ID tokens) while keeping the dashboard spec completely agnostic to whether rows come from DuckDB, PostgreSQL, GraphQL, or Power BI.
+   - **Fabric Apps & Rayfin CLI:**
+     - **Fabric Apps** scaffolded and deployed via Microsoft's **Rayfin CLI** (`@microsoft/rayfin-cli`, `npx rayfin up`) share Dashboard Factory's code-first, AI-agent-friendly architecture.
+     - Dashboard Factory's spec-driven panels, the `@factory/*` npm packages (once the package split that [ADR-004](../adr/ADR-004-catalog-distribution.md) defers to a second app exists), Phase 7 host theming (`useHostTheme()`), and host auth hook (`getAuthHeaders` in §4.2) are designed to drop cleanly into a Rayfin-managed Fabric App when teams want Fabric workspace hosting, Entra ID auth, or transactional write-back workflows.
+     - **Architectural boundary:** Unlike native Fabric Apps—which default to Fabric-managed BaaS, OneLake, and Power BI Semantic Models—Dashboard Factory keeps its core data storage (**SQLite**, **DuckDB**, **PostgreSQL**, **GraphQL**) and semantic contract (**Apache Ossie**) 100% open-source and runnable outside Microsoft Fabric.
+
 ---
 
 ## 4. Typed API dataset contract (`source: 'api'`)
@@ -257,7 +331,7 @@ Currently `useDatasets.ts` creates a single `AbortController` per `datasets` ref
 
 ### 4.3 Contract tests & `spec:validate` (`scripts/lib/specs.ts`)
 
-Line 55 of `scripts/lib/specs.ts` notes:
+`checkSpecFile` in `scripts/lib/specs.ts` notes:
 
 ```ts
 if (ds.source !== 'fixture') continue; // api datasets are checked by contract tests (phase 3)
@@ -270,34 +344,37 @@ Phase 3 fulfills that comment without requiring a live backend during `pnpm run 
    - Validates `DatasetQuery` serialization, response envelope parsing, `AbortError` suppression, TTL cache hits/evictions, auth header injection, and parity between `transforms.ts` client execution and mock `pushdown` endpoint responses.
    - Ensures `source: 'api'` specs without `contractFixture` still pass cross-reference validation (`fields`, `measures`, `filters`, `interactions`) while emitting a clear contract-test requirement in CI when live endpoints are registered.
 
-### 4.4 MCP metric catalog exposure (`.mcp.json`)
+### 4.4 MCP data & metric catalog exposure (`.mcp.json`)
 
-Today `.mcp.json` configures four MCP servers: `playwright`, `context7`, `shadcn`, and `storybook` (`http://localhost:6006/mcp`). When agents author dashboards (`/new-dashboard`, `spec-author`), they discover UI components via `catalog.json` / Storybook MCP, but have no structured catalog for approved business metrics, dimensions, and grain rules.
+Today `.mcp.json` configures three MCP servers: `playwright`, `context7`, and `storybook` (`http://localhost:6006/mcp`). When agents author dashboards (`/new-dashboard`, `spec-author`), they discover UI and visualization components via `catalog.json` (the **Storybook MCP** is available while Storybook runs, and no pipeline step requires it today), but have no structured catalog for upstream data sources, table joins, or approved business metrics.
 
-Phase 3 adds a read-only **Metric Catalog MCP server** (`scripts/mcp/metrics.ts`, registered in `.mcp.json` under `metrics` using stdio transport):
+Phase 3 completes the **two-catalog MCP topology** by pairing **OpenMetadata MCP** (upstream data catalog) with a read-only **Metric Catalog MCP server** (`scripts/mcp/metrics.ts`) alongside **Storybook MCP**:
 
-| MCP primitive | Name / URI                  | Payload & grounding                                                                                                                                                                                   |
-| ------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Resource      | `factory://metrics/catalog` | Generated metric & dataset index compiled from `dashboards/*.dashboard.yaml` + semantic catalog definitions (names, descriptions, `fields`, `measures`, `format` tokens, allowed `grain`, `polarity`) |
-| Tool          | `list_datasets`             | Lists available fixture and `source: 'api'` datasets, declared fields, semantic types, and supported query mode (`raw` \| `pushdown`)                                                                 |
-| Tool          | `get_metric_definition`     | Returns exact field/measure ID, `FormatTokenRef`, `KpiCompareTo` defaults, valid grains (`day` \| `week` \| `month`), and Flint `semanticType` so agents never invent format strings or aggregates    |
-| Tool          | `validate_query_plan`       | Dry-runs a `DatasetQuery` against the semantic catalog (checking field existence, valid grain, and `sum`/`mean` quantitative constraints) before writing YAML                                         |
+1. **OpenMetadata MCP (`{OMURL}/mcp`, configured in `.mcp.json` via env-backed URL/token when connected):**
+   - Exposes OpenMetadata's unified metadata graph (tables, columns, PK/FK relationships, data quality/profiles, lineage, glossary terms, and service metadata for SQLite, DuckDB, PostgreSQL, GraphQL, and Power BI).
+   - Used by the factory during discovery to understand how to connect to backend sources and synthesize a new Apache Ossie or Power BI semantic model.
+2. **Factory Metric Catalog MCP (`scripts/mcp/metrics.ts`, registered in `.mcp.json` under `metrics` using stdio transport):**
+   - Strictly read-only over committed repository files (Apache Ossie semantic models + `dashboards/*.dashboard.yaml`), so offline CI and deterministic `factory:run` benchmarks work without live database or OpenMetadata credentials.
 
-Security & determinism rules: the MCP server is strictly read-only, reads only committed repository files (no live database credentials, no network calls), and has a `--check` build target (`pnpm run metrics:build --check`) mirroring `catalog:build -- --check`.
+| MCP primitive | Name / URI                  | Payload & grounding                                                                                                                                                                                                                                         |
+| ------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resource      | `factory://metrics/catalog` | Generated metric & dataset index compiled from `dashboards/*.dashboard.yaml` + Apache Ossie semantic catalog definitions (names, descriptions, OpenMetadata FQNs, `fields`, `measures`, `format` tokens, `grain`, `polarity`, backend adapter capabilities) |
+| Tool          | `list_datasets`             | Lists available fixture and `source: 'api'` datasets, declared fields, semantic types, OpenMetadata lineage references, and supported query mode (`raw` \| `pushdown`)                                                                                      |
+| Tool          | `get_metric_definition`     | Returns exact field/measure ID, `FormatTokenRef`, `KpiCompareTo` defaults, valid grains (`day` \| `week` \| `month`), and Flint `semanticType` so agents pair metrics with Storybook components without guessing                                            |
+| Tool          | `validate_query_plan`       | Dry-runs a `DatasetQuery` against the semantic catalog (checking field existence, valid grain, and `sum`/`mean` quantitative constraints) before writing YAML                                                                                               |
+
+Security & determinism rules: the local `metrics` MCP server is strictly read-only, reads only committed repository files (no live database credentials, no network calls), and will get a `--check` build target (a proposed `pnpm run metrics:build --check`; the script does not exist yet) mirroring `catalog:build -- --check`. Live OpenMetadata MCP access is opt-in via host environment variables and never embeds credentials in `.mcp.json` or dashboard specs.
 
 ### 4.5 Zod 4 upgrade readiness
 
-`package.json` currently pins `"zod": "^3.25.76"` and `"zod-to-json-schema": "^3.25.2"`. `scripts/export-schema.ts` uses `zodToJsonSchema(DashboardSpec, { name: 'DashboardSpec', $refStrategy: 'none' })` to emit `dashboards/dashboard.schema.json`.
+**Done (2026-12-23).** `package.json` pins `"zod": "^4.6.7"` and `zod-to-json-schema` is removed. `scripts/export-schema.ts` emits `dashboards/dashboard.schema.json` with `z.toJSONSchema(DashboardSpec, { target: 'draft-07', io: 'input' })`, and every `z.record` takes an explicit key schema.
 
-Before adding new Phase 3 unions (`FormatSpec`, `KpiCompareTo`, `SemanticMeasure`, extended `DatasetSpec`) to `src/spec/schema.ts`, prepare the schema layer for Zod 4 compatibility:
+For the new Phase 3 unions (`FormatSpec`, `KpiCompareTo`, `SemanticMeasure`, extended `DatasetSpec`) in `src/spec/schema.ts`:
 
-1. **Avoid Zod v3-only patterns in new schemas:**
-   - Prefer 2-arg `z.record(z.string(), valueSchema)` in new schemas and migrate existing 1-arg `z.record(valueSchema)` calls (`src/spec/schema.ts` lines 26, 39, 153, 169, 190, 210, 213, 260, and 264 currently use the 1-arg form; Zod 4 requires explicit key schemas).
-   - Prefer `z.discriminatedUnion` with `.strict()` objects over nested `.superRefine` transforms where JSON Schema needs clean `oneOf` / `anyOf` branches.
-   - Replace deprecated `z.ZodIssueCode.custom` in `crossReferences` (`src/spec/schema.ts` line 304) and `formatZod` (`src/spec/validate.ts` line 9) via a small helper module when migrating.
-2. **JSON Schema generation (`scripts/export-schema.ts`):**
-   - `zod-to-json-schema@3.25.2` targets Zod v3 internals; Zod 4 ships built-in `z.toJSONSchema()`.
-   - When upgrading `zod` to v4 (`zod/v4` or `zod@4.x`), swap `zodToJsonSchema` in `scripts/export-schema.ts` to `z.toJSONSchema(DashboardSpec, ...)` and diff `dashboards/dashboard.schema.json` to guarantee editor YAML autocomplete (`yaml-language-server`) and `pnpm run spec:schema --check` stay identical or strictly compatible.
+- Use two-argument `z.record(z.string(), valueSchema)`.
+- Prefer `z.discriminatedUnion` with `.strict()` objects over nested `.superRefine` transforms where JSON Schema needs clean `oneOf` / `anyOf` branches.
+- `z.ZodIssueCode.custom` is deprecated but still works in Zod 4. Replace it when `crossReferences` or `formatZod` next change.
+- After a schema change, run `pnpm run spec:schema` and confirm editor YAML autocomplete (`yaml-language-server`) still accepts the committed specs.
 
 ---
 
@@ -305,12 +382,12 @@ Before adding new Phase 3 unions (`FormatSpec`, `KpiCompareTo`, `SemanticMeasure
 
 Once the §1 deferral gates are cleared, Phase 3 lands in four incremental, independently verifiable PRs:
 
-| Step   | Scope                                                                                                             | Primary files touched                                                                                                                                           | Gate / check                                                |
-| ------ | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| **3A** | Package LLDs for `format` and `semantic-layer` + `FormatTokenRef` resolution                                      | `docs/format/lld.md`, `docs/semantic/lld.md`, `src/spec/d3Format.ts`, `src/theme/generated/themes.ts` consumers                                                 | Package LLD gate + `pnpm run lld:check` + `pnpm run verify` |
-| **3B** | Semantic measures + `KpiCompareTo` period offsets + client `transforms.ts` parity                                 | `src/spec/schema.ts`, `docs/lld/kpi-value.props.ts`, `src/data/transforms.ts`, `src/renderers/{KpiCard,FlintChart,VegaLiteChart,PlotlyChart,vegaChartData}.ts*` | `pnpm run spec:schema` + unit & e2e invariance tests        |
-| **3C** | Typed `source: 'api'` contract (`DatasetQuery`, auth, LRU/TTL cache, abort, `contractFixture` in `spec:validate`) | `src/spec/schema.ts`, `src/data/useDatasets.ts`, `scripts/lib/specs.ts`, `tests/unit/api-datasets.test.ts`                                                      | Mock API contract suite + `pnpm run verify`                 |
-| **3D** | Power BI complex DAX bridge + Metric Catalog MCP + Zod 4 migration                                                | `scripts/powerbi/parse-dax.ts`, `scripts/powerbi/map-visuals.ts`, `scripts/mcp/metrics.ts`, `.mcp.json`, `scripts/export-schema.ts`                             | Power BI golden tests + MCP smoke test + `pnpm run verify`  |
+| Step   | Scope                                                                                                                                                                    | Primary files touched                                                                                                                                           | Gate / check                                                            |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| **3A** | Package LLDs for `format` and `semantic-layer` (including Apache Ossie mapping) + `FormatTokenRef` resolution                                                            | `docs/format/lld.md`, `docs/semantic/lld.md`, `src/spec/d3Format.ts`, `src/theme/generated/themes.ts` consumers                                                 | Package LLD gate + `pnpm run lld:check` + `pnpm run verify`             |
+| **3B** | Semantic measures + `KpiCompareTo` period offsets + client `transforms.ts` parity                                                                                        | `src/spec/schema.ts`, `docs/lld/kpi-value.props.ts`, `src/data/transforms.ts`, `src/renderers/{KpiCard,FlintChart,VegaLiteChart,PlotlyChart,vegaChartData}.ts*` | `pnpm run spec:schema` + unit & e2e invariance tests                    |
+| **3C** | Typed `source: 'api'` contract + open-source backend adapters (SQLite, DuckDB, PostgreSQL, GraphQL) + auth/cache/abort/contracts                                         | `src/spec/schema.ts`, `src/data/useDatasets.ts`, `scripts/lib/specs.ts`, backend adapters, `tests/unit/api-datasets.test.ts`                                    | Mock & embedded (SQLite/DuckDB) contract suite + `verify`               |
+| **3D** | OpenMetadata catalog discovery & semantic synthesis, Apache Ossie ↔ Power BI TMDL converters, complex DAX bridge, Metric Catalog MCP, optional Power BI/Rayfin host seam | `scripts/powerbi/parse-dax.ts`, `scripts/powerbi/map-visuals.ts`, OpenMetadata/Ossie synthesis CLI, `scripts/mcp/metrics.ts`, `.mcp.json`                       | Power BI, OpenMetadata & Ossie golden tests + MCP smoke test + `verify` |
 
 ---
 

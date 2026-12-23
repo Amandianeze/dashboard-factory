@@ -8,7 +8,6 @@ status: beta
 renderEngine: react
 composes: []
 package: '@factory/ui'
-registryItem: '@factory/empty-state'
 figmaNode: null
 tokens:
   - empty-state.title.text

@@ -14,7 +14,6 @@ source:
   - src/components/panels/panel-frame.tsx
   - src/renderers/PanelRenderer.tsx
 package: '@factory/panels'
-registryItem: '@factory/panel-frame'
 figmaNode: null
 tokens:
   [

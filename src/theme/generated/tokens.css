@@ -1024,26 +1024,3 @@
     --motion-duration-slow: 0ms;
   }
 }
-
-/* shadcn/ui variable aliases, so copied-in components follow the semantic tier. */
-:root {
-  --background: var(--color-bg-canvas);
-  --foreground: var(--color-text-primary);
-  --card: var(--color-bg-surface);
-  --card-foreground: var(--color-text-primary);
-  --popover: var(--color-bg-surface-raised);
-  --popover-foreground: var(--color-text-primary);
-  --primary: var(--color-bg-accent);
-  --primary-foreground: var(--color-text-on-accent);
-  --muted-foreground: var(--color-text-muted);
-  --destructive: var(--color-status-danger);
-  --border: var(--color-border-subtle);
-  --input: var(--color-border-control);
-  --ring: var(--color-focus-ring);
-  --radius: var(--radius-panel);
-  --chart-1: var(--color-data-categorical-1);
-  --chart-2: var(--color-data-categorical-2);
-  --chart-3: var(--color-data-categorical-3);
-  --chart-4: var(--color-data-categorical-4);
-  --chart-5: var(--color-data-categorical-5);
-}

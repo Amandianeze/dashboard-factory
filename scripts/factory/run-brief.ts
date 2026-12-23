@@ -19,12 +19,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { checkSpecFile, DASHBOARD_DIR } from '../lib/specs';
+import { checkSpecFile, DASHBOARD_DIR, designDonts, loadFixture } from '../lib/specs';
 import { ROOT } from '../lib/root';
 import {
   BRIEF_DIR,
   checkBrief,
   checkExpect,
+  protectedChanges,
   claudeArgs,
   DEFAULT_RUN,
   loadBrief,
@@ -217,8 +218,10 @@ if (spec?.spec) {
     '--reporter=line',
   ]);
   check('chart text alternatives', alts.ok, alts.output);
-  const expect = checkExpect(brief, spec.spec);
+  const expect = checkExpect(brief, spec.spec, loadFixture);
   check('brief expectations', expect.length === 0, expect.join('\n'));
+  const donts = await designDonts(spec.spec, loadFixture);
+  check("DESIGN.md Don'ts", donts.length === 0, donts.join('\n'));
 }
 
 /* 3. Evidence. */
@@ -241,17 +244,22 @@ const between = treeBefore && treeAfter ? [treeBefore, treeAfter] : undefined;
 const patch = between && sh('git', ['diff', '--binary', `--output=${patchFile}`, ...between]);
 const names =
   between &&
-  spawnSync('git', ['diff', '--name-only', '-z', ...between], {
+  spawnSync('git', ['diff', '--name-status', '--no-renames', '-z', ...between], {
     cwd: ROOT,
     encoding: 'utf8',
     maxBuffer: 64 << 20,
   });
-const changedFiles = names?.status === 0 ? names.stdout.split('\0').filter(Boolean) : [];
+const nameStatus = names?.status === 0 ? names.stdout : '';
+// -z output alternates status and path.
+const changedFiles = nameStatus.split('\0').filter((_, i) => i % 2 === 1);
 check(
   'changes recorded',
   !!patch?.ok && changedFiles.length > 0,
   !between ? 'git could not snapshot the working tree' : (patch?.output ?? 'no changes'),
 );
+// The checks above ran in this tree, so they count only if the run left them as it found them.
+const offLimits = protectedChanges(nameStatus, brief.id, Object.keys(spec?.spec?.panels ?? {}));
+check('gates, inputs and other dashboards untouched', offLimits.length === 0, offLimits.join('\n'));
 const passed = checks.every((c) => c.ok);
 const version = sh(bin, ['--version']);
 const agentModels = readAgentModels();

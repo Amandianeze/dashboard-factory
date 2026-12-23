@@ -1,4 +1,4 @@
-import type { TopLevelSpec } from 'vega-lite';
+import type { Config, TopLevelSpec } from 'vega-lite';
 import type { Row } from '../data/transforms';
 import type { VegaLitePanel } from '../spec/types';
 import { vegaLiteConfig } from '../theme/generated/engines';
@@ -28,8 +28,25 @@ export function buildVegaLiteSpec(
     width: 'container',
     height: 'container',
     autosize: { type: 'fit', contains: 'padding' },
-    config: { ...vegaLiteConfig[theme], ...(config ?? {}) },
+    config: mergeConfig(vegaLiteConfig[theme], config ?? {}),
   } as TopLevelSpec;
+}
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * The theme config with a spec's `config` over it, one level deep: Vega-Lite config is a set of
+ * blocks (`axis`, `legend`, `range`, …), so `{ axis: { grid: false } }` changes the grid and keeps
+ * the themed axis colours and fonts. Arrays and scalars replace.
+ */
+function mergeConfig(theme: Config, author: Record<string, unknown>): Config {
+  const merged: Record<string, unknown> = { ...theme };
+  for (const [key, value] of Object.entries(author)) {
+    const base = merged[key];
+    merged[key] = isPlainObject(base) && isPlainObject(value) ? { ...base, ...value } : value;
+  }
+  return merged as Config;
 }
 
 /** The spec with brush `name` drawn over `range` (x data units), or as built when no range. */

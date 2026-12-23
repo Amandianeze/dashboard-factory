@@ -70,5 +70,164 @@
         ]
       }
     ]
-  }
+  },
+  "disableClaudeAiConnectors": true,
+  "deniedMcpServers": [
+    {
+      "serverName": "plugin:1password:1password"
+    },
+    {
+      "serverName": "plugin:cv-builder:cv-builder"
+    },
+    {
+      "serverName": "plugin:design:asana"
+    },
+    {
+      "serverName": "plugin:design:atlassian"
+    },
+    {
+      "serverName": "plugin:design:figma"
+    },
+    {
+      "serverName": "plugin:design:gmail"
+    },
+    {
+      "serverName": "plugin:design:google calendar"
+    },
+    {
+      "serverName": "plugin:design:intercom"
+    },
+    {
+      "serverName": "plugin:design:linear"
+    },
+    {
+      "serverName": "plugin:design:notion"
+    },
+    {
+      "serverName": "plugin:design:slack"
+    },
+    {
+      "serverName": "plugin:dropbox:claude_app_mcp"
+    },
+    {
+      "serverName": "plugin:hostinger:hostinger"
+    },
+    {
+      "serverName": "plugin:imessage:imessage"
+    },
+    {
+      "serverName": "plugin:Notion:notion"
+    },
+    {
+      "serverName": "plugin:parallel:parallel-search"
+    },
+    {
+      "serverName": "plugin:postman:postman"
+    },
+    {
+      "serverName": "plugin:product-management:amplitude"
+    },
+    {
+      "serverName": "plugin:product-management:amplitude-eu"
+    },
+    {
+      "serverName": "plugin:product-management:asana"
+    },
+    {
+      "serverName": "plugin:product-management:atlassian"
+    },
+    {
+      "serverName": "plugin:product-management:clickup"
+    },
+    {
+      "serverName": "plugin:product-management:figma"
+    },
+    {
+      "serverName": "plugin:product-management:fireflies"
+    },
+    {
+      "serverName": "plugin:product-management:gmail"
+    },
+    {
+      "serverName": "plugin:product-management:google calendar"
+    },
+    {
+      "serverName": "plugin:product-management:intercom"
+    },
+    {
+      "serverName": "plugin:product-management:linear"
+    },
+    {
+      "serverName": "plugin:product-management:monday"
+    },
+    {
+      "serverName": "plugin:product-management:notion"
+    },
+    {
+      "serverName": "plugin:product-management:pendo"
+    },
+    {
+      "serverName": "plugin:product-management:similarweb"
+    },
+    {
+      "serverName": "plugin:product-management:slack"
+    },
+    {
+      "serverName": "plugin:productivity:asana"
+    },
+    {
+      "serverName": "plugin:productivity:atlassian"
+    },
+    {
+      "serverName": "plugin:productivity:clickup"
+    },
+    {
+      "serverName": "plugin:productivity:gmail"
+    },
+    {
+      "serverName": "plugin:productivity:google calendar"
+    },
+    {
+      "serverName": "plugin:productivity:linear"
+    },
+    {
+      "serverName": "plugin:productivity:monday"
+    },
+    {
+      "serverName": "plugin:productivity:notion"
+    },
+    {
+      "serverName": "plugin:productivity:slack"
+    },
+    {
+      "serverName": "plugin:redis-development:redis-docs"
+    },
+    {
+      "serverName": "plugin:sentry:sentry"
+    },
+    {
+      "serverName": "plugin:slack:slack"
+    },
+    {
+      "serverName": "plugin:stack:chrome-devtools"
+    },
+    {
+      "serverName": "plugin:stack:playwright"
+    },
+    {
+      "serverName": "plugin:stack:shadcn"
+    },
+    {
+      "serverName": "plugin:telegram:telegram"
+    },
+    {
+      "serverName": "plugin:testdino:testdino"
+    },
+    {
+      "serverName": "plugin:tres-finance-plugin:TRES Finance"
+    },
+    {
+      "serverName": "plugin:vercel:vercel"
+    }
+  ]
 }

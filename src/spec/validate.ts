@@ -34,7 +34,7 @@ export function validateDashboard(input: unknown): ValidationResult {
     const fields = spec.datasets[panel.dataset]?.fields ?? {};
     for (const key of entry.fieldProps) {
       const f = (props.data as Record<string, unknown>)[key];
-      if (typeof f === 'string' && !(f in fields))
+      if (typeof f === 'string' && !Object.hasOwn(fields, f))
         errors.push(
           `panels.${id}.props.${key}: field "${f}" is not declared in dataset "${panel.dataset}"`,
         );

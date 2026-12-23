@@ -10,7 +10,6 @@ composes:
   - formatted-value
   - delta-indicator
 package: '@factory/panels'
-registryItem: '@factory/kpi-value'
 figmaNode: null
 tokens:
   - kpi.value.typography
