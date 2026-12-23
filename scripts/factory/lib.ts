@@ -326,7 +326,10 @@ const PROTECTED = [
  */
 export function protectedChanges(nameStatus: string, id: string, panelIds: string[]): string[] {
   // Baselines are <id>-chromium-<os>.png and <id>--<panel>-chromium-<os>.png (dashboards.spec.ts).
-  const baselines = new Set([id, ...panelIds.map((p) => `${id}--${p}`)]);
+  // Playwright writes `-` for each run of characters that are not a letter, a digit or `-`, so the
+  // panel `day_high` has the baseline `<id>--day-high`.
+  const fileName = (s: string) => s.replace(/[^0-9A-Za-z-]+/g, '-');
+  const baselines = new Set([id, ...panelIds.map((p) => `${id}--${p}`)].map(fileName));
   const own = (path: string) =>
     path === `dashboards/${id}.dashboard.yaml` ||
     baselines.has(
