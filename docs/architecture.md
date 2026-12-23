@@ -44,7 +44,7 @@ flowchart LR
   exact-once placement of every panel in `layout.rows`, `kind` ↔ `renderer` compatibility,
   declared dataset fields for every panel (walking Vega-Lite specs while ignoring `transform[].as`
   derived fields, Flint encodings, KPI `comparison`/`trend` fields, Plotly traces, and Table
-  columns; a KPI with `aggregate: count` needs no declared `field`, and a Table `sort.field` must
+  columns; a KPI with `aggregate: count` still names a `field`, which the dataset need not declare, and a Table `sort.field` must
   be one of its columns), valid `d3-format` strings (`src/spec/d3Format.ts`), shared dataset between filters
   and their `appliesTo` targets, and interaction constraints (single-view `vega-lite` source, no
   hand-written `params`, UTC-only `timeUnit` allowlist, targets share dataset and exclude source).
@@ -98,10 +98,13 @@ flowchart LR
 
 The runtime does **not** guess or auto-select an engine; each panel spec declares both `kind` and
 `renderer`, and schema validation checks that `kind` allows `renderer`. Engine choice happens at
-**authoring time** (by humans, `spec-author`, or `scripts/powerbi/map-visuals.ts`) following the
-order in `CLAUDE.md` ("Choosing a renderer"). [ADR-002](adr/ADR-002-chart-authoring-layer.md)
-gives the reasons; its table lists Plotly before D3, which differs from `CLAUDE.md` only in how
-the two last resorts are listed:
+**authoring time**. People and agents (`spec-author`) follow the order in `CLAUDE.md` ("Choosing a
+renderer"), shown below. [ADR-002](adr/ADR-002-chart-authoring-layer.md) records the default engine
+per chart family and the reasons; its table has no Table row and lists Plotly before D3. The Power
+BI importer does not use this order: `scripts/powerbi/map-visuals.ts` maps each Power BI visual
+type to a fixed renderer.
+
+The order in `CLAUDE.md`:
 
 1. `kpi` for single headline numbers (with optional comparison/sparkline) and `table` for exact
    lookups.
@@ -137,9 +140,9 @@ flowchart LR
 ```
 
 - **Tier enforcement:** `scripts/tokens/validate.ts` verifies mode parity across themes and
-  densities, requires every semantic/component/density token to be a reference (literal `number`
-  tokens are exempt; the design rule is that it references a lower tier, so a rebrand edits
-  primitives only), rejects orphan primitives, enforces WCAG contrast (`4.5:1` text, `7:1` in `hc`,
+  densities, requires every semantic/component/density token to contain at least one reference (a
+  composite such as typography can mix references and literals; literal `number` tokens are exempt;
+  the design rule is that these tiers reference a lower tier, so a rebrand edits primitives only), rejects orphan primitives, enforces WCAG contrast (`4.5:1` text, `7:1` in `hc`,
   `3:1` non-text), checks color-vision-deficiency (CVD) separability via CIEDE2000, validates
   sequential/diverging lightness ramps, and checks `tokens/format.json` with `d3-format` /
   `d3-time-format`.
@@ -184,8 +187,9 @@ flowchart LR
   `scripts/catalog/build.ts` enforces downward-only composition (organisms may compose organisms).
 - **Coverage gate:** `npm run catalog:build` fails unless every built (`beta` or `stable`) item has
   valid front matter, existing source/props/token/ADR links, and a story file
-  `<id>.stories.tsx` anywhere under `src/stories/` whose title matches (`coverage()` in
-  `scripts/catalog/build.ts`; 26 story files today, kept in `src/stories/<level>/` by convention).
+  named after the item id (`<id>.stories.tsx`, anywhere under `src/stories/`) whose `title` starts
+  with a Storybook section (`Foundations`, `Atoms`, `Molecules`, `Organisms`, `Templates`, `Pages`
+  or `BI Patterns`) followed by `/` and a name (`coverage()` in `scripts/catalog/build.ts`; 26 story files today, kept in `src/stories/<level>/` by convention).
 - **Distribution:** none today. The `@factory` shadcn registry was removed (ADR-004 amendment,
   2026-12-23); components stay in `src/` until a second app arrives, then split into npm packages
   (`@factory/tokens`, `ui`, `panels`). `.github/workflows/pages.yml` publishes Storybook and
@@ -268,8 +272,9 @@ flowchart LR
 - **CI workflow and reporting:** `.github/workflows/factory.yml` is manual `workflow_dispatch` only
   (inputs: `briefs`, `repeat` 1–10, `max_budget_usd`, `open_pr`). It runs `plan` → `run` (matrix of
   brief × attempt, max 3 parallel, pinned `@anthropic-ai/claude-code@2.1.339`, Playwright container
-  with Inter, API-key leak scan before uploading 90-day artifacts) → `report` → optional `draft-pr`
-  (applies `changes.patch` from the first passing run per brief). `npm run factory:collect`
+  with Inter, API-key leak scan before uploading 90-day artifacts). `report` and the optional `draft-pr`
+  (applies `changes.patch` from the first passing run per brief) both follow the run matrix;
+  `draft-pr` does not wait for `report`. `npm run factory:collect`
   downloads past CI artifacts into `factory-runs/collected/` via `gh`, and `npm run factory:report`
   produces Markdown tables (Runs, Setups, By brief with Wilson intervals, and Spec validation by
   renderer with cluster-robust Wilson intervals).

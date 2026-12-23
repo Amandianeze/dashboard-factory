@@ -50,8 +50,10 @@ When you hand a brief to the factory, it runs a structured assembly line:
    standard charts next, and custom charts only when nothing simpler fits.
 2. **Build missing chart pieces (only if needed).** If a brief genuinely needs a custom chart that
    the app does not already have, a builder step adds that reusable chart piece and tests it.
-3. **Check everything automatically.** Each file the agent edits is formatted and gets the checks that fit its type right away. Before the
-   job can finish, the factory runs the full check suite (checking the YAML file, data columns,
+3. **Check everything automatically.** Right after the agent edits a file with its edit tools, the
+   factory formats it (for the file types the formatter handles) and runs the checks that fit that
+   file's location and type. Before the job can finish, the factory runs the full check suite
+   (checking the YAML file, data columns,
    colors and contrast, component docs, and automated browser tests) and renders every panel in a
    real browser to take screenshots and make sure nothing is blank, broken, or cut off.
 4. **Review the design.** A review step inspects the YAML file and the rendered screenshots like a

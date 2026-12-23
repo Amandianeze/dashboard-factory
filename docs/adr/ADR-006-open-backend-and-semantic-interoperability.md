@@ -19,8 +19,10 @@ reserved in `src/spec/schema.ts` for Factory Phase 3. As the factory moves to li
 three goals need to work together:
 
 1. **Automated, catalog-driven end-to-end assembly (Data Catalog ↔ UI Catalog).** On the frontend,
-   the factory already relies on **Storybook** (`http://localhost:6006/mcp`) and `catalog.json` so
-   agents know which UI/visualization components exist and how to assemble them into a YAML spec.
+   the factory already relies on `catalog.json` so agents know which UI/visualization components
+   exist and how to assemble them into a YAML spec. The **Storybook** MCP endpoint
+   (`http://localhost:6006/mcp`) is available while Storybook runs, but no step of today's authoring
+   pipeline requires it; using it in the pipeline is part of this proposal.
    The backend needs a symmetric **Data Catalog** (**OpenMetadata**) so the factory can inspect
    real schemas, relationships, lineage, data quality, and business glossary terms, synthesize its
    own semantic model (open-source or Power BI), and then pair that semantic model with Storybook

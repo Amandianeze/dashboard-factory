@@ -105,8 +105,9 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 
 ## Harness
 
-- Hooks (`.claude/settings.json`): edits are formatted, linted, type-checked, LLD-checked and
-  spec-validated immediately; finishing (and mutating subagents `spec-author` / `chart-builder`)
+- Hooks (`.claude/settings.json`): after each `Edit`, `MultiEdit` or `Write`, the file is formatted
+  (the file types Prettier handles) and gets the lint, type, LLD, token and spec checks that fit its
+  path and type; finishing (and mutating subagents `spec-author` / `chart-builder`)
   is blocked while `npm run verify` fails; generated paths are write-protected.
 - Subagents (`.claude/agents/`): `spec-author` (brief → spec), `chart-builder` (implements panels
   and D3 components), `design-reviewer` (chart choice, tokens, layout), `verifier` (runs everything,
