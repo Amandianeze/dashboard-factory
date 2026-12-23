@@ -129,6 +129,9 @@ describe('cross-reference validation', () => {
       s = withInteraction();
       s.panels.trend.spec.encoding.x.timeUnit = 'yearweek';
       expect(errs(s)).toMatch(/x timeUnit "yearweek" can't be brushed/);
+      s = withInteraction();
+      s.panels.trend.spec.encoding.x.timeUnit = 'toString';
+      expect(errs(s)).toMatch(/x timeUnit "toString" can't be brushed/);
     });
     it('rejects targets that are unknown, the source itself, or on another dataset', () => {
       expect(errs(withInteraction({ appliesTo: ['nope'] }))).toMatch(/unknown panel "nope"/);
@@ -199,6 +202,13 @@ describe('fixture rows (every row, not a sample)', () => {
     expect(errors).toEqual([
       'datasets.sales.fields.orders: 1 values do not fit "quantitative" (e.g. "twelve")',
     ]);
+  });
+
+  it('reports a row that is not an object', () => {
+    const errors = errorsWith((rows) => ((rows as unknown[])[3] = null));
+    expect(errors).toContain(
+      'datasets.sales: fixture sales_daily.json must be an array of row objects',
+    );
   });
 
   it('still names a field that no row has', () => {

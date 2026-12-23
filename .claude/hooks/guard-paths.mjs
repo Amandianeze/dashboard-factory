@@ -17,7 +17,7 @@ const RULES = [
   ],
   [
     /-snapshots\//,
-    'Screenshot baselines change only via `npx playwright test -g <dashboard-id> --update-snapshots` (visual-baselines skill) after a reviewed visual change.',
+    'Screenshot baselines change only via the one-dashboard `--update-snapshots` command in the visual-baselines skill, after a reviewed visual change.',
   ],
   [
     /^src\/theme\/generated\//,

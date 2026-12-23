@@ -176,7 +176,7 @@ export function validate(
       if (t.tier !== 'component' || t.type !== 'color') continue;
       const named = t.path.replace(/\.color$/, '').split('.');
       const word = named.at(-1)!;
-      const role = ROLES[word];
+      const role = Object.hasOwn(ROLES, word) ? ROLES[word] : undefined;
       if (!role) {
         if (theme === THEMES[0])
           err(

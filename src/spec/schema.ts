@@ -471,7 +471,7 @@ function crossReferences(d: DashboardShape, ctx: z.RefinementCtx) {
       issue(at('field'), `"${x.field}" is not the x field of panel "${x.source}"`);
     else if (
       xEnc.timeUnit !== undefined &&
-      !(typeof xEnc.timeUnit === 'string' && xEnc.timeUnit in INTERVAL_TIME_UNITS)
+      !(typeof xEnc.timeUnit === 'string' && Object.hasOwn(INTERVAL_TIME_UNITS, xEnc.timeUnit))
     )
       issue(
         at('source'),
