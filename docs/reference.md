@@ -157,8 +157,8 @@ checked for freshness by `pnpm run verify`.
 
 ### `pnpm run verify` (the fast "done" gate)
 
-`scripts/verify.ts` runs 16 checks, at most four at a time, then the story tests on their own. Every
-check runs even when one fails, and the output of failed checks comes last:
+`scripts/verify.ts` runs 14 static checks, at most four at a time, then the two test suites one at a
+time. Every check runs even when one fails, and the output of failed checks comes last:
 
 1. `pnpm run typecheck`
 2. `pnpm run lint`

@@ -1,8 +1,8 @@
 /**
  * Run every check that makes a task "done". Usage: pnpm run verify
  *
- * The checks only read the repository, so they run side by side. The story tests run after them, on
- * their own: they drive a real browser, and time out when the machine is short of CPU.
+ * The static checks only read the repository, so they run side by side. The two test suites run
+ * after them, one at a time: each uses every core, and times out when it is short of CPU.
  * Every check runs even when one fails, and the output of failed checks comes last.
  */
 import { spawn } from 'node:child_process';
@@ -11,9 +11,8 @@ import { ROOT } from './lib/root';
 
 // Longest first, so a long check doesn't start last and run alone.
 const CHECKS = [
-  'test',
-  'lint',
   'typecheck',
+  'lint',
   'spec:validate',
   'eval',
   'design:lint',
@@ -27,7 +26,7 @@ const CHECKS = [
   'spec:schema --check',
   'factory:check',
 ];
-const ALONE = ['test:stories'];
+const ALONE = ['test', 'test:stories'];
 
 const failures: string[] = [];
 
