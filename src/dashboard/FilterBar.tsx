@@ -17,6 +17,11 @@ import {
 
 export type { FilterBarProps };
 
+/**
+ * The dashboard filters, as chip groups, selects and From/To ranges.
+ *
+ * @import import { FilterBar } from '../../dashboard/FilterBar';
+ */
 export function FilterBar({
   filters,
   intervals = [],

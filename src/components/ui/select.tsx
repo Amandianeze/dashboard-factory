@@ -3,6 +3,11 @@ import type { SelectProps } from '../../../docs/lld/select.props';
 
 export type { SelectProps };
 
+/**
+ * Native single-choice dropdown, styled as a pill.
+ *
+ * @import import { Select } from '../../components/ui/select';
+ */
 export function Select({
   label,
   options,

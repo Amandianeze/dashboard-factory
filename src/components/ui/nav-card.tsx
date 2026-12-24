@@ -3,6 +3,11 @@ import type { NavCardProps } from '../../../docs/lld/nav-card.props';
 
 export type { NavCardProps };
 
+/**
+ * Index-page link to one dashboard, listing its validation errors.
+ *
+ * @import import { NavCard } from '../../components/ui/nav-card';
+ */
 export function NavCard({ href, title, description, file, errors }: NavCardProps) {
   return (
     <li className="nav-card">

@@ -7,6 +7,11 @@ import { cn } from '../../lib/cn';
 
 export type { EmptyStateProps };
 
+/**
+ * What a panel shows with no data, or when it fails.
+ *
+ * @import import { EmptyState } from '../../components/ui/empty-state';
+ */
 export function EmptyState({
   variant,
   title,

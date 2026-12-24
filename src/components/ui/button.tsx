@@ -42,6 +42,11 @@ export const buttonVariants = cva(
 
 export type ButtonVariants = VariantProps<typeof buttonVariants>;
 
+/**
+ * Triggers an action; primary, secondary and ghost variants.
+ *
+ * @import import { Button } from '../../components/ui/button';
+ */
 export function Button({
   variant,
   size,

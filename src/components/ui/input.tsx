@@ -26,6 +26,11 @@ export const inputClasses = [
   'disabled:text-(color:--input-disabled-text) disabled:border-(color:--input-disabled-border)',
 ].join(' ');
 
+/**
+ * Single-line text entry.
+ *
+ * @import import { Input } from '../../components/ui/input';
+ */
 export function Input({ type = 'text', invalid, className, ...rest }: InputProps) {
   return (
     <BaseInput

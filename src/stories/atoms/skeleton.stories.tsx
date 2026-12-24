@@ -35,3 +35,13 @@ export const Table = meta.story({ args: { variant: 'table', count: 5 } });
 
 /** Filter chips while their options load (filter-bar `loading`); as tall as a real chip. */
 export const Chip = meta.story({ args: { variant: 'chip', count: 3 } });
+
+/** The Motion toolbar does what the system setting does: no wait, no pulse. */
+export const ReducedMotion = meta.story({
+  args: { variant: 'text' },
+  globals: { motion: 'reduce' },
+  play: async ({ canvasElement }) => {
+    const shape = canvasElement.querySelector('.skeleton-shape')!;
+    await expect(getComputedStyle(shape).animationDuration).toBe('0s, 0s');
+  },
+});

@@ -1,8 +1,15 @@
 /** Badge (docs/lld/badge.md). Proposed (Gate 2 gap: order status). */
 import type { ReactNode } from 'react';
 
-export const BADGE_TONES = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
-export type BadgeTone = (typeof BADGE_TONES)[number];
+// Literal unions, not `(typeof X)[number]`: Storybook's controls and MCP docs can't resolve those.
+export type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+export const BADGE_TONES = [
+  'neutral',
+  'info',
+  'success',
+  'warning',
+  'danger',
+] as const satisfies readonly BadgeTone[];
 
 export interface BadgeProps {
   /** Status colour. Never the only signal: the text must say the status. */

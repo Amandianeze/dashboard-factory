@@ -92,6 +92,11 @@ export function describeTrend(
   return `${subject}: ${last > first ? 'up' : 'down'} from ${formatValue(first)} to ${formatValue(last)}${pct}`;
 }
 
+/**
+ * A word-sized trend line with no axes.
+ *
+ * @import import { Sparkline } from '../../components/panels/sparkline';
+ */
 export function Sparkline({ values, label, highlightLast = true }: SparklineProps) {
   const { tokens } = useTheme();
   const { width, height } = tokens.sparkline;

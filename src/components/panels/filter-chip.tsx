@@ -3,6 +3,11 @@ import type { FilterChipProps } from '../../../docs/lld/filter-chip.props';
 
 export type { FilterChipProps };
 
+/**
+ * Toggle chip (aria-pressed) for one value of a multiselect filter.
+ *
+ * @import import { FilterChip } from '../../components/panels/filter-chip';
+ */
 export function FilterChip({ label, pressed, onPressedChange, disabled }: FilterChipProps) {
   return (
     <button

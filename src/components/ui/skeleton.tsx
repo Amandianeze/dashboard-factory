@@ -14,6 +14,11 @@ const shape = 'skeleton-shape h-(--skeleton-line-height)';
 // Column widths of a table placeholder row: a label, a wide value and a short one.
 const CELLS = ['w-1/4', 'w-1/2', 'w-1/6'];
 
+/**
+ * Placeholder shape shown while data loads.
+ *
+ * @import import { Skeleton } from '../../components/ui/skeleton';
+ */
 export function Skeleton({ variant, count = 3 }: SkeletonProps) {
   const n = Math.max(1, Math.floor(count));
   return (

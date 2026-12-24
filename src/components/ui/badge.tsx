@@ -16,6 +16,11 @@ const DOT: Record<BadgeTone, string> = {
   danger: 'bg-(--badge-danger-dot)',
 };
 
+/**
+ * Short status text with a status colour, e.g. an order status.
+ *
+ * @import import { Badge } from '../../components/ui/badge';
+ */
 export function Badge({ tone = 'neutral', icon, children }: BadgeProps) {
   return (
     <span

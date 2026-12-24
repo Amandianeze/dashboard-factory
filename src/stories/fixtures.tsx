@@ -61,12 +61,20 @@ export const manyOrderRows: Row[] = Array.from({ length: 10_000 }, (_, i) => ({
   order: `#${100001 + i}`,
 }));
 
-/** A panel-sized cell (layout.panel.stacked-min-height) for organisms that fill their parent. */
+/**
+ * A panel-sized cell (layout.panel.stacked-min-height) for organisms that fill their parent.
+ *
+ * @import import { PanelCell } from '../fixtures';
+ */
 export function PanelCell({ children }: { children: ReactNode }) {
   return <div className="grid h-(--layout-panel-stacked-min-height)">{children}</div>;
 }
 
-/** A narrow cell (layout.card.min-width) for overflow stories. */
+/**
+ * A narrow cell (layout.card.min-width) for overflow stories.
+ *
+ * @import import { NarrowCell } from '../fixtures';
+ */
 export function NarrowCell({ children }: { children: ReactNode }) {
   return <div className="grid w-(--layout-card-min-width)">{children}</div>;
 }
