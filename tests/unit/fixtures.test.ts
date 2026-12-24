@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ROOT } from '../../scripts/lib/root';
 import { loadFixture } from '../../scripts/lib/specs';
 import type { Row } from '../../src/data/transforms';
 
@@ -154,5 +157,41 @@ describe('product_monthly.json', () => {
     for (const monthLabel of Object.keys(DAYS_IN_MONTH)) {
       expect(Math.abs(shareSums.get(monthLabel)! - 1)).toBeLessThanOrEqual(0.0005);
     }
+  });
+});
+
+// Invariants rather than exact totals: `pnpm run data:nyc311` replaces the snapshot.
+describe('nyc_311_daily.json', () => {
+  const rows = loadFixture('nyc_311_daily.json') as Row[];
+  const snapshot = JSON.parse(
+    readFileSync(join(ROOT, 'scripts', 'snapshots', 'nyc-311-30d.json'), 'utf8'),
+  ) as { days: string[]; counts: Record<string, Record<string, number[]>> };
+
+  const topTen = (totals: Map<string, number>) =>
+    [...totals.values()].sort((a, b) => b - a).slice(0, 10);
+
+  it('has one row per day × borough × complaint type over 30 days, within the row budget', () => {
+    expect([...new Set(rows.map((r) => r.date))]).toEqual(snapshot.days);
+    expect(snapshot.days).toHaveLength(30);
+    expect(rows.length).toBeLessThanOrEqual(5000);
+    const keys = rows.map((r) => [r.date, r.borough, r.complaint_type].join('|').toUpperCase());
+    expect(new Set(keys).size).toBe(rows.length);
+  });
+
+  it.each(Object.keys(snapshot.counts))('keeps the total and exact top 10 for %s', (borough) => {
+    const expected = new Map<string, number>();
+    for (const [type, counts] of Object.entries(snapshot.counts[borough]!)) {
+      const key = type.toUpperCase();
+      expected.set(key, (expected.get(key) ?? 0) + counts.reduce((sum, n) => sum + n, 0));
+    }
+    const actual = new Map<string, number>();
+    for (const r of rows.filter((r) => String(r.borough).toUpperCase() === borough.toUpperCase())) {
+      const key = String(r.complaint_type);
+      actual.set(key, (actual.get(key) ?? 0) + Number(r.requests));
+    }
+    const sum = (totals: Map<string, number>) => [...totals.values()].reduce((a, b) => a + b, 0);
+    expect(sum(actual)).toBe(sum(expected));
+    actual.delete('Other');
+    expect(topTen(actual)).toEqual(topTen(expected));
   });
 });

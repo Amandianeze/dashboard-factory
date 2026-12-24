@@ -1,0 +1,223 @@
+# yaml-language-server: $schema=./dashboard.schema.json
+version: 1
+id: nyc-311
+title: NYC 311 requests
+description: >-
+  For New York City residents. How many 311 requests were made, how many each day, how do the
+  boroughs compare, and what do people report most? Covers the 30 days shown in the daily chart,
+  from a saved copy of NYC Open Data, not a live feed.
+
+datasets:
+  requests:
+    source: fixture
+    path: nyc_311_daily.json
+    description: >-
+      One row per date, borough and complaint type; requests is a count, so totals sum it. Less
+      common types are grouped as 'Other'. Saved snapshot; refresh with pnpm run data:nyc311, then
+      pnpm run data:fixtures.
+    fields:
+      date: temporal
+      borough: nominal
+      complaint_type: nominal
+      requests: quantitative
+
+filters:
+  - id: borough
+    label: Borough
+    type: select
+    dataset: requests
+    field: borough
+    # not by_borough: filtered to one borough it would have nothing to compare
+    appliesTo: [requests_total, daily, top_complaints]
+
+layout:
+  rows:
+    - height: 132
+      cells:
+        - { panel: requests_total, span: 12 }
+    - height: 340
+      cells:
+        - { panel: daily, span: 12 }
+    - height: 380
+      cells:
+        - { panel: by_borough, span: 5 }
+        - { panel: top_complaints, span: 7 }
+
+panels:
+  requests_total:
+    title: Total requests in 30 days
+    dataset: requests
+    kind: kpi-card
+    renderer: kpi
+    field: requests
+    aggregate: sum
+    format: ',.0f'
+
+  daily:
+    title: Requests per day
+    dataset: requests
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      # room for the last date label
+      padding:
+        left: 5
+        top: 5
+        right: 16
+        bottom: 5
+      mark:
+        type: line
+        point: true
+      encoding:
+        x:
+          field: date
+          timeUnit: utcyearmonthdate
+          type: temporal
+          title: null
+          axis:
+            format: '%b %-d'
+            tickCount:
+              interval: week
+              step: 1
+        y:
+          field: requests
+          aggregate: sum
+          type: quantitative
+          title: null
+          scale:
+            zero: true
+        tooltip:
+          - field: date
+            timeUnit: utcyearmonthdate
+            type: temporal
+            title: Day
+            format: '%b %-d, %Y'
+          - field: requests
+            aggregate: sum
+            type: quantitative
+            title: Requests
+            format: ',.0f'
+
+  by_borough:
+    title: Requests by borough (all boroughs)
+    description: >-
+      Always shows every borough, whatever the filter. Unspecified means the request has no borough
+      recorded.
+    dataset: requests
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      # room for the value label on the longest bar
+      padding:
+        left: 5
+        top: 5
+        right: 24
+        bottom: 5
+      transform:
+        - aggregate:
+            - op: sum
+              field: requests
+              as: total
+          groupby: [borough]
+      encoding:
+        y:
+          field: borough
+          type: nominal
+          sort:
+            field: total
+            op: sum
+            order: descending
+          title: null
+        x:
+          field: total
+          type: quantitative
+          title: null
+          axis: null
+        tooltip:
+          - field: borough
+            type: nominal
+            title: Borough
+          - field: total
+            type: quantitative
+            title: Requests
+            format: ',.0f'
+      layer:
+        - mark: bar
+        - mark:
+            type: text
+            align: left
+            baseline: middle
+            dx: 4
+          encoding:
+            text:
+              field: total
+              type: quantitative
+              format: ',.0f'
+
+  top_complaints:
+    title: Top 10 complaint types
+    description: >-
+      Ranked within the selected borough. Less common types, grouped as 'Other' in the data, are
+      left out, so these bars don't add up to the total.
+    dataset: requests
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      # room for the value label on the longest bar
+      padding:
+        left: 5
+        top: 5
+        right: 24
+        bottom: 5
+      transform:
+        - filter: "datum.complaint_type !== 'Other'"
+        - aggregate:
+            - op: sum
+              field: requests
+              as: total
+          groupby: [complaint_type]
+        - window:
+            - op: row_number
+              as: position
+          sort:
+            - field: total
+              order: descending
+            - field: complaint_type
+              order: ascending
+        - filter: datum.position <= 10
+      encoding:
+        y:
+          field: complaint_type
+          type: nominal
+          sort:
+            field: total
+            op: sum
+            order: descending
+          title: null
+          axis:
+            labelLimit: 200
+        x:
+          field: total
+          type: quantitative
+          title: null
+          axis: null
+        tooltip:
+          - field: complaint_type
+            type: nominal
+            title: Complaint type
+          - field: total
+            type: quantitative
+            title: Requests
+            format: ',.0f'
+      layer:
+        - mark: bar
+        - mark:
+            type: text
+            align: left
+            baseline: middle
+            dx: 4
+          encoding:
+            text:
+              field: total
+              type: quantitative
+              format: ',.0f'
