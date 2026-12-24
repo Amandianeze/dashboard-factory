@@ -32,6 +32,9 @@ encoding:
   x: { field: revenue, aggregate: sum, type: quantitative }
 ```
 
+In a `layer`, `sort: '-x'` is dropped. Give every layer that shares the axis the same field sort:
+`sort: { field: revenue, op: max, order: descending }`.
+
 Heatmap: `mark: rect`, two nominal axes, `color` with an aggregate (uses the sequential ramp).
 
 Derived fields: `transform: [{ calculate: "datum.revenue / datum.orders", as: aov }]` — fields
@@ -39,6 +42,8 @@ created with `as` in `transform` are exempt from the dataset field check.
 
 ## Rules
 
+- No facets (`facet`, `row`, `column`): a faceted spec can't take the panel's size, so it is cut off.
+  For small multiples, use one panel per group.
 - Aggregate in the encoding (`aggregate: sum`) rather than pre-aggregating data.
 - Always set `type` on every encoding channel.
 - Tooltips on every chart; give tooltip numbers a `format`.

@@ -20,6 +20,29 @@ export const COMPILE_SKIPPED =
 /** A typical half-width layout cell; Flint's layout warnings depend on the size it is given. */
 const FLINT_CHECK_SIZE = { width: 560, height: 300 };
 
+/**
+ * Vega-Lite also warns of conflicting sorts when it goes on to keep the order, so that warning
+ * counts only if a scale did lose its sort (`true` is Vega's natural order).
+ */
+function compileWarnings(vl: TopLevelSpec): string[] {
+  const warnings: string[] = [];
+  const logger = {
+    level: () => logger,
+    error: () => logger,
+    warn: (...args: unknown[]) => {
+      warnings.push(args.join(' '));
+      return logger;
+    },
+    info: () => logger,
+    debug: () => logger,
+  };
+  const { scales = [] } = compile(vl, { logger }).spec;
+  const sortLost = scales.some(
+    (s) => 'domain' in s && isRecord(s.domain) && s.domain.sort === true,
+  );
+  return warnings.filter((w) => sortLost || !w.includes('conflicting sort properties'));
+}
+
 /** DESIGN.md › Do's and Don'ts: "Don't use pie or donut charts with more than 5 slices". */
 const MAX_PIE_SLICES = 5;
 const DONTS = "(DESIGN.md › Do's and Don'ts)";
@@ -198,7 +221,9 @@ export function checkSpecFile(
       try {
         // Compiled as it runs: with the brush the runtime adds when it is an interaction source.
         const brush = spec.interactions.find((x) => x.source === id)?.id;
-        compile(buildVegaLiteSpec(panel, (data[panel.dataset] ?? []).slice(0, 50), 'light', brush));
+        const rows = (data[panel.dataset] ?? []).slice(0, 50);
+        for (const w of compileWarnings(buildVegaLiteSpec(panel, rows, 'light', brush)))
+          errors.push(`panels.${id}.spec: Vega-Lite warning: ${w}`);
       } catch (e) {
         errors.push(`panels.${id}.spec: Vega-Lite compile failed: ${(e as Error).message}`);
       }
