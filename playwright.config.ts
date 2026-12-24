@@ -5,6 +5,10 @@ export default defineConfig({
   // A committed test.only would otherwise pass CI while skipping every other test.
   forbidOnly: !!process.env.CI,
   timeout: 30_000,
+  // Every test opens its own page and shares nothing, so tests of one file can run side by side.
+  fullyParallel: true,
+  // CI has the machine to itself; Playwright's default leaves half the cores idle.
+  workers: process.env.CI ? '100%' : undefined,
   // Baselines are only compared inside the pinned Playwright container, where rendering is
   // deterministic, so any changed pixel is a real change: a one-letter typo or a slightly different
   // colour used to fit inside the old 0.2% / 1% allowances. threshold is the per-pixel colour
@@ -26,7 +30,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'pnpm run build && pnpm run preview --port 4173 --strictPort',
+    // Not `pnpm run build`: that typechecks first, which `pnpm run verify` already did.
+    command: 'pnpm exec vite build && pnpm run preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
