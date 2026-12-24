@@ -54,36 +54,39 @@ jobs:
         run: pnpm exec playwright install --only-shell chromium
       - run: ${{ matrix.run }}
 
+  # The baselines are rendered in the Playwright image (visual-baselines skill), which takes 30 s to
+  # unpack. The same Chromium build, pinned by pnpm-lock.yaml, draws the same pixels here as long as
+  # it finds the same font files.
   e2e:
     name: Browser tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # The baselines are rendered in this image (visual-baselines skill). Keep the tag equal to the
-    # @playwright/test version in pnpm-lock.yaml, and review the baselines when it changes.
-    container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
-      options: --ipc=host
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # Runs behind the next steps. Detached from the step's output, or the step would wait for it.
+      - name: Start installing the baseline fonts
+        run: |
+          (.github/scripts/baseline-fonts.sh && touch "$RUNNER_TEMP/fonts.ok"; touch "$RUNNER_TEMP/fonts.done") \
+            > "$RUNNER_TEMP/fonts.log" 2>&1 < /dev/null &
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      # The app uses Inter where installed and bundles no font (DESIGN.md). Without it the image
-      # falls back to a single-weight face, and screenshots can't catch a font-weight regression.
-      - name: Install Inter
-        run: |
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends fonts-inter
-          dpkg-query -W fonts-inter
-          test "$(fc-match -f '%{family[0]}' 'Inter:weight=semibold')" = Inter
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --only-shell chromium
+      - name: Wait for the baseline fonts
+        run: |
+          timeout 120 bash -c 'until [ -f "$RUNNER_TEMP/fonts.done" ]; do sleep 0.2; done' || true
+          cat "$RUNNER_TEMP/fonts.log"
+          test -f "$RUNNER_TEMP/fonts.ok"
+          # A Playwright upgrade can add a font to its image; this names it before a screenshot fails.
+          if missing=$(pnpm exec playwright install-deps --dry-run chromium | grep fonts); then
+            echo "::error::Add to .github/scripts/baseline-fonts.sh:" $missing
+            exit 1
+          fi
       - run: pnpm run test:e2e --reporter=list
       - if: failure()
         uses: actions/upload-artifact@v7
