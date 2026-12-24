@@ -3,11 +3,18 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
+import { globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 const root = dirname(fileURLToPath(import.meta.url));
+
+const unitTests = 'tests/unit/**/*.test.ts';
+/** A module mock only reaches modules no earlier file has loaded, so these files need a fresh worker. */
+const mockedTests = globSync(unitTests, { cwd: root }).filter((file) =>
+  readFileSync(join(root, file), 'utf8').includes('vi.mock('),
+);
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -39,7 +46,18 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: 'unit', include: ['tests/unit/**/*.test.ts'], environment: 'node' },
+        // Files share a worker, so Vega, Zod and TypeScript load once per worker, not once per file.
+        test: {
+          name: 'unit',
+          include: [unitTests],
+          exclude: mockedTests,
+          environment: 'node',
+          isolate: false,
+        },
+      },
+      {
+        extends: true,
+        test: { name: 'unit-mocked', include: mockedTests, environment: 'node' },
       },
       {
         // Every story is a test: it must render, pass its play function and pass axe (a11y).
