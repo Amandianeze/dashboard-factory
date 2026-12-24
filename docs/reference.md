@@ -204,9 +204,10 @@ Configured in `playwright.config.ts`:
 
 ### CI workflows (`.github/workflows/`)
 
-- `ci.yml` — runs on every PR (and called by `pages.yml`) inside
-  `mcr.microsoft.com/playwright:v1.64.1-noble` with `fonts-inter`: sets `DESIGN_DIFF_BASE`, runs
-  `pnpm run verify` and `pnpm run test:e2e --reporter=list`, uploads `test-results/` on failure.
+- `ci.yml` — runs on every PR (and called by `pages.yml`). Parallel jobs: `verify:static` (with
+  `DESIGN_DIFF_BASE` set), `test` and `test:stories` on plain runners, and `test:e2e` inside
+  `mcr.microsoft.com/playwright:v1.64.1-noble` with `fonts-inter`, which uploads `test-results/` on
+  failure. `Verify and browser tests` is the required check: it passes when every job passes.
 - `pages.yml` — runs on push to `master` or manual dispatch: calls `ci.yml`, checks LLDs/catalog,
   runs `pnpm run storybook:build`, copies `catalog.json` into
   `storybook-static/`, and deploys to GitHub Pages.
