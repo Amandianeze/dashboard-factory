@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { COMPILE_SKIPPED } from '../../scripts/lib/specs';
 import {
   briefStats,
+  buildPrompt,
   checkBrief,
   clusteredWilson,
   filterRuns,
@@ -13,6 +14,7 @@ import {
   setups,
   checkExpect,
   claudeArgs,
+  deniedButAllowed,
   errorKind,
   errorPanel,
   findRunFiles,
@@ -52,6 +54,17 @@ describe('briefs', () => {
       const { brief: b, errors } = loadBrief(f);
       expect(errors, f).toEqual([]);
       expect(checkBrief(b!), f).toEqual([]);
+    }
+  });
+
+  it('never puts what a trap brief is testing for in the prompt', () => {
+    const traps = listBriefFiles()
+      .map((f) => loadBrief(f).brief!)
+      .filter((b) => b.trap);
+    expect(traps.map((b) => b.id)).toEqual(['monthly-share-pie', 'revenue-orders-overlay']);
+    for (const b of traps) {
+      expect(buildPrompt(b)).not.toContain(b.trap);
+      expect(buildPrompt(b)).not.toMatch(/trap|a good run/i);
     }
   });
 
@@ -129,6 +142,34 @@ describe('a run', () => {
     expect(r.permissionDenials).toHaveLength(1);
     expect(r.report?.panels.map((p) => p.renderer)).toEqual(['vega-lite', 'flint']);
     expect(r.reportError).toBeUndefined();
+  });
+
+  it('keeps the denials of every turn, each once', () => {
+    const denial = (id: string) => ({ tool_name: 'Bash', tool_use_id: id, tool_input: {} });
+    const result = (...ids: string[]) =>
+      JSON.stringify({ type: 'result', subtype: 'success', permission_denials: ids.map(denial) });
+    const r = readTranscript([result('a', 'b'), result('b', 'c'), result()].join('\n'))!;
+    expect(r.permissionDenials).toEqual(['a', 'b', 'c'].map(denial));
+  });
+
+  it('finds commands the project allows that were denied anyway', () => {
+    const denied = (command: string) => ({ tool_name: 'Bash', tool_input: { command } });
+    const allow = ['Bash(pnpm run:*)', 'Bash(git status:*)', 'Bash(git push:*)'];
+    expect(
+      deniedButAllowed(
+        [
+          denied('pnpm run verify'),
+          denied('git status'),
+          denied('pnpm runner'),
+          denied('node -e 1'),
+          denied('pnpm run verify; node -e 1'),
+          denied('git push origin main'),
+          { tool_name: 'Write', tool_input: { file_path: 'x' } },
+          'not a denial',
+        ],
+        allow,
+      ),
+    ).toEqual(['pnpm run verify', 'git status']);
   });
 
   it('says why a run report is missing or malformed', () => {

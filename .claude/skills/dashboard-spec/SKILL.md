@@ -109,6 +109,8 @@ only declares the interaction. `spec:validate` compiles the source with that par
 - `unknown D3 chart` → use a chart name from `src/components/d3/charts.ts`, or ask chart-builder
   to add one.
 - `Vega-Lite compile failed` → the VL spec is invalid; read the message, check the `vega-lite` skill.
+- `Vega-Lite warning` → Vega-Lite dropped or changed part of the spec, so the chart would not draw as
+  written. For `sort`, `conflicting sort` and facet widths, see the `vega-lite` skill.
 - `missing from fixture rows` → declared field does not exist in the data. `N rows missing the key`
   / `N values do not fit "<type>"` → some rows break the declared field; every row is checked.
   Run `pnpm run data:profile` to see the field's values.

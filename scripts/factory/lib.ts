@@ -32,6 +32,7 @@ export const BriefFrontMatter = z
       })
       .strict()
       .optional(),
+    trap: z.string().min(1).optional(),
   })
   .strict();
 export type BriefFrontMatter = z.infer<typeof BriefFrontMatter>;
@@ -162,6 +163,8 @@ export const buildPrompt = (b: Brief) =>
     b.body,
   ].join('\n');
 
+const GIT_PUSH_RULE = 'Bash(git push:*)';
+
 /** The `claude` arguments for one brief. Not `--bare`: the project's hooks and agents are under test. */
 export function claudeArgs(b: Brief, o: RunOptions = DEFAULT_RUN): string[] {
   return [
@@ -183,7 +186,7 @@ export function claudeArgs(b: Brief, o: RunOptions = DEFAULT_RUN): string[] {
     '--allowedTools',
     'Agent,Skill',
     '--disallowedTools',
-    'Bash(git push:*)',
+    GIT_PUSH_RULE,
     '--max-turns',
     String(o.maxTurns),
     '--max-budget-usd',
@@ -191,7 +194,10 @@ export function claudeArgs(b: Brief, o: RunOptions = DEFAULT_RUN): string[] {
   ];
 }
 
-/** The final `result` message of a `stream-json` transcript, with the fields a run records. */
+/**
+ * The final `result` message of a `stream-json` transcript, with the fields a run records.
+ * `permissionDenials` covers the whole run: each `result` lists only its own turn's.
+ */
 export interface RunResult {
   subtype: string;
   isError: boolean;
@@ -206,11 +212,16 @@ export interface RunResult {
 
 export function readTranscript(jsonl: string): RunResult | undefined {
   let last: Record<string, unknown> | undefined;
+  const denials = new Map<unknown, unknown>();
   for (const line of jsonl.split('\n')) {
     if (!line.trim()) continue;
     try {
       const msg = JSON.parse(line) as Record<string, unknown>;
-      if (msg.type === 'result') last = msg; // a later turn can follow a result
+      if (msg.type !== 'result') continue;
+      last = msg; // a later turn can follow a result
+      if (Array.isArray(msg.permission_denials))
+        for (const d of msg.permission_denials as { tool_use_id?: unknown }[])
+          denials.set(d.tool_use_id, d);
     } catch {
       // a partial last line (killed run): skip it
     }
@@ -225,7 +236,7 @@ export function readTranscript(jsonl: string): RunResult | undefined {
     costUsd: Number(last.total_cost_usd ?? 0),
     durationMs: Number(last.duration_ms ?? 0),
     sessionId: String(last.session_id ?? ''),
-    permissionDenials: Array.isArray(last.permission_denials) ? last.permission_denials : [],
+    permissionDenials: [...denials.values()],
     report: parsed?.success ? parsed.data : undefined,
     reportError: !parsed
       ? 'no structured output'
@@ -233,6 +244,31 @@ export function readTranscript(jsonl: string): RunResult | undefined {
         ? undefined
         : parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
   };
+}
+
+const SHELL_OPERATOR = /[;&|<>`$\n]/;
+const BashDenial = z.object({
+  tool_name: z.literal('Bash'),
+  tool_input: z.object({ command: z.string() }),
+});
+
+export const projectAllowList = (): string[] =>
+  z
+    .object({ permissions: z.object({ allow: z.array(z.string()) }) })
+    .parse(JSON.parse(readFileSync(join(ROOT, '.claude/settings.json'), 'utf8'))).permissions.allow;
+
+export function deniedButAllowed(denials: unknown[], allow: string[]): string[] {
+  const prefixes = allow
+    .filter((rule) => rule !== GIT_PUSH_RULE)
+    .flatMap((rule) => /^Bash\((.+):\*\)$/.exec(rule)?.[1] ?? []);
+  return denials.flatMap((d) => {
+    const command = BashDenial.safeParse(d).data?.tool_input.command.trim();
+    return command &&
+      !SHELL_OPERATOR.test(command) &&
+      prefixes.some((p) => command === p || command.startsWith(`${p} `))
+      ? [command]
+      : [];
+  });
 }
 
 /** How far a KPI may be from a brief's expected number: a tenth of a percent (briefs round). */

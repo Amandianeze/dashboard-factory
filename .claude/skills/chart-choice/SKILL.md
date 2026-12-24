@@ -18,7 +18,7 @@ by region", not "Revenue chart"), then pick.
 | How do parts make up a whole (≤ 5 parts)?  | Stacked bar (100% if only shares matter)        | `vega-lite`                              |
 | How do two measures relate?                | Scatter                                         | VL; `plotly` only if dense + zoom needed |
 | Two categories × one measure               | Heatmap (`rect`)                                | `vega-lite` or `flint` Heatmap           |
-| Compare many small groups                  | Facets / small multiples                        | `vega-lite`                              |
+| Compare many small groups                  | Small multiples, one panel per group            | `vega-lite`                              |
 | Daily pattern over a season                | Calendar heatmap                                | `flint`                                  |
 | Progress vs target; contributions to a net | Bullet; waterfall                               | `flint`                                  |
 | Rank changes over time; before vs after    | Bump; slope                                     | `flint`                                  |
@@ -30,7 +30,7 @@ truncated bar baselines.
 ## Encoding rules
 
 - Bars start at 0; lines may not.
-- ≤ 8 colored series. If there are more, aggregate the tail into "Other" or facet.
+- ≤ 8 colored series. If there are more, aggregate the tail into "Other" or use one panel per group.
 - The same category gets the same color in every panel of a dashboard.
 - Color encodes only what a legend or label can explain; never the only carrier of meaning where
   it matters (add labels or a second channel).

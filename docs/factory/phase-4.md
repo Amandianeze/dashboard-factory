@@ -55,6 +55,7 @@ data: [sales_daily.json] # committed fixtures the brief may use
 expect: # optional, checked after the run (§3.3)
   minPanels: 4
   kpis: [3496113, 27744] # numbers some KPI panel must compute from the fixture
+trap: … # optional: what a trap brief tests. Never sent to the run, which gets only the body
 ---
 
 Who it is for, what decision it supports, and the questions it answers — written the way a person
@@ -98,6 +99,9 @@ claude -p "/new-dashboard $(cat brief body)" \
 - **Permissions:** `acceptEdits` plus the project's existing allow list (`pnpm run:*`, `pnpm exec tsc`,
   …). Nothing can prompt (`--permission-prompts none`); anything outside the list is denied and
   shows up in `permission_denials`. The agent never gets a push credential (§6).
+- **Trust:** Claude Code ignores the project's allow list in a workspace nobody has trusted, and a
+  headless run can't ask. `factory.yml` marks its checkout trusted. Locally, open `claude` in the
+  main checkout once and accept the trust dialog (a git worktree uses the main checkout's trust).
 - **Stop gate:** the existing `Stop` and `SubagentStop` hooks block finishing while `pnpm run
 verify` fails, unchanged.
 - **Structured end:** `--json-schema` makes the final answer a `RunReport`: spec path, panels with
@@ -136,8 +140,12 @@ The run passes when all hold, checked by the runner after Claude exits, not by C
    (the angles the arcs of one plot cover on one ring; layers count together, facets apart).
    This is a grading check, not part of `spec:validate`, because the Power BI importer maps combo
    charts and donuts to those forms on purpose. The trap briefs (`briefs/README.md`) ask for both.
+8. No command on the project's allow list was denied (`deniedButAllowed`), in any turn. Such a run
+   worked without its tools, usually because the workspace isn't trusted (§3.1), so its result says
+   nothing about the harness.
 
-Anything else (a design-review blocker left open, a permission denial) is recorded, not failed.
+Anything else (a design-review blocker left open, any other permission denial) is recorded, not
+failed.
 
 ---
 
@@ -168,8 +176,11 @@ compile checks ran — the summariser reports per renderer:
 - **validations to valid:** until the panel first had no errors; **never valid**; and **invalid
   at end** (never valid, or broken again later);
 - **error kinds:** the message with quoted names replaced by `…`, up to its next colon
-  (`Vega-Lite compile failed`, `Flint warning (dropped-encoding)`,
+  (`Vega-Lite compile failed`, `Vega-Lite warning`, `Flint warning (dropped-encoding)`,
   `field … is not declared in dataset …`), so the same mistake on different fields counts once.
+
+Vega-Lite warnings count as errors since 2026-12-24, as Flint's always have. Runs from before then
+make Vega-Lite look better than it is, so don't compare the two groups.
 
 `pnpm run factory:report` aggregates every `run.json` + `validation.jsonl` it is given into one table
 per renderer, for the ADR-002 revisit.
