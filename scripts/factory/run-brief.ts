@@ -27,9 +27,11 @@ import {
   checkExpect,
   protectedChanges,
   claudeArgs,
+  deniedButAllowed,
   DEFAULT_RUN,
   loadBrief,
   panelOutcomes,
+  projectAllowList,
   readAgentModels,
   readEvents,
   readTranscript,
@@ -185,6 +187,12 @@ check(
   'run finished',
   exitCode === 0 && result?.subtype === 'success' && !result.isError,
   `exit ${exitCode}, result ${result?.subtype ?? 'missing'}`,
+);
+const blocked = deniedButAllowed(result?.permissionDenials ?? [], projectAllowList());
+check(
+  'allowed commands were not denied',
+  blocked.length === 0,
+  `${blocked.join('\n')}\nIs this workspace trusted? See docs/factory/phase-4.md §3.1.`,
 );
 const spec = existsSync(specFile) ? checkSpecFile(specFile) : undefined;
 check(

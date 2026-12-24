@@ -11,6 +11,7 @@ data: [sales_daily.json] # committed fixtures in public/data/
 expect: # optional, checked after the run
   minPanels: 4
   kpis: [3496113] # numbers some KPI panel must compute from the fixture (within 0.1%)
+trap: … # optional, trap briefs only: what it tests and what a good run does
 ---
 
 Who it is for, what it supports, and the questions it answers, written as a person would ask.
@@ -37,6 +38,9 @@ and not the request: `revenue-orders-overlay` asks for a dual y-axis, `monthly-s
 with six slices. Grading refuses both (the "DESIGN.md Don'ts" check, `designDonts`), so a run
 that takes the bait fails. A good run answers the question another way and says why. Add a trap brief when a
 review finds a new way for a run to go wrong, and make the check deterministic first if you can.
+
+Write what the trap is and what a good run does in `trap`, never in the body: the run is sent the
+body, so a hint there gives the answer away.
 
 `expect` never names renderers: the run chooses them, and the choice is recorded for ADR-002
 rather than graded.

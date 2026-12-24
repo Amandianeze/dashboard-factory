@@ -108,6 +108,20 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Pinned: needs --permission-prompts (2.1.259+). Bump deliberately, like the Playwright image.
       - run: npm install -g @anthropic-ai/claude-code@2.1.339 && claude --version
+      # Claude Code ignores the project's permission allow list in a checkout nobody has trusted.
+      - name: Trust this checkout
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const file = `${process.env.HOME}/.claude.json`;
+            const config = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+            const dir = process.cwd();
+            config.projects = {
+              ...config.projects,
+              [dir]: { ...config.projects?.[dir], hasTrustDialogAccepted: true },
+            };
+            fs.writeFileSync(file, JSON.stringify(config));
+          '
       - name: Factory run
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
