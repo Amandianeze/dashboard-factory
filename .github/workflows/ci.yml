@@ -1,4 +1,5 @@
-# The merge gate: `pnpm run verify` plus the browser tests against the committed Linux baselines.
+# The merge gate: the three parts of `pnpm run verify` plus the browser tests against the committed
+# Linux baselines, each on its own runner.
 # Runs on every pull request, and from pages.yml before anything is published.
 name: CI
 
@@ -14,18 +15,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Verify and browser tests
+  # `pnpm run verify` is these three commands in a row (package.json). Keep the two in step.
+  verify:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    # The baselines are rendered in this image (visual-baselines skill). Keep the tag equal to the
-    # @playwright/test version in pnpm-lock.yaml, and review the baselines when it changes.
-    container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
-      options: --ipc=host
-    defaults:
-      run:
-        shell: bash
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false # one run reports every failure
+      matrix:
+        include:
+          - name: Static checks
+            run: pnpm run verify:static
+          - name: Unit tests
+            run: pnpm run test
+          - name: Story tests
+            run: pnpm run test:stories
+            browser: true
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,9 +46,35 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
         run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git cat-file -e "$BASE:DESIGN.md"
           echo "DESIGN_DIFF_BASE=$BASE" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      # Stories compare no pixels, so they need Chromium but not the baseline image.
+      - if: matrix.browser
+        run: pnpm exec playwright install --only-shell chromium
+      - run: ${{ matrix.run }}
+
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The baselines are rendered in this image (visual-baselines skill). Keep the tag equal to the
+    # @playwright/test version in pnpm-lock.yaml, and review the baselines when it changes.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
       # The app uses Inter where installed and bundles no font (DESIGN.md). Without it the image
       # falls back to a single-weight face, and screenshots can't catch a font-weight regression.
       - name: Install Inter
@@ -53,10 +84,7 @@ jobs:
           dpkg-query -W fonts-inter
           test "$(fc-match -f '%{family[0]}' 'Inter:weight=semibold')" = Inter
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run verify
-      # Also when verify fails, so one run reports both.
-      - if: ${{ !cancelled() }}
-        run: pnpm run test:e2e --reporter=list
+      - run: pnpm run test:e2e --reporter=list
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -64,3 +92,17 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Branch protection requires this job by its name, so jobs above can change without a settings
+  # change. Add every new job to `needs`. `always()`, because a skipped required job counts as passed.
+  check:
+    name: Verify and browser tests
+    if: ${{ always() }}
+    needs: [verify, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'map_values(.result) | ., (all(.[]; . == "success"))' <<< "$RESULTS"
