@@ -197,7 +197,7 @@ Configured in `playwright.config.ts`:
     sync, brush persistence across other filters, and clearing.
   - `themes.spec.ts` — renders every dashboard in `dark` and `hc` themes, diffs `#/foundations`, and
     tests `ThemePicker` persistence and system fallback.
-- **Baselines:** Committed baselines are Linux renders (`*-chromium-linux.png`), generated in CI's
+- **Baselines:** Committed baselines are Linux renders (`*-chromium-linux.png`), generated in the
   `mcr.microsoft.com/playwright:v1.64.1-noble` image with `fonts-inter` installed. On macOS,
   `--update-snapshots` writes gitignored `*-darwin.png` files; update committed Linux baselines in
   that Docker image or from CI artifacts (see `.claude/skills/visual-baselines/SKILL.md`).
@@ -205,9 +205,8 @@ Configured in `playwright.config.ts`:
 ### CI workflows (`.github/workflows/`)
 
 - `ci.yml` — runs on every PR (and called by `pages.yml`). Parallel jobs: `verify:static` (with
-  `DESIGN_DIFF_BASE` set), `test` and `test:stories` on plain runners, and `test:e2e` inside
-  `mcr.microsoft.com/playwright:v1.64.1-noble` with `fonts-inter`, which uploads `test-results/` on
-  failure. `Verify and browser tests` is the required check: it passes when every job passes.
+  `DESIGN_DIFF_BASE` set), `test`, `test:stories`, and `test:e2e` with the baseline image's fonts
+  (`.github/scripts/baseline-fonts.sh`), which uploads `test-results/` on failure. `Verify and browser tests` is the required check: it passes when every job passes.
 - `pages.yml` — runs on push to `master` or manual dispatch: calls `ci.yml`, checks LLDs/catalog,
   runs `pnpm run storybook:build`, copies `catalog.json` into
   `storybook-static/`, and deploys to GitHub Pages.

@@ -25,13 +25,14 @@ docker run --rm --ipc=host -v "$PWD":/work -v dashboard-factory-node-modules:/wo
 ```
 
 The image has no Inter, and without it Chromium falls back to a single-weight font: every text
-pixel changes and semibold titles render regular. Always install `fonts-inter` first, as CI does
-(`.github/workflows/ci.yml`). Add `-g '(^| )<dashboard-id> renders every panel$'` to run one
+pixel changes and semibold titles render regular. Always install `fonts-inter` first. CI compares
+outside the image, with the same Chromium build and the image's exact font files
+(`.github/scripts/baseline-fonts.sh`). Add `-g '(^| )<dashboard-id> renders every panel$'` to run one
 dashboard. `-g` is a regex over the full test title, so a bare `-g <dashboard-id>` also selects
 every dashboard whose id contains that id.
 
 The gate is exact (`maxDiffPixels: 0`, per-pixel `threshold: 0.05` in `playwright.config.ts`):
-rendering in the pinned container is deterministic, so any failing pixel is a real change.
+rendering with a pinned browser and fonts is deterministic, so any failing pixel is a real change.
 
 ## When a screenshot test fails
 

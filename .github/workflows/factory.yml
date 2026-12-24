@@ -1,5 +1,5 @@
 # Factory runs (docs/factory/phase-4.md §5): committed briefs through /new-dashboard, headless, in
-# the same container as CI, then graded by `pnpm run factory:run`. Manual only: each run spends API
+# the baselines' container, then graded by `pnpm run factory:run`. Manual only: each run spends API
 # money (capped per run; `repeat` runs each brief up to 10 times). The Claude job has a read-only token; the opt-in draft PR is opened by
 # a separate job after the run, from the run's own changes.patch.
 name: Factory run
@@ -79,7 +79,8 @@ jobs:
       max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.runs) }}
-    # The image the Linux baselines are rendered in (see ci.yml); a new dashboard's are made here.
+    # The image the Linux baselines are rendered in; a new dashboard's are made here. Keep the tag equal
+    # to the @playwright/test version in pnpm-lock.yaml, and review the baselines when it changes.
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
       options: --ipc=host
