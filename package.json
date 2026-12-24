@@ -28,6 +28,7 @@
     "import:powerbi": "tsx scripts/powerbi/cli.ts",
     "data:fixtures": "tsx scripts/generate-fixtures.ts",
     "data:yahoo": "tsx scripts/fetch-yahoo-sp500.ts",
+    "data:nyc311": "tsx scripts/fetch-nyc-311.ts",
     "panel:render": "tsx scripts/render-panel.ts",
     "data:profile": "tsx scripts/profile-fixture.ts",
     "tokens:build": "tsx scripts/tokens/build.ts",

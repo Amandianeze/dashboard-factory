@@ -182,6 +182,63 @@ function productMonthly(trajectoryRows: TrajectoryRow[]): MonthlyRow[] {
   return rows;
 }
 
+type Nyc311Snapshot = { days: string[]; counts: Record<string, Record<string, number[]>> };
+
+const titleCase = (s: string) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
+/**
+ * NYC 311 requests from the committed snapshot (`pnpm run data:nyc311` refreshes it), one row per
+ * day × borough × complaint type. To stay in the row budget, only types in some borough's top 10
+ * keep their name, so a top 10 is exact for the city and for each borough; the rest are 'Other'.
+ */
+function nyc311Daily() {
+  const snap = JSON.parse(
+    readFileSync(join(import.meta.dirname, 'snapshots', 'nyc-311-30d.json'), 'utf8'),
+  ) as Nyc311Snapshot;
+
+  // Agencies file the same type as "HEAT/HOT WATER" and "Heat/Hot Water": prefer the mixed case.
+  const names = new Map<string, string>();
+  for (const type of Object.values(snap.counts).flatMap((types) => Object.keys(types))) {
+    const key = type.toUpperCase();
+    if (!names.has(key) || type !== key) names.set(key, type);
+  }
+
+  const boroughs = Object.entries(snap.counts).map(([borough, types]) => {
+    const daily = new Map<string, number[]>();
+    for (const [type, counts] of Object.entries(types)) {
+      const name = names.get(type.toUpperCase()) ?? type;
+      const prev = daily.get(name);
+      daily.set(name, prev ? prev.map((n, i) => n + (counts[i] ?? 0)) : counts);
+    }
+    return { borough: titleCase(borough), daily };
+  });
+
+  const total = (counts: number[]) => counts.reduce((sum, n) => sum + n, 0);
+  const topTen = (types: Map<string, number[]>) =>
+    [...types]
+      .sort((a, b) => total(b[1]) - total(a[1]))
+      .slice(0, 10)
+      .map(([type]) => type);
+  const city = new Map<string, number[]>();
+  for (const { daily } of boroughs)
+    for (const [type, counts] of daily) city.set(type, [...(city.get(type) ?? []), ...counts]);
+  const named = new Set([city, ...boroughs.map((b) => b.daily)].flatMap(topTen));
+
+  const rows = [];
+  for (const [i, date] of snap.days.entries()) {
+    for (const { borough, daily } of boroughs) {
+      const requests = new Map<string, number>();
+      for (const [type, counts] of daily) {
+        const complaint_type = named.has(type) ? type : 'Other';
+        requests.set(complaint_type, (requests.get(complaint_type) ?? 0) + (counts[i] ?? 0));
+      }
+      for (const [complaint_type, n] of requests)
+        if (n > 0) rows.push({ date, borough, complaint_type, requests: n });
+    }
+  }
+  return rows;
+}
+
 mkdirSync(OUT, { recursive: true });
 const rows = salesDaily();
 writeFileSync(join(OUT, 'sales_daily.json'), JSON.stringify(rows));
@@ -200,3 +257,7 @@ console.log(`wrote ${trajectoryRows.length} rows → public/data/product_traject
 const monthlyRows = productMonthly(trajectoryRows);
 writeFileSync(join(OUT, 'product_monthly.json'), JSON.stringify(monthlyRows));
 console.log(`wrote ${monthlyRows.length} rows → public/data/product_monthly.json`);
+
+const nyc311Rows = nyc311Daily();
+writeFileSync(join(OUT, 'nyc_311_daily.json'), JSON.stringify(nyc311Rows));
+console.log(`wrote ${nyc311Rows.length} rows → public/data/nyc_311_daily.json`);
