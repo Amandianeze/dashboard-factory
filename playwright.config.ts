@@ -2,13 +2,13 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  // A committed test.only would otherwise pass CI while skipping every other test.
-  forbidOnly: !!process.env.CI,
-  timeout: 30_000,
   // Every test opens its own page and shares nothing, so tests of one file can run side by side.
   fullyParallel: true,
   // CI has the machine to itself; Playwright's default leaves half the cores idle.
   workers: process.env.CI ? '100%' : undefined,
+  // A committed test.only would otherwise pass CI while skipping every other test.
+  forbidOnly: !!process.env.CI,
+  timeout: 30_000,
   // Baselines are only compared inside the pinned Playwright container, where rendering is
   // deterministic, so any changed pixel is a real change: a one-letter typo or a slightly different
   // colour used to fit inside the old 0.2% / 1% allowances. threshold is the per-pixel colour
