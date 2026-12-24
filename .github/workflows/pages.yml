@@ -18,13 +18,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A squash merge of an up-to-date branch gives `master` the exact tree its pull request passed CI
+  # with. Testing it again finds nothing new, so `test` runs only for a tree CI has not passed: a
+  # merge that combined changes, a direct push, or a manual run. Any doubt or API error runs it.
+  tested:
+    name: Look for a CI pass of this tree
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - id: look
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tree() { gh api "repos/$REPO/git/commits/$1" --jq .tree.sha; }
+          head=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+            --jq "map(select(.merge_commit_sha == \"$SHA\"))[0].head.sha // empty") || exit 0
+          [ -n "$head" ] || { echo "No pull request made this commit."; exit 0; }
+          ours=$(tree "$SHA") && theirs=$(tree "$head") || exit 0
+          [ -n "$ours" ] && [ "$ours" = "$theirs" ] || { echo "The tree differs from $head."; exit 0; }
+          # The newest run of the merge gate (ci.yml) on that commit.
+          result=$(gh api -X GET "repos/$REPO/commits/$head/check-runs" \
+            -f check_name='Verify and browser tests' -f filter=latest \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions")] | max_by(.started_at).conclusion') || exit 0
+          [ "$result" = success ] || { echo "CI on $head: ${result:-none}."; exit 0; }
+          echo "CI passed tree $ours at $head."
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' }}
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
 
   build:
-    needs: test
+    needs: [tested, test]
+    # A skipped `test` counts only when `tested` found the pass.
+    if: >-
+      ${{ !cancelled() && (needs.test.result == 'success' ||
+      (needs.test.result == 'skipped' && needs.tested.outputs.passed == 'true')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -48,6 +88,8 @@ jobs:
 
   deploy:
     needs: build
+    # Without this a skipped `test` would skip the deploy too.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
