@@ -55,3 +55,15 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # A pull request can read master's caches but not another pull request's, so master keeps the
+  # toolchain cached for ci.yml. Same runner as ci.yml, or the keys differ.
+  cache:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          browser: true

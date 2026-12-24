@@ -1,0 +1,70 @@
+name: Set up the toolchain
+description: >-
+  Node, pnpm and node_modules, plus Chromium and the baseline fonts for browser jobs. Restored
+  installed, from a cache keyed on the lockfile. On a miss it installs everything, then saves it.
+inputs:
+  browser:
+    description: Also set up Chromium and the fonts the screenshot baselines are rendered with
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        package-manager-cache: false
+    # ImageOS (say, ubuntu24) is in the keys because fonts and binaries belong to one Ubuntu release.
+    - id: image
+      shell: bash
+      run: echo "os=$ImageOS-$RUNNER_ARCH" >> "$GITHUB_OUTPUT"
+    # Exact keys only, no restore-keys: these are installed trees, right for one lockfile and no other.
+    # A pull request reads its own caches and master's, which the `cache` job in pages.yml fills.
+    - id: deps
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.pnpm-cli
+          node_modules
+        key: deps-v1-${{ steps.image.outputs.os }}-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+    - id: browser
+      if: inputs.browser == 'true'
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/baseline-fonts
+        key: browser-v1-${{ steps.image.outputs.os }}-${{ hashFiles('pnpm-lock.yaml', '.github/actions/setup/*') }}
+
+    # Runs behind the next steps. Detached from the step's output, or the step would wait for it.
+    - name: Start downloading the baseline fonts
+      if: inputs.browser == 'true' && steps.browser.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        ("$GITHUB_ACTION_PATH/baseline-fonts.sh" download && touch "$RUNNER_TEMP/fonts.ok"; touch "$RUNNER_TEMP/fonts.done") \
+          > "$RUNNER_TEMP/fonts.log" 2>&1 < /dev/null &
+    - name: Install pnpm
+      if: steps.deps.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm install --prefix ~/.pnpm-cli --no-audit --no-fund "$(jq -r .packageManager package.json)"
+    - shell: bash
+      run: echo "$HOME/.pnpm-cli/node_modules/.bin" >> "$GITHUB_PATH"
+    - if: steps.deps.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - name: Install Chromium and wait for the baseline fonts
+      if: inputs.browser == 'true' && steps.browser.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        pnpm exec playwright install --only-shell chromium
+        timeout 120 bash -c 'until [ -f "$RUNNER_TEMP/fonts.done" ]; do sleep 0.2; done' || true
+        cat "$RUNNER_TEMP/fonts.log"
+        test -f "$RUNNER_TEMP/fonts.ok"
+        # A Playwright upgrade can add a font to its image; this names it before a screenshot fails.
+        if missing=$(pnpm exec playwright install-deps --dry-run chromium | grep fonts); then
+          echo "::error::Add to .github/actions/setup/baseline-fonts.sh:" $missing
+          exit 1
+        fi
+    - name: Use the baseline fonts
+      if: inputs.browser == 'true'
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/baseline-fonts.sh" use'

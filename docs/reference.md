@@ -206,10 +206,11 @@ Configured in `playwright.config.ts`:
 
 - `ci.yml` — runs on every PR (and called by `pages.yml`). Parallel jobs: `verify:static` (with
   `DESIGN_DIFF_BASE` set), `test`, `test:stories`, and `test:e2e` with the baseline image's fonts
-  (`.github/scripts/baseline-fonts.sh`), which uploads `test-results/` on failure. `Verify and browser tests` is the required check: it passes when every job passes.
+  (`.github/actions/setup/baseline-fonts.sh`), which uploads `test-results/` on failure. `Verify and browser tests` is the required check: it passes when every job passes.
 - `pages.yml` — runs on push to `master` or manual dispatch: calls `ci.yml`, checks LLDs/catalog,
   runs `pnpm run storybook:build`, copies `catalog.json` into
-  `storybook-static/`, and deploys to GitHub Pages.
+  `storybook-static/`, and deploys to GitHub Pages. Its `cache` job keeps the toolchain that
+  `.github/actions/setup` restores in `master`'s cache, where every PR can read it.
 - `factory.yml` — manual `workflow_dispatch` running `pnpm run factory:run` across selected briefs
   (`repeat` 1–10), checking that `ANTHROPIC_API_KEY` never leaks into artifacts before upload,
   posting a `factory:report` job summary, and optionally opening a draft PR (`open_pr: true`).

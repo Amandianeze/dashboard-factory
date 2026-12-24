@@ -36,11 +36,9 @@ jobs:
         with:
           fetch-depth: 0 # design:diff reads DESIGN.md at the base commit
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
+          browser: ${{ matrix.browser || false }}
       # design:diff passes silently when it can't read its base, so fail here if git can't.
       - name: Resolve the design:diff base
         env:
@@ -48,10 +46,6 @@ jobs:
         run: |
           git cat-file -e "$BASE:DESIGN.md"
           echo "DESIGN_DIFF_BASE=$BASE" >> "$GITHUB_ENV"
-      - run: pnpm install --frozen-lockfile
-      # Stories compare no pixels, so they need Chromium but not the baseline image.
-      - if: matrix.browser
-        run: pnpm exec playwright install --only-shell chromium
       - run: ${{ matrix.run }}
 
   # The baselines are rendered in the Playwright image (visual-baselines skill), which takes 30 s to
@@ -65,28 +59,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # Runs behind the next steps. Detached from the step's output, or the step would wait for it.
-      - name: Start installing the baseline fonts
-        run: |
-          (.github/scripts/baseline-fonts.sh && touch "$RUNNER_TEMP/fonts.ok"; touch "$RUNNER_TEMP/fonts.done") \
-            > "$RUNNER_TEMP/fonts.log" 2>&1 < /dev/null &
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --only-shell chromium
-      - name: Wait for the baseline fonts
-        run: |
-          timeout 120 bash -c 'until [ -f "$RUNNER_TEMP/fonts.done" ]; do sleep 0.2; done' || true
-          cat "$RUNNER_TEMP/fonts.log"
-          test -f "$RUNNER_TEMP/fonts.ok"
-          # A Playwright upgrade can add a font to its image; this names it before a screenshot fails.
-          if missing=$(pnpm exec playwright install-deps --dry-run chromium | grep fonts); then
-            echo "::error::Add to .github/scripts/baseline-fonts.sh:" $missing
-            exit 1
-          fi
+          browser: true
       - run: pnpm run test:e2e --reporter=list
       - if: failure()
         uses: actions/upload-artifact@v7
