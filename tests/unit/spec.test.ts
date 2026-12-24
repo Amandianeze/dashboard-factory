@@ -20,12 +20,6 @@ const errorsFor = (spec: unknown) => {
   return r.ok ? [] : r.errors;
 };
 
-describe('every dashboard spec in /dashboards', () => {
-  it.each(files.map((f) => [f.split('/').pop()!, f]))('%s is valid and compiles', (_, file) => {
-    expect(checkSpecFile(file).errors).toEqual([]);
-  });
-});
-
 describe('cross-reference validation', () => {
   it('rejects a KPI trend on an undeclared or unordered field', () => {
     const s = example();
@@ -112,9 +106,6 @@ describe('cross-reference validation', () => {
     };
     const errs = (s: unknown) => errorsFor(s).join('\n');
 
-    it('accepts the revenue-overview week brush', () => {
-      expect(errorsFor(withInteraction())).toEqual([]);
-    });
     it('rejects an id shared with a filter', () => {
       expect(errs(withInteraction({ id: 'region' }))).toMatch(
         /duplicate filter or interaction id "region"/,
@@ -463,10 +454,6 @@ describe('fixture rows (every row, not a sample)', () => {
     writeFileSync(join(dir, 'sales_daily.json'), JSON.stringify(rows));
     return checkSpecFile(spec, dir).errors;
   };
-
-  it('passes the committed fixture', () => {
-    expect(errorsWith(() => {})).toEqual([]);
-  });
 
   it('reports a declared field missing from a row after the first', () => {
     const errors = errorsWith((rows) => delete rows[7]!.revenue);

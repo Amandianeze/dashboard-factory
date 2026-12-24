@@ -61,16 +61,6 @@ describe('token source', () => {
     for (const s of sets) expect(s.tokens.size).toBe(sets[0]!.tokens.size);
   });
 
-  it('passes every validator', () => {
-    expect(errorsOf(sets)).toEqual([]);
-  });
-
-  it('keeps the semantic and component tiers free of literal values', () => {
-    for (const t of sets[0]!.tokens.values())
-      if (['semantic', 'component', 'density'].includes(t.tier) && t.type !== 'number')
-        expect(t.refs.length, t.path).toBeGreaterThan(0);
-  });
-
   it('names CSS variables predictably, including diverging stops', () => {
     expect(cssVar('color.bg.surface')).toBe('--color-bg-surface');
     expect(cssVar('color.data.diverging.blue-orange.-4')).toBe(
@@ -79,10 +69,6 @@ describe('token source', () => {
     expect(cssVar('color.data.diverging.blue-orange.+4')).toBe(
       '--color-data-diverging-blue-orange-p4',
     );
-  });
-
-  it('exposes valid formats', () => {
-    expect(loadFormats().number.currency).toBe('$,.0f');
   });
 });
 

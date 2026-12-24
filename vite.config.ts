@@ -39,7 +39,14 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: 'unit', include: ['tests/unit/**/*.test.ts'], environment: 'node' },
+        test: {
+          name: 'unit',
+          include: ['tests/unit/**/*.test.ts'],
+          environment: 'node',
+          // Only there to stop a hang: at the default 5 s, tests that compile every dashboard failed
+          // on a busy laptop and passed on the next run.
+          testTimeout: 20_000,
+        },
       },
       {
         // Every story is a test: it must render, pass its play function and pass axe (a11y).

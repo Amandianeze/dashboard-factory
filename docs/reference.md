@@ -61,7 +61,7 @@ All 37 scripts defined in `package.json`:
 
 | Script         | Command                          | Purpose                                                                                                                                                                                                                                                                                                                                                           |
 | -------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `verify`       | _(15 chained checks; see §4)_    | Fast "done" gate covering types, lint, tokens, `DESIGN.md`, LLDs, catalog, schema, specs, briefs, unit tests, and Storybook tests.                                                                                                                                                                                                                                |
+| `verify`       | _(16 chained checks; see §4)_    | Fast "done" gate covering types, lint, tokens, `DESIGN.md`, LLDs, catalog, schema, specs, briefs, unit tests, and Storybook tests.                                                                                                                                                                                                                                |
 | `test`         | `vitest run --project unit`      | Run all 17 unit test files in `tests/unit/` (Node environment).                                                                                                                                                                                                                                                                                                   |
 | `test:watch`   | `vitest --project unit`          | Watch mode for unit tests.                                                                                                                                                                                                                                                                                                                                        |
 | `test:stories` | `vitest run --project storybook` | Run all 132 stories (26 files) in headless Playwright Chromium (render, `play` where defined, and axe a11y).                                                                                                                                                                                                                                                      |
@@ -157,7 +157,8 @@ checked for freshness by `pnpm run verify`.
 
 ### `pnpm run verify` (the fast "done" gate)
 
-Runs 15 commands sequentially and stops on the first failure:
+Runs 16 commands sequentially and stops on the first failure. The first 14 are
+`pnpm run verify:static`:
 
 1. `pnpm run typecheck`
 2. `pnpm run lint`
@@ -172,8 +173,9 @@ Runs 15 commands sequentially and stops on the first failure:
 11. `pnpm run spec:schema --check`
 12. `pnpm run spec:validate`
 13. `pnpm run factory:check`
-14. `pnpm run test` _(unit suites under `tests/unit/`)_
-15. `pnpm run test:stories` _(132 stories in 26 files, in headless Chromium)_
+14. `pnpm run eval` _(the grader against its golden cases)_
+15. `pnpm run test` _(unit suites under `tests/unit/`)_
+16. `pnpm run test:stories` _(132 stories in 26 files, in headless Chromium)_
 
 ### `pnpm run test:stories`
 
@@ -186,8 +188,10 @@ accessibility violation (`a11y: { test: 'error' }`). Included in `pnpm run verif
 
 Configured in `playwright.config.ts`:
 
-- Starts `pnpm run build && pnpm run preview --port 4173 --strictPort` (reused locally when not in
-  `CI`), viewport `1440×1000`, `toHaveScreenshot: { maxDiffPixels: 0, threshold: 0.05 }`.
+- Starts `pnpm exec vite build && pnpm run preview --port 4173 --strictPort` (reused locally when not
+  in `CI`), viewport `1440×1000`, `toHaveScreenshot: { maxDiffPixels: 0, threshold: 0.05 }`.
+- On Linux outside the pinned image, screenshots are not compared (the fonts differ) and the run says
+  so; everything else is still checked.
 - Runs 4 suites in `tests/e2e/`:
   - `dashboards.spec.ts` — loads every valid dashboard, verifies every panel draws with zero alerts
     or console errors, and compares per-panel + full-page screenshots against baselines.

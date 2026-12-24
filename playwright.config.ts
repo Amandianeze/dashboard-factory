@@ -1,5 +1,19 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// On Linux only the pinned image, which sets this path, has the fonts of the committed baselines:
+// anywhere else every screenshot with text fails, whatever the code does. Workers load this file too
+// but never see the command line, so the first load leaves the answer in the environment.
+if (!process.env.SCREENSHOTS) {
+  const compare =
+    process.platform !== 'linux' ||
+    !!process.env.CI ||
+    process.env.PLAYWRIGHT_BROWSERS_PATH === '/ms-playwright' ||
+    process.argv.some((a) => a.startsWith('--update-snapshots'));
+  process.env.SCREENSHOTS = compare ? 'compare' : 'skip';
+  if (!compare)
+    console.log('Screenshots are NOT compared here: see the visual-baselines skill for Docker.');
+}
+
 export default defineConfig({
   testDir: 'tests/e2e',
   // Every test opens its own page and shares nothing, so tests of one file can run side by side.
@@ -9,6 +23,7 @@ export default defineConfig({
   // A committed test.only would otherwise pass CI while skipping every other test.
   forbidOnly: !!process.env.CI,
   timeout: 30_000,
+  ignoreSnapshots: process.env.SCREENSHOTS === 'skip',
   // Baselines are only compared inside the pinned Playwright container, where rendering is
   // deterministic, so any changed pixel is a real change: a one-letter typo or a slightly different
   // colour used to fit inside the old 0.2% / 1% allowances. threshold is the per-pixel colour

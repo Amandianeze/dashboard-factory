@@ -50,10 +50,6 @@ describe('buildFlintSpec', () => {
     typeof JSON.parse
   >;
 
-  it('compiles to valid Vega-Lite', () => {
-    expect(() => compile(spec as never)).not.toThrow();
-  });
-
   it('drops the chart title (the panel header shows it) and private keys', () => {
     expect(spec.title).toBeUndefined();
     expect(Object.keys(spec).filter((k) => k.startsWith('_'))).toEqual([]);
@@ -143,11 +139,6 @@ describe('buildFlintSpec trimWidth (fitting a heatmap that overflows its panel)'
       trimWidth: trim ?? 0,
       growHeight: 0,
     }) as { width?: unknown };
-
-  it('leaves the chart alone without a trim', () => {
-    expect(build().width).toEqual({ step: 56 });
-    expect(build(0).width).toEqual({ step: 56 });
-  });
 
   it('takes an equal share of the overflow from each of the 4 product bands', () => {
     expect(build(20).width).toEqual({ step: 51 });

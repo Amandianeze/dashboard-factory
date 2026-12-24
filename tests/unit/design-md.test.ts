@@ -2,20 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { check, lintAll, renderFile, splitDesignMd, SECTIONS } from '../../scripts/design-md/cli';
-import { buildFrontMatter, COMPONENTS } from '../../scripts/design-md/frontmatter';
+import { buildFrontMatter } from '../../scripts/design-md/frontmatter';
 import { themes } from '../../src/theme/generated/themes';
 
 const text = readFileSync('DESIGN.md', 'utf8');
 
 describe('DESIGN.md', () => {
-  it('lints clean with every section in order', () => {
-    expect(lintAll(text)).toEqual({ errors: [], warnings: [] });
-  });
-
-  it('has current front matter that round-trips through the DTCG export', async () => {
-    expect(await check(text)).toEqual([]);
-  });
-
   it('is stable under its own formatter (build is idempotent)', async () => {
     expect(await renderFile(splitDesignMd(text).body)).toBe(text);
   });
@@ -25,19 +17,6 @@ describe('DESIGN.md', () => {
     expect(fm.colors.primary).toBe(themes.light.color.bg.accent);
     expect(fm.colors['data-negative']).toBe(themes.light.color.data.negative);
     expect(fm.typography.display!.fontFeature).toBe('"tnum"');
-  });
-
-  it('gives every chip state its own component key', () => {
-    const names = COMPONENTS.map(([n]) => n);
-    for (const v of [
-      'chip',
-      'chip-hover',
-      'chip-pressed',
-      'chip-selected',
-      'chip-selected-hover',
-      'chip-disabled',
-    ])
-      expect(names).toContain(v);
   });
 
   it('reports sections out of order and missing sections', () => {

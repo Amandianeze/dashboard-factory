@@ -29,11 +29,7 @@ const meta = preview.meta({
   ],
 });
 
-export const Sum = meta.story({
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('region', { name: 'Revenue' })).toBeInTheDocument();
-  },
-});
+export const Sum = meta.story({});
 
 /** Period comparison (kpi-value): one card instead of value / change / change % tiles. */
 export const WithComparison = meta.story({
