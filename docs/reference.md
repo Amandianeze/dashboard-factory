@@ -207,8 +207,8 @@ Configured in `playwright.config.ts`:
 - `ci.yml` — runs on every PR (and called by `pages.yml`) inside
   `mcr.microsoft.com/playwright:v1.64.1-noble` with `fonts-inter`: sets `DESIGN_DIFF_BASE`, runs
   `pnpm run verify` and `pnpm run test:e2e --reporter=list`, uploads `test-results/` on failure.
-- `pages.yml` — runs on push to `master` or manual dispatch: calls `ci.yml`, checks LLDs/catalog,
-  runs `pnpm run storybook:build`, copies `catalog.json` into
+- `pages.yml` — runs on push to `master` or manual dispatch: calls `ci.yml` (skipped on a push whose
+  tree is the one the merged pull request passed CI with), checks LLDs/catalog, runs `pnpm run storybook:build`, copies `catalog.json` into
   `storybook-static/`, and deploys to GitHub Pages.
 - `factory.yml` — manual `workflow_dispatch` running `pnpm run factory:run` across selected briefs
   (`repeat` 1–10), checking that `ANTHROPIC_API_KEY` never leaks into artifacts before upload,
