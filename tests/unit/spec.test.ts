@@ -1,7 +1,7 @@
 import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { checkSpecFile, designDonts, listSpecFiles, loadFixture } from '../../scripts/lib/specs';
 import type { Row } from '../../src/data/transforms';
@@ -363,6 +363,91 @@ describe("DESIGN.md Don'ts that factory grading enforces (designDonts)", () => {
     if (!r.ok) throw new Error(r.errors.join('\n'));
     const donts = await designDonts(r.spec, () => 'fixture sales_daily.json not found');
     expect(donts).toContain('panels.trend.spec: fixture sales_daily.json not found');
+  });
+});
+
+describe('what Vega-Lite changes or drops while compiling', () => {
+  const errorsFor = (vl: object) => {
+    const spec = example();
+    spec.panels.by_product = {
+      title: 'Revenue by product',
+      dataset: 'sales',
+      kind: 'chart-panel',
+      renderer: 'vega-lite',
+      spec: vl,
+    };
+    const file = join(
+      mkdtempSync(join(tmpdir(), 'vl-warnings-')),
+      'revenue-overview.dashboard.yaml',
+    );
+    writeFileSync(file, stringify(spec));
+    return checkSpecFile(file).errors;
+  };
+  const revenue = { field: 'revenue', aggregate: 'sum', type: 'quantitative' };
+  /** Bars and a label layer that reads its own data, so the two layers' y domains are merged. */
+  const ranked = (barSort: unknown, labelSort = barSort) => ({
+    layer: [
+      {
+        mark: 'bar',
+        encoding: { x: revenue, y: { field: 'product', type: 'nominal', sort: barSort } },
+      },
+      {
+        transform: [{ filter: 'datum.revenue > 0' }],
+        mark: 'text',
+        encoding: {
+          x: revenue,
+          y: { field: 'product', type: 'nominal', sort: labelSort },
+          text: revenue,
+        },
+      },
+    ],
+  });
+
+  it('fails a ranked bar whose sort is dropped, so it would draw alphabetically', () => {
+    const errors = errorsFor(ranked('-x'));
+    expect(errors[0]).toMatch(/^panels\.by_product\.spec: Vega-Lite warning: Dropping sort/);
+  });
+
+  it('fails layers that ask for different orders, so neither is drawn', () => {
+    const errors = errorsFor(
+      ranked(
+        { field: 'revenue', op: 'max', order: 'descending' },
+        { field: 'orders', op: 'max', order: 'descending' },
+      ),
+    );
+    expect(errors).toEqual([
+      expect.stringMatching(/^panels\.by_product\.spec: .*conflicting sort/),
+    ]);
+  });
+
+  it('passes the same bars with a sort Vega-Lite can merge', () => {
+    expect(errorsFor(ranked({ field: 'revenue', op: 'max', order: 'descending' }))).toEqual([]);
+  });
+
+  it('passes a sort Vega-Lite warns about but keeps (regional-margin, run 51445259474)', () => {
+    const x = (field: string) => ({ field, type: 'quantitative' });
+    expect(
+      errorsFor({
+        transform: [
+          { aggregate: [{ op: 'sum', field: 'revenue', as: 'total' }], groupby: ['product'] },
+          { calculate: 'datum.total * 1.15', as: 'label_room' },
+        ],
+        layer: [
+          { mark: 'bar' },
+          { mark: { type: 'rule', opacity: 0 }, encoding: { x: x('label_room') } },
+          { mark: 'text', encoding: { text: x('total') } },
+        ],
+        encoding: { y: { field: 'product', type: 'nominal', sort: '-x' }, x: x('total') },
+      }),
+    ).toEqual([]);
+  });
+
+  it('fails a facet, which ignores the panel size and is cut off', () => {
+    const errors = errorsFor({
+      mark: 'bar',
+      encoding: { facet: { field: 'region', type: 'nominal' }, x: revenue },
+    });
+    expect(errors[0]).toMatch(/^panels\.by_product\.spec: Vega-Lite warning: Width "container"/);
   });
 });
 
