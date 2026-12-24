@@ -15,6 +15,11 @@ const SIZE: Record<NonNullable<IconProps['size']>, string> = {
   lg: 'size-(--icon-size-lg)',
 };
 
+/**
+ * One glyph from the icon set.
+ *
+ * @import import { Icon } from '../../components/ui/icon';
+ */
 export function Icon({ icon: Glyph, size = 'md', label }: IconProps) {
   return (
     <Glyph

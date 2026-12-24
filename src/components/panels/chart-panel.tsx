@@ -14,6 +14,11 @@ import { PanelFrame } from './panel-frame';
 
 export type { ChartPanelProps };
 
+/**
+ * A chart in a panel frame, written as Vega-Lite, Flint, a D3 chart or Plotly.
+ *
+ * @import import { ChartPanel } from '../../components/panels/chart-panel';
+ */
 export function ChartPanel({ id, span, panel, dataset, rows, brush, empty }: ChartPanelProps) {
   const [showTable, setShowTable] = useState(false);
   const hasRows = rows.length > 0;

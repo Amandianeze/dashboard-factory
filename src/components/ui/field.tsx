@@ -25,6 +25,11 @@ export function fieldIds(
   return { help, error, describedBy };
 }
 
+/**
+ * Label, control, help text and error message as one unit.
+ *
+ * @import import { Field } from '../../components/ui/field';
+ */
 export function Field({ id, label, children, help, error, required }: FieldProps) {
   const generated = useId();
   const controlId = id ?? children.props.id ?? generated;

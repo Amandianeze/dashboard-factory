@@ -4,10 +4,12 @@ import { PanelFrame } from '../../components/panels/panel-frame';
 import { PanelRenderer } from '../../renderers/PanelRenderer';
 import { PanelCell, salesDataset, salesRows } from '../fixtures';
 
-/** Legends are drawn by the chart engine from the generated theme (no React component). */
+/**
+ * Legends are drawn by the chart engine from the generated theme. No `component`: there is no React
+ * component, so no props to document.
+ */
 const meta = preview.meta({
   title: 'Molecules/Legend',
-  component: PanelFrame,
   decorators: [(Story) => <PanelCell>{Story()}</PanelCell>],
 });
 

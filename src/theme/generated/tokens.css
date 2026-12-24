@@ -1024,3 +1024,10 @@
     --motion-duration-slow: 0ms;
   }
 }
+
+:root[data-motion='reduce'] {
+  --motion-duration-instant: 0ms;
+  --motion-duration-fast: 0ms;
+  --motion-duration-base: 0ms;
+  --motion-duration-slow: 0ms;
+}

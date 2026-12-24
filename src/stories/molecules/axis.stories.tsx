@@ -4,10 +4,12 @@ import { PanelFrame } from '../../components/panels/panel-frame';
 import { PanelRenderer } from '../../renderers/PanelRenderer';
 import { PanelCell, salesDataset, salesRows } from '../fixtures';
 
-/** Axes are drawn by the chart engine; one treatment across Vega-Lite, Flint and Plotly. */
+/**
+ * Axes are drawn by the chart engine; one treatment across Vega-Lite, Flint and Plotly. No
+ * `component`: there is no React component, so no props to document.
+ */
 const meta = preview.meta({
   title: 'Molecules/Axis',
-  component: PanelFrame,
   decorators: [(Story) => <PanelCell>{Story()}</PanelCell>],
 });
 

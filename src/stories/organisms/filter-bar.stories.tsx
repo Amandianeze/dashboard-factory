@@ -1,62 +1,43 @@
 import { useState } from 'react';
-import { expect, fireEvent, userEvent } from 'storybook/test';
+import { expect, fireEvent, fn, userEvent } from 'storybook/test';
 import preview from '../../../.storybook/preview';
-import type { FilterState, IntervalFilter } from '../../data/transforms';
+import type { IntervalFilter } from '../../data/transforms';
 import { FilterBar } from '../../dashboard/FilterBar';
 import type { FilterSpec } from '../../spec/types';
 import { salesRows } from '../fixtures';
 
-const filters: FilterSpec[] = [
-  {
-    id: 'region',
-    label: 'Region',
-    type: 'multiselect',
-    dataset: 'sales',
-    field: 'region',
-    appliesTo: ['p'],
+/** Controlled: the parent keeps the state, as DashboardView does. */
+const meta = preview.meta({
+  title: 'Organisms/FilterBar',
+  component: FilterBar,
+  args: {
+    filters: [
+      {
+        id: 'region',
+        label: 'Region',
+        type: 'multiselect',
+        dataset: 'sales',
+        field: 'region',
+        appliesTo: ['p'],
+      },
+      {
+        id: 'product',
+        label: 'Product',
+        type: 'select',
+        dataset: 'sales',
+        field: 'product',
+        appliesTo: ['p'],
+      },
+    ] satisfies FilterSpec[],
+    data: { sales: salesRows },
+    state: {},
+    onChange: fn(),
   },
-  {
-    id: 'product',
-    label: 'Product',
-    type: 'select',
-    dataset: 'sales',
-    field: 'product',
-    appliesTo: ['p'],
+  render: function Render(args) {
+    const [state, setState] = useState(args.state);
+    return <FilterBar {...args} state={state} onChange={setState} />;
   },
-];
-
-/** A week brush's keyboard twin: From/To inputs sharing the brush's state. */
-const weeks: IntervalFilter = {
-  id: 'weeks',
-  label: 'Weeks',
-  field: 'date',
-  fieldType: 'temporal',
-  unit: 'week',
-  source: 'trend',
-  dataset: 'sales',
-  appliesTo: ['p'],
-};
-
-function StatefulFilterBar({
-  initial = {},
-  intervals,
-}: {
-  initial?: FilterState;
-  intervals?: IntervalFilter[];
-}) {
-  const [state, setState] = useState<FilterState>(initial);
-  return (
-    <FilterBar
-      filters={filters}
-      intervals={intervals}
-      data={{ sales: salesRows }}
-      state={state}
-      onChange={setState}
-    />
-  );
-}
-
-const meta = preview.meta({ title: 'Organisms/FilterBar', component: StatefulFilterBar });
+});
 
 export const Default = meta.story({});
 
@@ -82,7 +63,20 @@ export const SelectAndClear = meta.story({
  * holding it to the last week in the data; Clear removes the range.
  */
 export const Range = meta.story({
-  args: { intervals: [weeks] },
+  args: {
+    intervals: [
+      {
+        id: 'weeks',
+        label: 'Weeks',
+        field: 'date',
+        fieldType: 'temporal',
+        unit: 'week',
+        source: 'trend',
+        dataset: 'sales',
+        appliesTo: ['p'],
+      },
+    ] satisfies IntervalFilter[],
+  },
   play: async ({ canvas }) => {
     const from = canvas.getByLabelText('From');
     const to = canvas.getByLabelText('To');
@@ -101,21 +95,12 @@ export const Range = meta.story({
 });
 
 export const Preselected = meta.story({
-  args: { initial: { region: ['North', 'East'], product: ['Cobalt'] } },
+  args: { state: { region: ['North', 'East'], product: ['Cobalt'] } },
 });
 
 /** While data loads: a disabled select and placeholder chips, at the loaded bar's height. */
-export const Loading = meta.story({
-  render: () => (
-    <FilterBar
-      filters={filters}
-      intervals={[weeks]}
-      data={{}}
-      state={{}}
-      onChange={() => {}}
-      loading
-    />
-  ),
+export const Loading = Range.extend({
+  args: { data: {}, loading: true },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('group', { name: 'Filters' })).toHaveAttribute(
       'aria-busy',

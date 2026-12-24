@@ -32,6 +32,11 @@ export function deltaTone(value: number, polarity: DeltaIndicatorProps['polarity
   return (polarity === 'up-is-good') === up ? 'good' : 'bad';
 }
 
+/**
+ * Direction arrow plus signed change, coloured positive or negative.
+ *
+ * @import import { DeltaIndicator } from '../../components/ui/delta-indicator';
+ */
 export function DeltaIndicator({
   value,
   format,

@@ -17,9 +17,16 @@ export type { TooltipProps };
 /** Shares the hover delay across tooltips; wrap the app once (main.tsx, Storybook preview). */
 export function TooltipGroup({ children }: { children: ReactNode }) {
   const { tokens } = useTheme();
-  return <BaseTooltip.Provider delay={tokens.motion.duration.base}>{children}</BaseTooltip.Provider>;
+  return (
+    <BaseTooltip.Provider delay={tokens.motion.duration.base}>{children}</BaseTooltip.Provider>
+  );
 }
 
+/**
+ * Extra text shown on hover and keyboard focus.
+ *
+ * @import import { Tooltip } from '../../components/ui/tooltip';
+ */
 export function Tooltip({ content, children, side = 'top' }: TooltipProps) {
   const { tokens } = useTheme();
   const id = useId();

@@ -8,6 +8,11 @@ import { formats } from '../theme/generated/themes';
 
 export type { KpiCardProps };
 
+/**
+ * One headline number in a panel.
+ *
+ * @import import { KpiCard } from '../../renderers/KpiCard';
+ */
 export function KpiCard({ panel, rows }: KpiCardProps) {
   const value = aggregate(rows, panel.field, panel.aggregate);
   const { comparison, trend } = panel;

@@ -1,5 +1,5 @@
 /**
- * Storybook preview (CSF Factories). Toolbar globals: theme, density, host, motion.
+ * Storybook preview (CSF Factories). Toolbar globals: theme, density, motion.
  * Every story renders inside the real ThemeProvider, so components read the same tokens as the app.
  */
 import addonA11y from '@storybook/addon-a11y';
@@ -39,27 +39,15 @@ export default definePreview({
         dynamicTitle: true,
       },
     },
-    // Host theming (Fabric / portal) arrives in Phase 7; the global is wired now.
-    host: {
-      description: 'Host',
-      toolbar: {
-        title: 'Host',
-        icon: 'browser',
-        items: ['standalone', 'fabric'],
-        dynamicTitle: true,
-      },
-    },
     motion: {
       description: 'Motion',
       toolbar: { title: 'Motion', icon: 'play', items: ['full', 'reduce'], dynamicTitle: true },
     },
   },
-  initialGlobals: { theme: 'light', density: 'comfortable', host: 'standalone', motion: 'full' },
+  initialGlobals: { theme: 'light', density: 'comfortable', motion: 'full' },
   decorators: [
     (Story, { globals }) => {
-      const root = document.documentElement;
-      root.dataset.host = String(globals.host);
-      root.dataset.motion = String(globals.motion);
+      document.documentElement.dataset.motion = String(globals.motion);
       return (
         <ThemeProvider theme={globals.theme as ThemeName} density={globals.density as DensityName}>
           <TooltipGroup>

@@ -1,48 +1,39 @@
-import { expect, waitFor } from 'storybook/test';
+import { expect } from 'storybook/test';
 import preview from '../../../.storybook/preview';
 import type { RankedBarsProps } from '../../../docs/lld/ranked-bars.props';
-import { PanelFrame } from '../../components/panels/panel-frame';
-import type { Row } from '../../data/transforms';
-import { D3Chart } from '../../renderers/D3Chart';
-import { NarrowCell, PanelCell, salesRows } from '../fixtures';
+import { RankedBars } from '../../components/d3/RankedBars';
+import { themes } from '../../theme/generated/themes';
+import { salesRows } from '../fixtures';
 
-/** Rendered through the D3 adapter, which measures its cell like the app does. */
-function RankedBarsPanel({ props, rows }: { props: RankedBarsProps; rows: Row[] }) {
-  return (
-    <PanelFrame id="ranked" title="Ranked bars" kind="chart-panel" span={12}>
-      <D3Chart
-        rows={rows}
-        panel={{
-          title: 'Ranked bars',
-          dataset: 'sales',
-          kind: 'chart-panel',
-          renderer: 'd3',
-          component: 'RankedBars',
-          props,
-        }}
-      />
-    </PanelFrame>
-  );
-}
+const { card, panel } = themes.light.layout;
 
-const byProduct: RankedBarsProps = {
-  category: 'product',
-  value: 'revenue',
-  aggregate: 'sum',
-  limit: 10,
-  valueFormat: '$.3~s',
-};
-
+/**
+ * The chart alone, at a fixed size. In a dashboard the D3 adapter measures the panel and passes
+ * `width` and `height` (Organisms/ChartPanel, D3).
+ */
 const meta = preview.meta({
   title: 'Organisms/RankedBars',
-  component: RankedBarsPanel,
-  args: { props: byProduct, rows: salesRows },
-  decorators: [(Story) => <PanelCell>{Story()}</PanelCell>],
+  component: RankedBars,
+  args: {
+    data: salesRows,
+    props: {
+      category: 'product',
+      value: 'revenue',
+      aggregate: 'sum',
+      limit: 10,
+      valueFormat: '$.3~s',
+    } satisfies RankedBarsProps,
+    width: 2 * card['min-width'], // raw-ok: a panel two cards wide
+    height: panel['stacked-min-height'],
+  },
 });
 
+/** Largest first, each bar labelled with its category and value. */
 export const ByProduct = meta.story({
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelectorAll('svg rect').length).toBe(4));
+    const names = [...canvasElement.querySelectorAll('g > title')].map((t) => t.textContent);
+    await expect(names).toHaveLength(4);
+    await expect(names[0]).toMatch(/^Drift: \$/);
   },
 });
 
@@ -58,12 +49,12 @@ export const ByRegionCount = meta.story({
   },
 });
 
-export const NoValues = meta.story({ args: { rows: [] } });
+export const NoValues = meta.story({ args: { data: [] } });
 
 /** break-ui: long labels in a narrow cell clip at chart.ranked-bars.label-width (LLD open question). */
 export const LongLabels = meta.story({
   args: {
-    rows: salesRows.map((r) => ({ ...r, product: `${String(r.product)} Industrial Supply Co.` })),
+    data: salesRows.map((r) => ({ ...r, product: `${String(r.product)} Industrial Supply Co.` })),
+    width: card['min-width'],
   },
-  decorators: [(Story) => <NarrowCell>{Story()}</NarrowCell>],
 });

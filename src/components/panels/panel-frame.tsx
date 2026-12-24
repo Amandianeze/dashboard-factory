@@ -12,6 +12,11 @@ import { Tooltip } from '../ui/tooltip';
 
 export type { PanelFrameProps };
 
+/**
+ * The card a panel sits in, with its title, body and an error boundary.
+ *
+ * @import import { PanelFrame } from '../../components/panels/panel-frame';
+ */
 export function PanelFrame({
   id,
   title,

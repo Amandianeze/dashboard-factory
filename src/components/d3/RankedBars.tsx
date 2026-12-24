@@ -17,6 +17,11 @@ const label = {
   letterSpacing: 'var(--chart-label-typography-letter-spacing)',
 };
 
+/**
+ * Top-N horizontal bars with direct value labels; a D3 chart used inside a chart panel.
+ *
+ * @import import { RankedBars } from '../../components/d3/RankedBars';
+ */
 export function RankedBars({ data, props, width, height }: D3ChartProps<RankedBarsProps>) {
   const { category, value, valueFormat } = props;
   const geometry = useTheme().tokens.chart;

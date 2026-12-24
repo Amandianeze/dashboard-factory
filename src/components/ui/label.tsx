@@ -7,6 +7,11 @@ import { cn } from '../../lib/cn';
 
 export type { LabelProps };
 
+/**
+ * Text that names a control.
+ *
+ * @import import { Label } from '../../components/ui/label';
+ */
 export function Label({ htmlFor, required, disabled, children, className, ...rest }: LabelProps) {
   return (
     <label

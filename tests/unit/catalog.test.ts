@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,6 +11,7 @@ import {
 } from '../../scripts/catalog/build';
 import { CatalogItem, LLD_SECTIONS } from '../../scripts/catalog/schema';
 import { sectionErrors } from '../../scripts/lld/check';
+import { ROOT } from '../../scripts/lib/root';
 import { listSpecFiles } from '../../scripts/lib/specs';
 import { PANEL_KINDS } from '../../src/spec/generated/panel-kinds';
 import { PanelSpec } from '../../src/spec/schema';
@@ -231,5 +233,28 @@ describe('catalog coverage (Gate 5)', () => {
     expect(coverageErrors([ghost], coverage([ghost]))).toEqual([
       'docs/lld/ghost-button.md: built but has no story (src/stories/**/ghost-button.stories.tsx)',
     ]);
+  });
+
+  // The Storybook MCP gives agents the component's JSDoc: its summary, and the import its examples
+  // use (`@import`; without it they import from the package name, which exports nothing).
+  it('every React component gives agents its LLD summary and a real import', () => {
+    const { items } = loadItems();
+    const built = items.filter((i) => i.status !== 'proposed' && i.props);
+    expect(built.length).toBeGreaterThan(20);
+    for (const item of built) {
+      const source = item.source.find((f) => f.endsWith('.tsx'))!;
+      const text = readFileSync(join(ROOT, source), 'utf8');
+      const docs = [...text.matchAll(/\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\nexport function (\w+)/g)];
+      const doc = docs.find(([, comment]) => comment!.includes('@import'));
+      expect(doc, `${source}: no component JSDoc with @import`).toBeDefined();
+      const [, comment, name] = doc!;
+      const prose = comment!.replace(/\s*\n \* ?/g, ' ');
+      expect(prose, source).toContain(item.summary);
+      const [, imported, from] = /@import import \{ (\w+) \} from '([^']+)';/.exec(prose)!;
+      expect(imported, source).toBe(name);
+      // Relative to a story file (src/stories/<level>/), like every other import in an example.
+      expect(join('src/stories/atoms', `${from}.tsx`)).toBe(source);
+      expect(existsSync(join(ROOT, source))).toBe(true);
+    }
   });
 });

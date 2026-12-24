@@ -104,6 +104,8 @@ function buildCss(): string {
       block(`[data-density='${d}']`, setOf('light', d), groups.density),
     ),
     `@media (prefers-reduced-motion: reduce) {\n  :root {\n${durations.map((t) => `    ${cssVar(t.path)}: 0ms;`).join('\n')}\n  }\n}`,
+    // The same, forced: Storybook's Motion toolbar sets data-motion on <html>.
+    `:root[data-motion='reduce'] {\n${durations.map((t) => `  ${cssVar(t.path)}: 0ms;`).join('\n')}\n}`,
     '',
   ].join('\n\n');
 }

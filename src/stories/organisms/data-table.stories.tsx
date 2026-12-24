@@ -5,22 +5,25 @@ import { DataTable } from '../../components/panels/data-table';
 import { PanelFrame } from '../../components/panels/panel-frame';
 import { manyOrderRows, NarrowCell, orderRows, PanelCell } from '../fixtures';
 
-const columns: TableColumn[] = [
-  { field: 'order', label: 'Order' },
-  { field: 'customer', label: 'Customer' },
-  {
-    field: 'status',
-    label: 'Status',
-    badges: { Shipped: 'success', Pending: 'info', Delayed: 'warning', Cancelled: 'danger' },
-  },
-  { field: 'revenue', label: 'Revenue', format: '$,.2f' },
-  { field: 'change', label: 'Change', format: '+,.0f', conditional: 'sign' },
-];
-
 const meta = preview.meta({
   title: 'Organisms/DataTable',
   component: DataTable,
-  args: { columns, rows: orderRows, caption: 'Orders', limit: 10 },
+  args: {
+    columns: [
+      { field: 'order', label: 'Order' },
+      { field: 'customer', label: 'Customer' },
+      {
+        field: 'status',
+        label: 'Status',
+        badges: { Shipped: 'success', Pending: 'info', Delayed: 'warning', Cancelled: 'danger' },
+      },
+      { field: 'revenue', label: 'Revenue', format: '$,.2f' },
+      { field: 'change', label: 'Change', format: '+,.0f', conditional: 'sign' },
+    ] satisfies TableColumn[],
+    rows: orderRows,
+    caption: 'Orders',
+    limit: 10,
+  },
   decorators: [
     (Story) => (
       <PanelCell>

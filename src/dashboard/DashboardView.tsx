@@ -22,6 +22,12 @@ import { FilterBar } from './FilterBar';
 
 export type { DashboardTemplateProps };
 
+/**
+ * Title band, filter bar, then 12-column rows of panels; KPI band, primary chart, supporting
+ * charts.
+ *
+ * @import import { DashboardView } from '../../dashboard/DashboardView';
+ */
 export function DashboardView({ spec, actions }: DashboardTemplateProps) {
   const datasets = useDatasets(spec.datasets);
   const intervals = useMemo(() => resolveIntervals(spec), [spec]);

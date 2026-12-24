@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import preview from '../../../.storybook/preview';
 import type { ChartPanelSpec } from '../../../docs/lld/chart-panel.props';
@@ -10,71 +10,32 @@ import { PanelCell, salesDataset, salesRows } from '../fixtures';
 
 const base = { dataset: 'sales', kind: 'chart-panel' } as const;
 
-/** The same sales data through each engine ADR-002 allows. */
-const panels: Record<string, ChartPanelSpec> = {
-  vegaLite: {
-    ...base,
-    title: 'Weekly revenue by region',
-    renderer: 'vega-lite',
-    spec: {
-      mark: { type: 'line', point: true },
-      encoding: {
-        x: { field: 'date', type: 'temporal', title: null },
-        y: { field: 'revenue', type: 'quantitative', aggregate: 'sum', title: 'Revenue' },
-        color: { field: 'region', type: 'nominal', title: null },
-      },
-    },
-  },
-  flint: {
-    ...base,
-    title: 'Revenue by region and product',
-    renderer: 'flint',
-    chart: {
-      chartType: 'Heatmap',
-      encodings: {
-        x: 'product',
-        y: 'region',
-        color: { field: 'revenue', aggregate: 'sum', bins: 0 },
-      },
-    },
-  },
-  d3: {
-    ...base,
-    title: 'Revenue by product',
-    renderer: 'd3',
-    component: 'RankedBars',
-    props: {
-      category: 'product',
-      value: 'revenue',
-      aggregate: 'sum',
-      limit: 10,
-      valueFormat: '$.3~s',
-    },
-  },
-  plotly: {
-    ...base,
-    title: 'Orders vs revenue',
-    renderer: 'plotly',
-    trace: { type: 'scatter', x: 'orders', y: 'revenue', groupBy: 'region', mode: 'markers' },
-    layout: {},
-  },
-};
+const inCell = (Story: () => ReactNode) => <PanelCell>{Story()}</PanelCell>;
 
-function Chart({ panel }: { panel: ChartPanelSpec }) {
-  return (
-    <PanelCell>
-      <ChartPanel
-        id={panel.renderer}
-        span={12}
-        panel={panel}
-        dataset={salesDataset}
-        rows={salesRows}
-      />
-    </PanelCell>
-  );
-}
-
-const meta = preview.meta({ title: 'Organisms/ChartPanel', component: Chart });
+const meta = preview.meta({
+  title: 'Organisms/ChartPanel',
+  component: ChartPanel,
+  args: {
+    id: 'sales',
+    span: 12,
+    dataset: salesDataset,
+    rows: salesRows,
+    panel: {
+      title: 'Weekly revenue by region',
+      dataset: 'sales',
+      kind: 'chart-panel',
+      renderer: 'vega-lite',
+      spec: {
+        mark: { type: 'line', point: true },
+        encoding: {
+          x: { field: 'date', type: 'temporal', title: null },
+          y: { field: 'revenue', type: 'quantitative', aggregate: 'sum', title: 'Revenue' },
+          color: { field: 'region', type: 'nominal', title: null },
+        },
+      },
+    } satisfies ChartPanelSpec,
+  },
+});
 
 /** Drawn, and described: the image's accessible description is the generated summary. */
 const drawn = async ({ canvasElement }: { canvasElement: HTMLElement }) =>
@@ -113,30 +74,74 @@ const tableView = (plotted: number) =>
     }
   };
 
-export const VegaLite = meta.story({ args: { panel: panels.vegaLite! }, play: drawn });
-export const Flint = meta.story({ args: { panel: panels.flint! }, play: drawn });
-export const VegaLiteTable = meta.story({ args: { panel: panels.vegaLite! }, play: tableView(32) });
-export const FlintTable = meta.story({ args: { panel: panels.flint! }, play: tableView(16) });
-export const D3Table = meta.story({ args: { panel: panels.d3! }, play: tableView(4) });
-export const PlotlyTable = meta.story({ args: { panel: panels.plotly! }, play: tableView(128) });
-export const D3 = meta.story({ args: { panel: panels.d3! }, play: drawn });
-export const Plotly = meta.story({ args: { panel: panels.plotly! }, play: drawn });
+/** The same sales data through each engine ADR-002 allows. */
+export const VegaLite = meta.story({ decorators: [inCell], play: drawn });
+export const Flint = meta.story({
+  args: {
+    panel: {
+      title: 'Revenue by region and product',
+      dataset: 'sales',
+      kind: 'chart-panel',
+      renderer: 'flint',
+      chart: {
+        chartType: 'Heatmap',
+        encodings: {
+          x: 'product',
+          y: 'region',
+          color: { field: 'revenue', aggregate: 'sum', bins: 0 },
+        },
+      },
+    },
+  },
+  decorators: [inCell],
+  play: drawn,
+});
+export const D3 = meta.story({
+  args: {
+    panel: {
+      title: 'Revenue by product',
+      dataset: 'sales',
+      kind: 'chart-panel',
+      renderer: 'd3',
+      component: 'RankedBars',
+      props: {
+        category: 'product',
+        value: 'revenue',
+        aggregate: 'sum',
+        limit: 10,
+        valueFormat: '$.3~s',
+      },
+    },
+  },
+  decorators: [inCell],
+  play: drawn,
+});
+export const Plotly = meta.story({
+  args: {
+    panel: {
+      title: 'Orders vs revenue',
+      dataset: 'sales',
+      kind: 'chart-panel',
+      renderer: 'plotly',
+      trace: { type: 'scatter', x: 'orders', y: 'revenue', groupBy: 'region', mode: 'markers' },
+      layout: {},
+    },
+  },
+  decorators: [inCell],
+  play: drawn,
+});
+export const VegaLiteTable = VegaLite.extend({ play: tableView(32) });
+export const FlintTable = Flint.extend({ play: tableView(16) });
+export const D3Table = D3.extend({ play: tableView(4) });
+export const PlotlyTable = Plotly.extend({ play: tableView(128) });
 
 /** Filtered to nothing: an empty state with a way out, never empty axes. */
 export const Filtered = meta.story({
-  args: { panel: panels.vegaLite! },
-  render: ({ panel }) => (
-    <PanelCell>
-      <ChartPanel
-        id="filtered"
-        span={12}
-        panel={panel}
-        dataset={salesDataset}
-        rows={[]}
-        empty={<EmptyState variant="filtered" title="Nothing matches these filters" />}
-      />
-    </PanelCell>
-  ),
+  args: {
+    rows: [],
+    empty: <EmptyState variant="filtered" title="Nothing matches these filters" />,
+  },
+  decorators: [inCell],
 });
 
 /** The source of an interval interaction (docs/interactions/lld.md): people brush its x axis. */
@@ -216,7 +221,7 @@ const failed = (panel: HTMLElement, message: string | RegExp) =>
 
 /** A tooltip format d3 rejects passes validation; only its own panel fails, its sibling draws. */
 export const InvalidFormat = meta.story({
-  render: () => (
+  render: (args) => (
     <>
       <PanelCell>
         <ChartPanel
@@ -234,12 +239,14 @@ export const InvalidFormat = meta.story({
           rows={salesRows}
         />
       </PanelCell>
-      <Chart panel={panels.vegaLite!} />
+      <PanelCell>
+        <ChartPanel {...args} />
+      </PanelCell>
     </>
   ),
   play: async ({ canvasElement }) => {
     await failed(within(canvasElement).getByTestId('panel-broken'), /invalid format: abc/);
-    await drawn({ canvasElement: within(canvasElement).getByTestId('panel-vega-lite') });
+    await drawn({ canvasElement: within(canvasElement).getByTestId('panel-sales') });
   },
 });
 

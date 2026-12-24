@@ -3,6 +3,11 @@ import type { TitleBandProps } from '../../../docs/lld/title-band.props';
 
 export type { TitleBandProps };
 
+/**
+ * Page heading and description.
+ *
+ * @import import { TitleBand } from '../../components/ui/title-band';
+ */
 export function TitleBand({ title, description, actions }: TitleBandProps) {
   return (
     <header className="dashboard-header">

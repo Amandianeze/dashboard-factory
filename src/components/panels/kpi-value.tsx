@@ -15,6 +15,11 @@ export function computeDeltas(current: number | null, previous: number | null) {
   return { delta, deltaPct: previous === 0 ? null : delta / Math.abs(previous) };
 }
 
+/**
+ * A current value with its change against a comparison period.
+ *
+ * @import import { KpiValue } from '../../components/panels/kpi-value';
+ */
 export function KpiValue({ current, previous, format, comparison }: KpiValueProps) {
   const { delta, deltaPct } = computeDeltas(current, previous);
   const versus = `versus ${comparison.label}`;

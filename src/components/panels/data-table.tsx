@@ -72,6 +72,12 @@ function Cell({ col, value, numeric }: { col: TableColumn; value: unknown; numer
   return <>{value === null || value === undefined ? '' : String(value)}</>;
 }
 
+/**
+ * Rows and columns with sorting, number formats and conditional formats; also the text alternative
+ * for every chart.
+ *
+ * @import import { DataTable } from '../../components/panels/data-table';
+ */
 export function DataTable({
   columns,
   rows,

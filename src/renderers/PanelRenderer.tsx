@@ -11,7 +11,11 @@ import { KpiCard } from './KpiCard';
 import { PlotlyChart } from './PlotlyChart';
 import { VegaLiteChart } from './VegaLiteChart';
 
-/** The one place that maps `renderer` → component. Add new renderers here and in schema.ts. */
+/**
+ * The one place that maps `renderer` → component. Add new renderers here and in schema.ts.
+ *
+ * @import import { PanelRenderer } from '../../renderers/PanelRenderer';
+ */
 export function PanelRenderer({
   panel,
   dataset,
