@@ -59,14 +59,14 @@ All 37 scripts defined in `package.json`:
 
 ### Testing and verification
 
-| Script         | Command                          | Purpose                                                                                                                                                                                                                                                                                                                                                           |
-| -------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `verify`       | _(15 chained checks; see §4)_    | Fast "done" gate covering types, lint, tokens, `DESIGN.md`, LLDs, catalog, schema, specs, briefs, unit tests, and Storybook tests.                                                                                                                                                                                                                                |
-| `test`         | `vitest run --project unit`      | Run all 17 unit test files in `tests/unit/` (Node environment).                                                                                                                                                                                                                                                                                                   |
-| `test:watch`   | `vitest --project unit`          | Watch mode for unit tests.                                                                                                                                                                                                                                                                                                                                        |
-| `test:stories` | `vitest run --project storybook` | Run all 132 stories (26 files) in headless Playwright Chromium (render, `play` where defined, and axe a11y).                                                                                                                                                                                                                                                      |
-| `test:e2e`     | `playwright test`                | Build app, serve on `:4173`, render every dashboard/theme in Chromium, test interactions and chart text alternatives, and diff screenshots.                                                                                                                                                                                                                       |
-| `panel:render` | `tsx scripts/render-panel.ts`    | Render one, several or all panels (`-- <dash>` then one or more panel ids or `--all`, one of the two is required; with `--filter`, `--theme`, `--viewport`, `--range`, `--brush`) in Chromium. Writes to `test-results/render-panel/`: a PNG per panel; for a Vega-Lite panel also the compiled `.vega.json`; for a Flint panel also `.vl.json` and `.vega.json`. |
+| Script         | Command                            | Purpose                                                                                                                                                                                                                                                                                                                                                           |
+| -------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `verify`       | `tsx scripts/verify.ts` _(see §4)_ | Fast "done" gate covering types, lint, tokens, `DESIGN.md`, LLDs, catalog, schema, specs, briefs, unit tests, and Storybook tests.                                                                                                                                                                                                                                |
+| `test`         | `vitest run --project unit`        | Run all 17 unit test files in `tests/unit/` (Node environment).                                                                                                                                                                                                                                                                                                   |
+| `test:watch`   | `vitest --project unit`            | Watch mode for unit tests.                                                                                                                                                                                                                                                                                                                                        |
+| `test:stories` | `vitest run --project storybook`   | Run all 132 stories (26 files) in headless Playwright Chromium (render, `play` where defined, and axe a11y).                                                                                                                                                                                                                                                      |
+| `test:e2e`     | `playwright test`                  | Build app, serve on `:4173`, render every dashboard/theme in Chromium, test interactions and chart text alternatives, and diff screenshots.                                                                                                                                                                                                                       |
+| `panel:render` | `tsx scripts/render-panel.ts`      | Render one, several or all panels (`-- <dash>` then one or more panel ids or `--all`, one of the two is required; with `--filter`, `--theme`, `--viewport`, `--range`, `--brush`) in Chromium. Writes to `test-results/render-panel/`: a PNG per panel; for a Vega-Lite panel also the compiled `.vega.json`; for a Flint panel also `.vl.json` and `.vega.json`. |
 
 ### Dashboard specs and Power BI import
 
@@ -157,7 +157,8 @@ checked for freshness by `pnpm run verify`.
 
 ### `pnpm run verify` (the fast "done" gate)
 
-Runs 15 commands sequentially and stops on the first failure:
+`scripts/verify.ts` runs 16 checks, at most four at a time, then the story tests on their own. Every
+check runs even when one fails, and the output of failed checks comes last:
 
 1. `pnpm run typecheck`
 2. `pnpm run lint`
@@ -172,8 +173,9 @@ Runs 15 commands sequentially and stops on the first failure:
 11. `pnpm run spec:schema --check`
 12. `pnpm run spec:validate`
 13. `pnpm run factory:check`
-14. `pnpm run test` _(unit suites under `tests/unit/`)_
-15. `pnpm run test:stories` _(132 stories in 26 files, in headless Chromium)_
+14. `pnpm run eval`
+15. `pnpm run test` _(unit suites under `tests/unit/`)_
+16. `pnpm run test:stories` _(132 stories in 26 files, in headless Chromium)_
 
 ### `pnpm run test:stories`
 
