@@ -98,8 +98,9 @@ flowchart LR
 ### How the app picks a renderer
 
 `src/renderers/engines.ts` downloads the engines. `DashboardView` starts the ones its spec uses
-while the data loads: first the engine of the first chart, then the others together. A failed
-download is tried again twice and is not kept, so a later draw asks for it again.
+while the data loads: first the engine of the first chart, then the others together when it has
+arrived or takes too long for the connection. A failed download is tried again twice and is not
+kept, so a later draw asks for it again (Safari needs a reload: it remembers a failed `import()`).
 
 The runtime does **not** guess or auto-select an engine; each panel spec declares both `kind` and
 `renderer`, and schema validation checks that `kind` allows `renderer`. Engine choice happens at

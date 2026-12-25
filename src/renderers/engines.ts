@@ -5,7 +5,8 @@ type PlotlyModule = typeof import('plotly.js');
 
 /**
  * Load a chart engine when first asked, once. A failed load is not kept, so the next chart that
- * needs the engine asks again: browsers fetch a module anew after its `import()` failed.
+ * needs the engine asks again. Chromium then fetches the module anew; Safari remembers a failed
+ * `import()` until the page reloads, and so does Firefox when the body was cut off.
  */
 function lazy<T>(load: () => Promise<T>): () => Promise<T> {
   let loading: Promise<T> | undefined;

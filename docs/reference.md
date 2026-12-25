@@ -199,8 +199,8 @@ Configured in `playwright.config.ts`:
     keyboard-toggleable Table view that tracks filters, plus polite filter announcements.
   - `interactions.spec.ts` — tests brushing the `trend` panel on `revenue-overview`, From/To input
     sync, brush persistence across other filters, and clearing.
-  - `loading.spec.ts` — drops one engine or dataset download and expects every panel to draw, and
-    checks which chart engines download and in what order.
+  - `loading.spec.ts` — drops one engine or dataset download and expects every panel to draw, hangs
+    an engine, and checks which chart engines download and in what order.
   - `themes.spec.ts` — renders every dashboard in `dark` and `hc` themes, diffs `#/foundations`, and
     tests `ThemePicker` persistence and system fallback.
 - **Baselines:** Committed baselines are Linux renders (`*-chromium-linux.png`), generated in CI's

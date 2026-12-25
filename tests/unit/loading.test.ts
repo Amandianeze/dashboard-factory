@@ -7,6 +7,7 @@ beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** Fails `times` times, then resolves to 'ok'. */
@@ -69,23 +70,33 @@ describe('afterFirst', () => {
     );
     const others = [vi.fn(() => new Promise(() => {})), vi.fn(() => new Promise(() => {}))];
     for (const other of others) void afterFirst(other);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(100);
     for (const other of others) expect(other).not.toHaveBeenCalled();
     drop();
     await expect(first).rejects.toThrow('x');
     for (const other of others) expect(other).toHaveBeenCalledTimes(1);
   });
 
-  it('stops waiting for a first download that hangs', async () => {
-    const afterFirst = await load();
-    void afterFirst(() => new Promise(() => {}));
-    const next = vi.fn(async () => 'next');
-    const result = afterFirst(next);
-    await vi.advanceTimersByTimeAsync(9_000);
-    expect(next).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1_000);
-    await expect(result).resolves.toBe('next');
-  });
+  it.each([
+    { connection: 'fast', scriptArrived: 40, wait: 500 },
+    { connection: 'slow', scriptArrived: 2000, wait: 3000 },
+  ])(
+    'stops waiting for a hanging download after $wait ms on a $connection connection',
+    async (c) => {
+      vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+        { initiatorType: 'fetch', responseEnd: 9000 },
+        { initiatorType: 'script', responseEnd: c.scriptArrived },
+      ] as PerformanceResourceTiming[]);
+      const afterFirst = await load();
+      void afterFirst(() => new Promise(() => {}));
+      const next = vi.fn(async () => 'next');
+      const result = afterFirst(next);
+      await vi.advanceTimersByTimeAsync(c.wait - 1);
+      expect(next).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(result).resolves.toBe('next');
+    },
+  );
 });
 
 describe('loadDataset', () => {

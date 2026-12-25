@@ -40,6 +40,12 @@ for (const [what, url] of [
     expect(dropped()).toBe(true);
   });
 
+test('a chart engine that never answers does not hold up the others', async ({ page }) => {
+  await page.route(/\/assets\/embed/, () => {}); // no answer, no error
+  await page.goto('/#/d/revenue-overview');
+  await expect(chart(page, 'orders_vs_revenue')).toBeVisible({ timeout: 4_000 });
+});
+
 test('the first chart has its engine before the others start', async ({ page }) => {
   const events: string[] = [];
   await page.route(ENGINE, async (route) => {
