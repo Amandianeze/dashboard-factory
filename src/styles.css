@@ -99,6 +99,10 @@ a {
   position: absolute;
   inset: 0;
 }
+/* A chart that waits to redraw keeps the panel colour of the theme it was drawn in. */
+.chart-fill[data-theme] {
+  background: var(--panel-bg);
+}
 .chart-fill > .vl-host.vega-embed {
   display: block;
   width: 100%;

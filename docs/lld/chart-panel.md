@@ -90,6 +90,10 @@ brushed periods once per drag.
 ## States
 
 - **Loading:** engines load lazily; the cell is blank until the chunk arrives (→ Skeleton `chart`).
+- **Waiting to redraw:** after a filter, brush or theme change, engine charts redraw one per frame
+  (`useDrawTurn`), so the click paints first. Until its turn a chart keeps its old drawing, summary
+  and table (hover and brush still work), on the panel colour of the theme it was drawn in, and is
+  `aria-busy`. The first draw, resizes, D3 charts and the empty state never wait.
 - **Empty:** EmptyState `empty` or `filtered` in place of the chart; no Table toggle.
 - **Table:** the chart stays mounted, invisible, under the table so both follow filters.
 - **Error:** frame error boundary, which also holds the summary and table; Vega compile and runtime errors surface there.

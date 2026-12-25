@@ -8,6 +8,7 @@ import {
   type IntervalValue,
   type Row,
 } from '../data/transforms';
+import { useDrawTurn } from '../hooks/useDrawTurn';
 import type { VegaLitePanel } from '../spec/types';
 import { useTheme } from '../theme/ThemeProvider';
 import { VegaView, type VegaBrush } from './VegaView';
@@ -48,6 +49,7 @@ function useVegaBrush(brush: PanelBrush | undefined): VegaBrush | undefined {
   const [sent, setSent] = useState<IntervalValue>();
   const [seen, setSeen] = useState(value);
   const [redraw, setRedraw] = useState(0);
+  const drawnRedraw = useDrawTurn(redraw);
   if (value !== seen) {
     setSeen(value);
     if (!sameInterval(value, sent)) setRedraw((n) => n + 1);
@@ -56,7 +58,7 @@ function useVegaBrush(brush: PanelBrush | undefined): VegaBrush | undefined {
   return {
     name: brush.interval.id,
     range: value && intervalToBrush(value, unit),
-    redraw,
+    redraw: drawnRedraw,
     onChange: (range) => {
       const next = range && brushToInterval(range, unit);
       setSent(next);

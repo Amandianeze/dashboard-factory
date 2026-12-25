@@ -90,7 +90,10 @@ const state = (
   setTheme,
 });
 
-const ThemeContext = createContext<ThemeState>(state('light', 'comfortable', null, () => {}));
+/** Exported for a chart that waits to redraw: it keeps the theme it was drawn in. */
+export const ThemeContext = createContext<ThemeState>(
+  state('light', 'comfortable', null, () => {}),
+);
 
 export function ThemeProvider({
   children,
