@@ -92,7 +92,7 @@ about 240 px wide the value column crowds the bars; not handled.
 
 ## Accessibility
 
-Inside a chart panel the summary and table view come from `chartData` in `charts.ts`, which uses
+Inside a chart panel the summary and table view come from `d3ChartData` in `chartRows.ts`, which uses
 the same `rankRows` as the bars. Bars use one hue, so no colour-only meaning.
 
 ## Motion

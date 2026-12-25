@@ -2,7 +2,7 @@ import { assembleVegaLite, type ChartAssemblyInput } from 'flint-chart';
 import { stripPrivateKeys } from 'flint-chart/validate';
 import type { TopLevelSpec } from 'vega-lite';
 import type { Row } from '../data/transforms';
-import { flintFieldRefs } from '../spec/schema';
+import { flintFieldRefs } from '../spec/runtime';
 import {
   bandStep,
   continuousSize,

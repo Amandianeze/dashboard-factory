@@ -6,19 +6,21 @@ This document describes how the workspace works today, verified against `package
 
 ## 1. Spec-to-screen flow
 
-Every dashboard starts as a YAML file in `dashboards/<id>.dashboard.yaml`. The build bundles the
-raw YAML. When the app loads, `src/dashboard/registry.ts` parses and validates every spec; the
-dashboard view then loads datasets, holds the shared filter state, and renders each panel through
-a single renderer switch. `pnpm run spec:validate` is a separate, deeper CLI gate inside `verify`.
+Every dashboard starts as a YAML file in `dashboards/<id>.dashboard.yaml`. Vite parses and
+validates every spec when it builds the app (or serves it in dev) and bundles the results, which
+`src/dashboard/registry.ts` lists. The dashboard view loads datasets, holds the shared filter
+state, and renders each panel through a single renderer switch. `pnpm run spec:validate` is a
+separate, deeper CLI gate inside `verify`.
 
 ```mermaid
 flowchart LR
-  YAML["dashboards/*.dashboard.yaml"] --> Glob["src/dashboard/registry.ts (glob ?raw)"]
-  Glob --> Parse["src/spec/validate.ts parseDashboardYaml()"]
+  YAML["dashboards/*.dashboard.yaml"] --> Plugin["vite.config.ts dashboardSpecs() (build and dev server)"]
+  Plugin --> Parse["src/spec/validate.ts parseDashboardYaml()"]
   Parse --> Zod["src/spec/schema.ts DashboardSpec + crossReferences"]
   Parse --> D3Check["src/components/d3/charts.ts D3 propsSchema + fieldProps"]
   Kinds["src/spec/generated/panel-kinds.ts (catalog:build)"] --> Zod
-  Zod --> App["src/App.tsx (#/d/:id, #/foundations)"]
+  Parse -->|"ValidationResult as JSON"| Glob["src/dashboard/registry.ts (glob)"]
+  Glob --> App["src/App.tsx (#/d/:id, #/foundations)"]
   App --> View["src/dashboard/DashboardView.tsx (useDatasets + FilterState)"]
   View --> Frame["PanelFrame (kpi, table) / ChartPanel (charts + Table view)"]
   Frame --> Switch["src/renderers/PanelRenderer.tsx"]
@@ -51,7 +53,13 @@ flowchart LR
 - **D3 catalog prop checks (`src/spec/validate.ts`):** After `DashboardSpec.safeParse()`,
   `validateDashboard()` checks each `d3` panel against `src/components/d3/charts.ts` (validating
   `props` with `propsSchema`, applying defaults, and confirming every `fieldProps` entry is declared
-  on the panel's dataset).
+  on the panel's dataset). `parseDashboardYaml()` also rejects values JSON would change (`.inf`,
+  `.nan`), because the browser gets each result as JSON.
+- **No validator in the browser:** the `dashboardSpecs()` plugin in `vite.config.ts` turns each spec
+  into its `ValidationResult`, so Zod and the YAML parser stay out of the bundle (checked in
+  `tests/e2e/dashboards.spec.ts`). Code the browser needs from the contract lives in
+  `src/spec/runtime.ts` and `src/components/d3/chartRows.ts`; from `schema.ts`, `validate.ts` and
+  `charts.ts` it imports types only.
 - **CLI deep validation (`scripts/validate-specs.ts` / `scripts/lib/specs.ts`):** Extends
   `parseDashboardYaml()` with filename-to-`id` checks, fixture existence and a check of every fixture row against
   the declared fields (`public/data/`), Flint `validateSemanticTypes()`, Vega-Lite `compile()`, and Flint
@@ -61,9 +69,9 @@ flowchart LR
 
 ### Runtime orchestration (`src/App.tsx`, `src/dashboard/`)
 
-- `src/dashboard/registry.ts` eagerly bundles all `dashboards/*.dashboard.yaml` files via Vite's
-  `import.meta.glob` and validates them at startup. Invalid specs stay visible on the index page
-  (`NavCard`) with their validation errors instead of crashing the app.
+- `src/dashboard/registry.ts` eagerly imports the validated result of every
+  `dashboards/*.dashboard.yaml` via Vite's `import.meta.glob`. Invalid specs don't fail
+  the build; they stay visible on the index page (`NavCard`) with their validation errors.
 - `src/App.tsx` handles hash routing: `#/` (dashboard index), `#/d/<id>` (`DashboardView`), and
   `#/foundations` (`FoundationsPage`, displaying all themes, type scale, and density spacing).
 - `src/data/useDatasets.ts` loads every declared dataset in parallel (`${BASE_URL}data/<path>` for

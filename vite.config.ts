@@ -3,10 +3,11 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
-import { globSync, readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build, defineConfig, type InlineConfig, type Plugin, type Rolldown } from 'vite';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
@@ -18,8 +19,57 @@ const mockedTests = globSync(unitTests, { cwd: root }).filter((file) =>
   readFileSync(join(root, file), 'utf8').includes('vi.mock('),
 );
 
+/**
+ * Run a module of the app here, in Node: bundle it with Vite, then import the bundle. `files` are the
+ * sources in it. An import at the top of this file would run it too, but then every edit to it
+ * restarts the dev server. The bundle goes under node_modules so that it finds the packages it uses.
+ */
+async function loadModule<T>(file: string, config: InlineConfig = {}) {
+  const { output } = (await build({
+    root,
+    configFile: false,
+    logLevel: 'warn',
+    ...config,
+    build: { ssr: file, write: false, rolldownOptions: { output: { codeSplitting: false } } },
+  })) as Rolldown.RolldownOutput;
+  const dir = join(root, 'node_modules/.cache/vite-config');
+  const bundle = join(dir, `${randomUUID()}.mjs`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(bundle, output[0].code);
+  try {
+    return { module: (await import(pathToFileURL(bundle).href)) as T, files: output[0].moduleIds };
+  } finally {
+    rmSync(bundle);
+  }
+}
+
+/**
+ * A dashboard spec imports as its finished ValidationResult, so the browser needs no YAML parser and
+ * no Zod. An invalid spec is not a build error: the index page lists its messages. The sources of
+ * the validator are watched, so an edit to the schema updates the open page.
+ */
+function dashboardSpecs(): Plugin {
+  const load = () => loadModule<typeof import('./src/spec/validate')>('src/spec/validate.ts');
+  let validator: ReturnType<typeof load> | undefined;
+  return {
+    name: 'dashboard-specs',
+    watchChange() {
+      validator = undefined;
+    },
+    transform: {
+      filter: { id: /\.dashboard\.yaml$/ },
+      async handler(text) {
+        const { module, files } = await (validator ??= load());
+        for (const file of files) this.addWatchFile(file);
+        const json = JSON.stringify(module.parseDashboardYaml(text));
+        return { code: `export default JSON.parse(${JSON.stringify(json)});`, map: null };
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [dashboardSpecs(), react(), tailwindcss()],
   // Pre-bundle the lazily imported chart engines so Vite doesn't re-optimise (and reload) in the
   // middle of a Storybook or browser test run when a story first imports one.
   optimizeDeps: {

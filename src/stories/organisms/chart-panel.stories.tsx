@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import preview from '../../../.storybook/preview';
+import type { RankedBarsProps } from '../../components/d3/charts';
 import type { ChartPanelSpec } from '../../../docs/lld/chart-panel.props';
 import { ChartPanel } from '../../components/panels/chart-panel';
 import { Button } from '../../components/ui/button';
@@ -110,7 +111,7 @@ export const D3 = meta.story({
         aggregate: 'sum',
         limit: 10,
         valueFormat: '$.3~s',
-      },
+      } satisfies RankedBarsProps,
     },
   },
   decorators: [inCell],
