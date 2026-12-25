@@ -48,14 +48,14 @@ All 37 scripts defined in `package.json`:
 
 ### Formatting, linting, and type-checking
 
-| Script               | Command                                             | Purpose                                                                                                                                      |
-| -------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `typecheck`          | `tsc --noEmit`                                      | Run TypeScript strict type-checking across `src`, `scripts`, `tests`, `docs/lld`, `.storybook`, and root configs.                            |
-| `lint`               | `eslint --max-warnings 0 .`                         | Run ESLint with `noInlineConfig: true` (disallows `eslint-disable`), D3 DOM-mutation bans in `src/`, and `process.cwd()` bans in `scripts/`. |
-| `lint:no-raw-values` | `tsx scripts/inventory/code-inventory.ts --check`   | Fail on raw design values outside `src/theme/` unless justified with `raw-ok: <reason>` (or `raw-ok: {token.path}`).                         |
-| `inventory:code`     | `tsx scripts/inventory/code-inventory.ts --summary` | Regenerate `docs/inventory/code-inventory.csv` and print category counts.                                                                    |
-| `format`             | `prettier --write .`                                | Format repository files with Prettier (`.prettierrc.json`).                                                                                  |
-| `format:check`       | `prettier --check .`                                | Check Prettier formatting without modifying files.                                                                                           |
+| Script               | Command                                             | Purpose                                                                                                                                                                                                   |
+| -------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `typecheck`          | `tsc --noEmit`                                      | Run TypeScript strict type-checking across `src`, `scripts`, `tests`, `docs/lld`, `.storybook`, and root configs.                                                                                         |
+| `lint`               | `eslint --cache … --max-warnings 0 .`               | Run ESLint with `noInlineConfig: true` (disallows `eslint-disable`), D3 DOM-mutation bans in `src/`, and `process.cwd()` bans in `scripts/`. Unchanged files are read from `node_modules/.cache/eslint/`. |
+| `lint:no-raw-values` | `tsx scripts/inventory/code-inventory.ts --check`   | Fail on raw design values outside `src/theme/` unless justified with `raw-ok: <reason>` (or `raw-ok: {token.path}`).                                                                                      |
+| `inventory:code`     | `tsx scripts/inventory/code-inventory.ts --summary` | Regenerate `docs/inventory/code-inventory.csv` and print category counts.                                                                                                                                 |
+| `format`             | `prettier --write .`                                | Format repository files with Prettier (`.prettierrc.json`).                                                                                                                                               |
+| `format:check`       | `prettier --check .`                                | Check Prettier formatting without modifying files.                                                                                                                                                        |
 
 ### Testing and verification
 
