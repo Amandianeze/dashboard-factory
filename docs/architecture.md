@@ -67,7 +67,8 @@ flowchart LR
 - `src/App.tsx` handles hash routing: `#/` (dashboard index), `#/d/<id>` (`DashboardView`), and
   `#/foundations` (`FoundationsPage`, displaying all themes, type scale, and density spacing).
 - `src/data/useDatasets.ts` loads every declared dataset in parallel (`${BASE_URL}data/<path>` for
-  `source: 'fixture'`, or `ds.endpoint` for the Phase 3 `source: 'api'` stub).
+  `source: 'fixture'`, or `ds.endpoint` for the Phase 3 `source: 'api'` stub). A dropped connection
+  or a 5xx is tried again twice (`retry()` in `src/lib/loading.ts`) before the page shows an error.
 - `src/dashboard/DashboardView.tsx` owns one `FilterState` (`Record<string, string[] | IntervalValue>`)
   shared across `filters` and `interactions`. `applyFilters()` (`src/data/transforms.ts`) filters
   rows per panel before rendering, so any panel on the same dataset can be filtered regardless of
@@ -95,6 +96,11 @@ flowchart LR
 | `plotly`    | `chart-panel` | `PlotlyChart` → `buildPlotlyFigure()`                 | Lazy-loads `plotly.js-basic-dist-min` (`scatter` and `bar` only). Applies `plotlyTheme[theme]` and adds direct series labels when `<= 4` grouped scatter series.                                                                                                                                |
 
 ### How the app picks a renderer
+
+`src/renderers/engines.ts` downloads the engines. `DashboardView` starts the ones its spec uses
+while the data loads: first the engine of the first chart, then the others together when it has
+arrived or takes too long for the connection. A failed download is tried again twice and is not
+kept, so a later draw asks for it again (Safari needs a reload: it remembers a failed `import()`).
 
 The runtime does **not** guess or auto-select an engine; each panel spec declares both `kind` and
 `renderer`, and schema validation checks that `kind` allows `renderer`. Engine choice happens at

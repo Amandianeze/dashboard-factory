@@ -5,12 +5,10 @@ import type { Row } from '../data/transforms';
 import { useElementSize } from '../hooks/useElementSize';
 import type { DatasetSpec, FlintPanel } from '../spec/types';
 import { useTheme } from '../theme/ThemeProvider';
+import { engines } from './engines';
 import { canFitHeight, canTrimWidth, NO_FIT, type Fit } from './flintFit';
 import { VegaView, type RenderedSize } from './VegaView';
 
-/** Lazy-load Flint (and its compiler) so dashboards without Flint panels never pay for it. */
-let flintPromise: Promise<typeof import('./flintSpec')> | undefined;
-const loadFlint = () => (flintPromise ??= import('./flintSpec'));
 const MAX_FITS = 3;
 const NO_STATE = { fit: NO_FIT, tries: 0, width: 0, height: 0 };
 
@@ -49,7 +47,8 @@ export function FlintChart({
     if (!width || !height) return;
     let cancelled = false;
     const fit = { trimWidth, growHeight };
-    loadFlint()
+    engines
+      .flint()
       .then(({ buildFlintSpec }) => {
         if (cancelled) return;
         const spec = buildFlintSpec(panel, rows, semantics, { width, height }, theme, fit);

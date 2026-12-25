@@ -4,15 +4,8 @@ import type { Row } from '../data/transforms';
 import { useElementSize } from '../hooks/useElementSize';
 import type { PlotlyPanel } from '../spec/types';
 import { useTheme } from '../theme/ThemeProvider';
+import { engines } from './engines';
 import { buildPlotlyFigure, plotlyChartData } from './plotlyFigure';
-
-type PlotlyModule = typeof import('plotly.js');
-/** Lazy-load the basic Plotly bundle so dashboards without Plotly panels never pay for it. */
-let plotlyPromise: Promise<PlotlyModule> | undefined;
-const loadPlotly = () =>
-  (plotlyPromise ??= import('plotly.js-basic-dist-min').then(
-    (m) => ((m as { default?: PlotlyModule }).default ?? m) as PlotlyModule,
-  ));
 
 export function PlotlyChart({
   panel,
@@ -25,6 +18,8 @@ export function PlotlyChart({
 }) {
   const [sizeRef, size] = useElementSize<HTMLDivElement>();
   const plotRef = useRef<HTMLDivElement>(null);
+  /** Set once Plotly has drawn here, so unmounting never downloads it just to clean up. */
+  const purge = useRef<() => void>(undefined);
   const [error, setError] = useState<string>();
   const { theme } = useTheme();
   const figure = useMemo(() => buildPlotlyFigure(panel, rows, theme), [panel, rows, theme]);
@@ -37,9 +32,11 @@ export function PlotlyChart({
     const el = plotRef.current;
     if (!el || !size.width || !size.height) return;
     let cancelled = false;
-    loadPlotly()
+    engines
+      .plotly()
       .then((Plotly) => {
         if (cancelled) return;
+        purge.current = () => Plotly.purge(el);
         return Plotly.react(
           el,
           figure.data,
@@ -53,12 +50,7 @@ export function PlotlyChart({
     };
   }, [figure, size.width, size.height]);
 
-  useEffect(() => {
-    const el = plotRef.current;
-    return () => {
-      if (el) void loadPlotly().then((Plotly) => Plotly.purge(el));
-    };
-  }, []);
+  useEffect(() => () => purge.current?.(), []);
 
   if (error) throw new Error(error);
   return (
