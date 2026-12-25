@@ -5,8 +5,8 @@
       "args": ["-y", "@playwright/mcp@latest"]
     },
     "context7": {
-      "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp@latest"]
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
     },
     "storybook": {
       "type": "http",

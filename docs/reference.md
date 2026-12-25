@@ -274,11 +274,11 @@ third-party skills).
 
 ### MCP servers (`.mcp.json`)
 
-| Server       | Transport / command                   | Purpose                                                                 |
-| ------------ | ------------------------------------- | ----------------------------------------------------------------------- |
-| `playwright` | `npx -y @playwright/mcp@latest`       | Inspect and interact with the running app in a browser.                 |
-| `context7`   | `npx -y @upstash/context7-mcp@latest` | Fetch current library documentation.                                    |
-| `storybook`  | HTTP `http://localhost:6006/mcp`      | Inspect components and stories (requires `pnpm run storybook` running). |
+| Server       | Transport / command              | Purpose                                                                 |
+| ------------ | -------------------------------- | ----------------------------------------------------------------------- |
+| `playwright` | `npx -y @playwright/mcp@latest`  | Inspect and interact with the running app in a browser.                 |
+| `context7`   | `https://mcp.context7.com/mcp`   | Fetch current library documentation.                                    |
+| `storybook`  | HTTP `http://localhost:6006/mcp` | Inspect components and stories (requires `pnpm run storybook` running). |
 
 ## 6. Roadmap status (not built yet)
 
