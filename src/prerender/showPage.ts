@@ -3,6 +3,7 @@
  * shows the dashboard the build rendered for this address, while its data is already on the way.
  */
 import { currentId } from '../dashboard/route';
+import { requestEarly } from '../data/earlyRequests';
 import { initial, THEME_LABELS } from '../theme/choice';
 
 const root = document.getElementById('root')!;
@@ -13,19 +14,11 @@ function show() {
   if (!waiting()) return;
   const page = template(`page-${currentId()}`);
   root.replaceChildren(...(page ? [page.content.cloneNode(true)] : []));
+  requestEarly(page?.dataset.preload!.split(' ') ?? []);
   if (!page) return;
   const { theme, explicit } = initial();
   const picker = root.querySelector<HTMLSelectElement>('.dashboard-header-actions select');
   if (picker && explicit) picker.value = THEME_LABELS[theme];
-  for (const href of page.dataset.preload!.split(' '))
-    document.head.append(
-      Object.assign(document.createElement('link'), {
-        rel: 'preload',
-        as: 'fetch',
-        crossOrigin: 'anonymous',
-        href,
-      }),
-    );
 }
 
 root.setAttribute('data-prerendered', '');

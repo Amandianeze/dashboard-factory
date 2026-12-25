@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { DatasetSpec } from '../spec/types';
+import { fetchOrTake } from './earlyRequests';
 import type { Row } from './transforms';
 
 export async function loadDataset(ds: DatasetSpec, signal?: AbortSignal): Promise<Row[]> {
   const url = ds.source === 'fixture' ? `${import.meta.env.BASE_URL}data/${ds.path}` : ds.endpoint;
-  const res = await fetch(url, { signal });
+  const res = await fetchOrTake(url, signal);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   const body: unknown = await res.json();
   if (!Array.isArray(body)) throw new Error(`${url}: expected an array of rows`);
