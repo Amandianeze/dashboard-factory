@@ -111,7 +111,11 @@ describe('a run', () => {
     expect(opt('--max-turns')).toBe('200');
     expect(opt('--output-format')).toBe('stream-json');
     expect(opt('--permission-prompts')).toBe('none');
-    expect(opt('--disallowedTools')).toBe('Bash(git push:*)');
+    const disallowed = opt('--disallowedTools')!.split(',');
+    expect(disallowed).toContain('Bash(git push:*)');
+    expect(disallowed).toContain('ScheduleWakeup'); // a pending wakeup keeps `claude -p` alive
+    for (const needed of ['Agent', 'Task', 'Skill', 'StructuredOutput', 'TaskStop', 'ToolSearch'])
+      expect(disallowed).not.toContain(needed);
     expect(JSON.parse(opt('--json-schema')!)).toMatchObject({
       type: 'object',
       required: expect.arrayContaining(['specPath', 'panels', 'review', 'notes']),

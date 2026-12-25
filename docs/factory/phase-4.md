@@ -282,7 +282,7 @@ findings on PR 3, fixed before the revisit reads any numbers:
 - Briefs are repository files, so only people with write access can change what a run is asked to
   do. The workflow has no trigger that reads text from issues, comments or fork PRs.
 - The agent's shell has the project allow list only. The project allows `git push` for people,
-  so the run adds `--disallowedTools "Bash(git push:*)"`, and the checkout keeps no credentials
+  so the run adds `Bash(git push:*)` to `--disallowedTools`, and the checkout keeps no credentials
   (`persist-credentials: false`), so a push would fail anyway. The API key is in the environment
   of that one step. The PR in `open_pr` mode is made by the workflow with `GITHUB_TOKEN` after the
   agent has exited.
@@ -333,7 +333,9 @@ and max cost against the cap).
 - The "id is free" check runs only before a run (`checkBrief(…, { beforeRun: true })`), not in
   `factory:check`: during a run the agent creates that dashboard, and `verify` must still pass.
 - `--allowedTools "Agent,Skill"` is added to the project allow list so subagents and skills never
-  wait on a prompt; `--disallowedTools "Bash(git push:*)"` overrides the project's allow rule.
+  wait on a prompt; `Bash(git push:*)` in `--disallowedTools` overrides the project's allow rule.
+  The same flag removes tools a run never uses (`UNUSED_TOOLS` in `lib.ts`). `ScheduleWakeup` is one:
+  `claude -p` stays alive for a pending wakeup, then pays for one more turn.
 - `spec:validate` prints "(fix these first: fixture and Vega-Lite/Flint compile checks did not
   run)" when schema errors stop it early. The hook reads it to set `complete: false`; without it,
   a panel whose compile error was hidden behind another panel's schema error counted as valid.
