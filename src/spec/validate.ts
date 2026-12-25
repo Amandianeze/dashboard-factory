@@ -50,7 +50,9 @@ function notJson(value: unknown, path: string[] = []): string[] {
   if (Number.isFinite(value)) return [];
   if (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype)
     return Object.entries(value as object).flatMap(([k, v]) => notJson(v, [...path, k]));
-  return [`${path.join('.')}: ${String(value)} can't be stored as JSON; use a number or quote it`];
+  return [
+    `${path.join('.')}: ${String(value)} can't be stored as JSON; write a finite number, or quote text and dates`,
+  ];
 }
 
 /**
