@@ -6,7 +6,7 @@ import { playwright } from '@vitest/browser-playwright';
 import { globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, runnerImport, type Plugin } from 'vite';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
@@ -18,8 +18,34 @@ const mockedTests = globSync(unitTests, { cwd: root }).filter((file) =>
   readFileSync(join(root, file), 'utf8').includes('vi.mock('),
 );
 
+/**
+ * A dashboard spec imports as its finished ValidationResult, so the browser needs no YAML parser and
+ * no Zod. An invalid spec is not a build error: the index page lists its messages. The validator is
+ * loaded here, not imported above, so an edit to it updates the open page without a restart.
+ */
+function dashboardSpecs(): Plugin {
+  const path = join(root, 'src/spec/validate.ts');
+  const load = () => runnerImport<typeof import('./src/spec/validate')>(path);
+  let validator: ReturnType<typeof load> | undefined;
+  return {
+    name: 'dashboard-specs',
+    watchChange() {
+      validator = undefined;
+    },
+    transform: {
+      filter: { id: /\.dashboard\.yaml$/ },
+      async handler(text) {
+        const { module, dependencies } = await (validator ??= load());
+        for (const file of [path, ...dependencies]) this.addWatchFile(file);
+        const json = JSON.stringify(module.parseDashboardYaml(text));
+        return { code: `export default JSON.parse(${JSON.stringify(json)});`, map: null };
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [dashboardSpecs(), react(), tailwindcss()],
   // Pre-bundle the lazily imported chart engines so Vite doesn't re-optimise (and reload) in the
   // middle of a Storybook or browser test run when a story first imports one.
   optimizeDeps: {

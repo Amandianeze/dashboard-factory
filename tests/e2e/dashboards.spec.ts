@@ -2,7 +2,10 @@
  * Render every valid dashboard in a real browser: each panel must draw something, no console
  * errors, and the page must match its screenshot baseline (update with --update-snapshots).
  */
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { ROOT } from '../../scripts/lib/root';
 import { checkSpecFile, listSpecFiles } from '../../scripts/lib/specs';
 
 const specs = listSpecFiles()
@@ -45,3 +48,14 @@ for (const spec of specs) {
     });
   });
 }
+
+test('no built chunk holds Zod or the YAML parser: specs are validated by the build', () => {
+  const assets = join(ROOT, 'dist/assets');
+  const chunks = readdirSync(assets).filter((f) => f.endsWith('.js'));
+  expect(chunks).not.toEqual([]);
+  // Error names, which minifying keeps.
+  const holds = chunks.filter((f) =>
+    /ZodError|YAMLParseError/.test(readFileSync(join(assets, f), 'utf8')),
+  );
+  expect(holds).toEqual([]);
+});

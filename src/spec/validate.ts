@@ -1,6 +1,7 @@
 import { parse as parseYaml } from 'yaml';
 import type { ZodError } from 'zod';
-import { d3Charts, isD3ChartName } from '../components/d3/charts';
+import { isD3ChartName } from '../components/d3/chartRows';
+import { d3Charts } from '../components/d3/charts';
 import { DashboardSpec } from './schema';
 
 export type ValidationResult =
@@ -43,7 +44,19 @@ export function validateDashboard(input: unknown): ValidationResult {
   return errors.length ? { ok: false, errors } : { ok: true, spec, errors: [] };
 }
 
-/** Parse YAML text and validate it. YAML syntax errors are reported as validation errors. */
+/** Values JSON would change (.inf, .nan, a date): the browser gets the validated spec as JSON. */
+function notJson(value: unknown, path: string[] = []): string[] {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return [];
+  if (Number.isFinite(value)) return [];
+  if (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype)
+    return Object.entries(value as object).flatMap(([k, v]) => notJson(v, [...path, k]));
+  return [`${path.join('.')}: ${String(value)} can't be stored as JSON; use a number or quote it`];
+}
+
+/**
+ * Parse YAML text and validate it. YAML syntax errors are reported as validation errors. Vite runs
+ * this when it loads a spec (vite.config.ts), so the browser gets the result and not the YAML.
+ */
 export function parseDashboardYaml(text: string): ValidationResult {
   let data: unknown;
   try {
@@ -51,5 +64,7 @@ export function parseDashboardYaml(text: string): ValidationResult {
   } catch (e) {
     return { ok: false, errors: [`YAML: ${(e as Error).message}`] };
   }
-  return validateDashboard(data);
+  const result = validateDashboard(data);
+  const errors = result.ok ? notJson(data) : [];
+  return errors.length ? { ok: false, errors } : result;
 }

@@ -21,12 +21,16 @@ Reference implementation: `src/components/d3/RankedBars.tsx`. Copy its shape.
 ## Contract
 
 ```ts
-// charts.ts (no React import — Node scripts load this)
+// chartRows.ts (no Zod value import — the browser loads this)
+export const d3ChartData = { ..., MyChart: (rows: Row[], props: MyChartProps): ChartData => ({ from: 'plotted', columns, rows: shapeRows(rows, props) }) };
+
+// charts.ts (no React import — Node scripts and the build load this; the browser takes types only)
 export const MyChartProps = z.object({ x: z.string(), y: z.string(), valueFormat: D3FormatString.default(',.0f') }).strict();
-export const d3Charts = { ..., MyChart: define({ description, propsSchema: MyChartProps, fieldProps: ['x', 'y'], chartData: (rows, props) => ({ from: 'plotted', columns, rows: shapeRows(rows, props) }) }) };
+export type MyChartProps = z.infer<typeof MyChartProps>;
+export const d3Charts = { ..., MyChart: define({ description, propsSchema: MyChartProps, fieldProps: ['x', 'y'], chartData: d3ChartData.MyChart }) };
 
 // MyChart.tsx
-export function MyChart({ data, props, width, height }: D3ChartProps<z.infer<typeof MyChartProps>>) { ... }
+export function MyChart({ data, props, width, height }: D3ChartProps<MyChartProps>) { ... }
 
 // registry.tsx
 export const d3Registry = { ..., MyChart };
