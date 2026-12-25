@@ -1,5 +1,6 @@
-import { assembleVegaLite, type ChartAssemblyInput } from 'flint-chart';
-import { stripPrivateKeys } from 'flint-chart/validate';
+// Types only from the root: it and `flint-chart/validate` each bundle every Flint backend.
+import type { ChartAssemblyInput } from 'flint-chart';
+import { assembleVegaLite } from 'flint-chart/vegalite';
 import type { TopLevelSpec } from 'vega-lite';
 import type { Row } from '../data/transforms';
 import { flintFieldRefs } from '../spec/schema';
@@ -17,6 +18,17 @@ import { flintTheme } from '../theme/generated/engines';
 import { themes, type ThemeName } from '../theme/generated/themes';
 
 export type Size = { width: number; height: number };
+
+/**
+ * Drop Flint's private `_` keys from the top level of a compiled spec. A copy of the function in
+ * `flint-chart/validate`, which would add a second copy of Flint to the chunk; a unit test compares
+ * the two.
+ */
+export function stripPrivateKeys<T extends Record<string, unknown>>(spec: T): T {
+  const keys: Record<string, unknown> = spec;
+  for (const key of Object.keys(keys)) if (key.startsWith('_')) delete keys[key];
+  return spec;
+}
 
 /**
  * Inks flint-chart 1.0.1 hard-codes in chart templates instead of reading the theme: the
