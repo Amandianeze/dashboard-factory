@@ -3,21 +3,22 @@
  * High contrast. Hosts that theme the page themselves (embedded) leave it out.
  */
 import { Select } from '../components/ui/select';
+import { THEME_LABELS } from './choice';
 import type { ThemeName } from './generated/themes';
 import { useTheme } from './ThemeProvider';
 
-const LABELS: Record<ThemeName, string> = { light: 'Light', dark: 'Dark', hc: 'High contrast' };
-const NAMES = Object.keys(LABELS) as ThemeName[];
+const NAMES = Object.keys(THEME_LABELS) as ThemeName[];
 
-export function ThemePicker() {
+export function ThemePicker({ disabled }: { disabled?: boolean }) {
   const { picked, setTheme } = useTheme();
   return (
     <Select
       label="Theme"
-      options={NAMES.map((n) => LABELS[n])}
-      value={picked ? LABELS[picked] : null}
+      options={NAMES.map((n) => THEME_LABELS[n])}
+      value={picked ? THEME_LABELS[picked] : null}
       allLabel="System"
-      onChange={(label) => setTheme(NAMES.find((n) => LABELS[n] === label) ?? null)}
+      disabled={disabled}
+      onChange={(label) => setTheme(NAMES.find((n) => THEME_LABELS[n] === label) ?? null)}
     />
   );
 }

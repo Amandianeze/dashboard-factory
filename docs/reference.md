@@ -17,7 +17,8 @@ Operational reference verified against `package.json`, `src/`, `scripts/`, `.cla
 | `src/components/panels/`                                           | Analytics panel components (`chart-panel`, `data-table`, `filter-chip`, `kpi-value`, `panel-frame`, `sparkline`).                                                                                                                                                                                 |
 | `src/components/d3/`                                               | D3 chart contract (`charts.ts`), the rows each chart draws (`chartRows.ts`), component map (`registry.tsx`), and bespoke charts (`RankedBars.tsx`).                                                                                                                                               |
 | `src/data/`                                                        | Dataset loader (`useDatasets.ts`), pure filter/aggregate/interval transforms (`transforms.ts`), and chart text-alternative summaries (`chartData.ts`).                                                                                                                                            |
-| `src/theme/`                                                       | `ThemeProvider.tsx`, `ThemePicker.tsx`, utilities-only `tailwind.css`, and `generated/` (`tokens.css`, `themes.ts`, `engines.ts`, `figma-variables.json`).                                                                                                                                        |
+| `src/theme/`                                                       | `ThemeProvider.tsx`, `ThemePicker.tsx`, the theme rule (`choice.ts`), utilities-only `tailwind.css`, and `generated/` (`tokens.css`, `themes.ts`, `engines.ts`, `figma-variables.json`).                                                                                                          |
+| `src/prerender/`                                                   | First screen made at build time (`pages.tsx`) and the two inline scripts that theme and show it (`applyTheme.ts`, `showPage.ts`).                                                                                                                                                                 |
 | `src/foundations/`                                                 | `#/foundations` page rendering all themes, palettes, type scale, and density spacing.                                                                                                                                                                                                             |
 | `src/stories/`                                                     | 26 CSF Factories story files (`atoms/`, `molecules/`, `organisms/`, `templates/`), one per built catalog item; 132 stories in all.                                                                                                                                                                |
 | `scripts/`                                                         | Deterministic codegen, validation, fixture generation, Power BI importer (`powerbi/`), token build (`tokens/`), catalog/LLD (`catalog/`, `lld/`), `DESIGN.md` (`design-md/`), code inventory (`inventory/`), and factory runner (`factory/`).                                                     |
@@ -192,7 +193,7 @@ Configured in `playwright.config.ts`:
   in `CI`), viewport `1440×1000`, `toHaveScreenshot: { maxDiffPixels: 0, threshold: 0.05 }`.
 - On Linux outside the pinned image, screenshots are not compared (the fonts differ) and the run says
   so; everything else is still checked.
-- Runs 4 suites in `tests/e2e/`:
+- Runs 5 suites in `tests/e2e/`:
   - `dashboards.spec.ts` — loads every valid dashboard, verifies every panel draws with zero alerts
     or console errors, and compares per-panel + full-page screenshots against baselines.
   - `chart-alternatives.spec.ts` — verifies every `chart-panel` has an accessible summary and a
@@ -201,6 +202,8 @@ Configured in `playwright.config.ts`:
     sync, brush persistence across other filters, and clearing.
   - `themes.spec.ts` — renders every dashboard in `dark` and `hc` themes, diffs `#/foundations`, and
     tests `ThemePicker` persistence and system fallback.
+  - `first-paint.spec.ts` — checks the prerendered page before, while and after the app replaces it,
+    in every theme, and when the app or its data fails.
 - **Baselines:** Committed baselines are Linux renders (`*-chromium-linux.png`), generated in CI's
   `mcr.microsoft.com/playwright:v1.64.1-noble` image with `fonts-inter` installed. On macOS,
   `--update-snapshots` writes gitignored `*-darwin.png` files; update committed Linux baselines in

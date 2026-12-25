@@ -19,8 +19,8 @@ export interface FilterBarProps {
   state: FilterState;
   onChange: (next: FilterState) => void;
   /**
-   * Data is still loading: keep the bar's final height (a disabled select, placeholder chips) so
-   * the panels below don't move when the options arrive.
+   * Data is still loading: every control is disabled, and the bar keeps its final height
+   * (placeholder chips when `data` has no options yet) so the panels below don't move.
    */
   loading?: boolean;
 }
