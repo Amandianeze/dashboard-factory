@@ -314,7 +314,7 @@ export interface ApiDatasetResponse {
 
 ### 4.2 Caching, auth, and abort semantics (`src/data/useDatasets.ts`)
 
-Currently `useDatasets.ts` creates a single `AbortController` per `datasets` reference and calls `fetch(url, { signal })` with no auth hook, no response caching, and no runtime row-type validation. Phase 3 upgrades `loadDataset` and `useDatasets` with:
+Currently `useDatasets.ts` creates a single `AbortController` per `datasets` reference and calls `fetch(url, { signal })` with no auth hook, no response caching for `api` datasets, and no runtime row-type validation. Phase 3 upgrades `loadDataset` and `useDatasets` with:
 
 1. **Abort & race safety:**
    - Keep `AbortController` per effect run in `useDatasets` (and per filter/query key change in `pushdown` mode so superseded slow queries abort cleanly and never overwrite newer filter results).
