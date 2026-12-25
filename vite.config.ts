@@ -26,8 +26,7 @@ export default defineConfig({
     include: [
       'vega-embed',
       'vega-lite',
-      'flint-chart',
-      'flint-chart/validate',
+      'flint-chart/vegalite',
       'plotly.js-basic-dist-min',
       '@base-ui/react/button',
       '@base-ui/react/input',

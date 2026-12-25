@@ -1,6 +1,8 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { stripPrivateKeys as flintStripPrivateKeys } from 'flint-chart/validate';
+import { assembleVegaLite } from 'flint-chart/vegalite';
 import { View, parse as parseVega } from 'vega';
 import { compile } from 'vega-lite';
 import { describe, expect, it } from 'vitest';
@@ -13,7 +15,7 @@ import {
   MIN_BAND_STEP,
   MIN_PLOT_HEIGHT,
 } from '../../src/renderers/flintFit';
-import { buildFlintSpec } from '../../src/renderers/flintSpec';
+import { buildFlintInput, buildFlintSpec, stripPrivateKeys } from '../../src/renderers/flintSpec';
 import { flintFieldRefs } from '../../src/spec/schema';
 import type { FlintPanel } from '../../src/spec/types';
 import { validateDashboard } from '../../src/spec/validate';
@@ -129,6 +131,20 @@ describe('buildFlintSpec', () => {
       expect(json).toContain(themes[theme].color.data.positive);
       expect(json).toContain(themes[theme].color.data.negative);
     }
+  });
+});
+
+describe('stripPrivateKeys (a local copy of the one in flint-chart/validate)', () => {
+  // Built anew for each side: both functions change the object they are given.
+  const specs = (): Record<string, unknown>[] => [
+    assembleVegaLite(buildFlintInput(panel, rows, semantics, { width: 600, height: 300 })),
+    { _: 1, _a: 2, __b: 3, $c: 4, d_: 5, nested: { _kept: 6 }, list: [{ _kept: 7 }] },
+    {},
+  ];
+
+  it('returns what the library returns', () => {
+    expect(Object.keys(specs()[0]!).some((k) => k.startsWith('_'))).toBe(true);
+    expect(specs().map(stripPrivateKeys)).toStrictEqual(specs().map(flintStripPrivateKeys));
   });
 });
 
