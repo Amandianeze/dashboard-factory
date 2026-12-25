@@ -104,6 +104,15 @@ a {
   width: 100%;
   height: 100%;
 }
+/*
+ * During a resize a chart keeps its old size (see useElementSize): don't draw over a neighbour.
+ * Not in print, where charts never redraw and a clipped one would hide data.
+ */
+@media screen {
+  .chart-fill > .chart-fill {
+    overflow: clip;
+  }
+}
 /* An interaction source: drag across the plot to brush (the brush itself shows `move`). */
 .vl-host[data-brushable] svg {
   cursor: crosshair;

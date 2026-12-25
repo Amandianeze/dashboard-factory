@@ -121,8 +121,9 @@ strings in specs, Flint `semantics` on the dataset (one format source is open, A
 
 ## Responsive and density
 
-The adapter measures its cell (`useElementSize`) and redraws on resize. Below the stack breakpoint
-rows lose their fixed height; charts keep `layout.panel.stacked-min-height`.
+The adapter measures its cell (`useElementSize`) and redraws once a resize pauses; until then the
+cell clips the old drawing. Vega-Lite charts follow the window by themselves. Below the stack
+breakpoint rows lose their fixed height; charts keep `layout.panel.stacked-min-height`.
 
 ## Accessibility
 
