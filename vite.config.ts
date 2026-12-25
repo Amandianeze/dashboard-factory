@@ -47,6 +47,11 @@ export default defineConfig({
         plugins: [storybookTest({ configDir: join(root, '.storybook') })],
         test: {
           name: 'storybook',
+          // Reuse one page per worker: a fresh page per story file cost more CPU than the tests did.
+          // Storybook unmounts each story, and no story leaves state behind for the next.
+          isolate: false,
+          // Each worker is a Chromium page of several hundred MB; a third saves no time on 4 cores.
+          maxWorkers: 2,
           browser: {
             enabled: true,
             headless: true,
