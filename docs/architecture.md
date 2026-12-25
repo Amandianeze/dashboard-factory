@@ -67,7 +67,9 @@ flowchart LR
 - `src/App.tsx` handles hash routing: `#/` (dashboard index), `#/d/<id>` (`DashboardView`), and
   `#/foundations` (`FoundationsPage`, displaying all themes, type scale, and density spacing).
 - `src/data/useDatasets.ts` loads every declared dataset in parallel (`${BASE_URL}data/<path>` for
-  `source: 'fixture'`, or `ds.endpoint` for the Phase 3 `source: 'api'` stub).
+  `source: 'fixture'`, or `ds.endpoint` for the Phase 3 `source: 'api'` stub). Fixture rows stay in
+  memory until the page reloads, so going back to a dashboard draws at once; `api` rows are always
+  asked for again. Each visit gets its own copy of the rows, because Vega writes on the ones it draws.
 - `src/dashboard/DashboardView.tsx` owns one `FilterState` (`Record<string, string[] | IntervalValue>`)
   shared across `filters` and `interactions`. `applyFilters()` (`src/data/transforms.ts`) filters
   rows per panel before rendering, so any panel on the same dataset can be filtered regardless of
