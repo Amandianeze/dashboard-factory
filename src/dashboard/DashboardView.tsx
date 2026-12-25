@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   applyFilters,
   filterAnnouncement,
@@ -8,6 +8,7 @@ import {
   type IntervalFilter,
 } from '../data/transforms';
 import { useDatasets } from '../data/useDatasets';
+import { preloadEngines } from '../renderers/engines';
 import { PanelRenderer } from '../renderers/PanelRenderer';
 import type { PanelBrush } from '../../docs/lld/chart-panel.props';
 import type { DashboardTemplateProps } from '../../docs/lld/dashboard-template.props';
@@ -30,6 +31,8 @@ export type { DashboardTemplateProps };
  */
 export function DashboardView({ spec, actions }: DashboardTemplateProps) {
   const datasets = useDatasets(spec.datasets);
+  // While the data is on its way (its requests go out first), not after it.
+  useEffect(() => preloadEngines(spec), [spec]);
   const intervals = useMemo(() => resolveIntervals(spec), [spec]);
   const [filterState, setFilterState] = useState<FilterState>({});
   // Silent until the first change: on load the page itself is the news.
