@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 import type { PanelBrush } from '../../docs/lld/chart-panel.props';
 import type { OnChartData } from '../data/chartData';
 import {
@@ -8,6 +8,7 @@ import {
   type IntervalValue,
   type Row,
 } from '../data/transforms';
+import { useDrawTurn } from '../hooks/useDrawTurn';
 import type { VegaLitePanel } from '../spec/types';
 import { useTheme } from '../theme/ThemeProvider';
 import { VegaView, type VegaBrush } from './VegaView';
@@ -30,9 +31,10 @@ export function VegaLiteChart({
     () => buildVegaLiteSpec(panel, rows, theme, name),
     [panel, rows, theme, name],
   );
-  const vegaBrush = useVegaBrush(brush);
+  const chart = useRef<HTMLDivElement>(null);
+  const vegaBrush = useVegaBrush(brush, chart);
   return (
-    <div className="chart-fill">
+    <div ref={chart} className="chart-fill">
       <VegaView spec={spec} onData={onData} brush={vegaBrush} />
     </div>
   );
@@ -42,12 +44,16 @@ export function VegaLiteChart({
  * Connects the chart's brush to the interaction's state. A range the brush reported comes back
  * as `value` and is already drawn; any other change (typed bounds, Clear) redraws the brush.
  */
-function useVegaBrush(brush: PanelBrush | undefined): VegaBrush | undefined {
+function useVegaBrush(
+  brush: PanelBrush | undefined,
+  chart: RefObject<HTMLDivElement | null>,
+): VegaBrush | undefined {
   const value = brush?.value;
   const unit = brush?.interval.unit;
   const [sent, setSent] = useState<IntervalValue>();
   const [seen, setSeen] = useState(value);
   const [redraw, setRedraw] = useState(0);
+  const drawnRedraw = useDrawTurn(redraw, chart);
   if (value !== seen) {
     setSeen(value);
     if (!sameInterval(value, sent)) setRedraw((n) => n + 1);
@@ -56,7 +62,7 @@ function useVegaBrush(brush: PanelBrush | undefined): VegaBrush | undefined {
   return {
     name: brush.interval.id,
     range: value && intervalToBrush(value, unit),
-    redraw,
+    redraw: drawnRedraw,
     onChange: (range) => {
       const next = range && brushToInterval(range, unit);
       setSent(next);
