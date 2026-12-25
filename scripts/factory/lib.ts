@@ -165,6 +165,29 @@ export const buildPrompt = (b: Brief) =>
 
 const GIT_PUSH_RULE = 'Bash(git push:*)';
 
+/**
+ * Tools a run never uses. A bare name also removes the tool from the prompt. `ScheduleWakeup`
+ * matters most: `claude -p` stays alive for a pending wakeup, then pays for one more turn.
+ */
+const UNUSED_TOOLS = [
+  'ScheduleWakeup',
+  'CronCreate',
+  'CronDelete',
+  'CronList',
+  'Monitor',
+  'DesignSync',
+  'EnterWorktree',
+  'ExitWorktree',
+  'ListAgents',
+  'NotebookEdit',
+  'PushNotification',
+  'ReportFindings',
+  'SendMessage',
+  'WebFetch',
+  'WebSearch',
+  'Workflow',
+];
+
 /** The `claude` arguments for one brief. Not `--bare`: the project's hooks and agents are under test. */
 export function claudeArgs(b: Brief, o: RunOptions = DEFAULT_RUN): string[] {
   return [
@@ -186,7 +209,7 @@ export function claudeArgs(b: Brief, o: RunOptions = DEFAULT_RUN): string[] {
     '--allowedTools',
     'Agent,Skill',
     '--disallowedTools',
-    GIT_PUSH_RULE,
+    [GIT_PUSH_RULE, ...UNUSED_TOOLS].join(','),
     '--max-turns',
     String(o.maxTurns),
     '--max-budget-usd',
