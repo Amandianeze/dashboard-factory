@@ -3,10 +3,11 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
-import { globSync, readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { build, defineConfig, runnerImport, type Plugin, type Rolldown } from 'vite';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build, defineConfig, type InlineConfig, type Plugin, type Rolldown } from 'vite';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
@@ -19,13 +20,36 @@ const mockedTests = globSync(unitTests, { cwd: root }).filter((file) =>
 );
 
 /**
+ * Run a module of the app here, in Node: bundle it with Vite, then import the bundle. `files` are the
+ * sources in it. An import at the top of this file would run it too, but then every edit to it
+ * restarts the dev server. The bundle goes under node_modules so that it finds the packages it uses.
+ */
+async function loadModule<T>(file: string, config: InlineConfig = {}) {
+  const { output } = (await build({
+    root,
+    configFile: false,
+    logLevel: 'warn',
+    ...config,
+    build: { ssr: file, write: false, rolldownOptions: { output: { codeSplitting: false } } },
+  })) as Rolldown.RolldownOutput;
+  const dir = join(root, 'node_modules/.cache/vite-config');
+  const bundle = join(dir, `${randomUUID()}.mjs`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(bundle, output[0].code);
+  try {
+    return { module: (await import(pathToFileURL(bundle).href)) as T, files: output[0].moduleIds };
+  } finally {
+    rmSync(bundle);
+  }
+}
+
+/**
  * A dashboard spec imports as its finished ValidationResult, so the browser needs no YAML parser and
- * no Zod. An invalid spec is not a build error: the index page lists its messages. The validator is
- * loaded here, not imported above, so an edit to it updates the open page without a restart.
+ * no Zod. An invalid spec is not a build error: the index page lists its messages. The sources of
+ * the validator are watched, so an edit to the schema updates the open page.
  */
 function dashboardSpecs(): Plugin {
-  const path = join(root, 'src/spec/validate.ts');
-  const load = () => runnerImport<typeof import('./src/spec/validate')>(path);
+  const load = () => loadModule<typeof import('./src/spec/validate')>('src/spec/validate.ts');
   let validator: ReturnType<typeof load> | undefined;
   return {
     name: 'dashboard-specs',
@@ -35,8 +59,8 @@ function dashboardSpecs(): Plugin {
     transform: {
       filter: { id: /\.dashboard\.yaml$/ },
       async handler(text) {
-        const { module, dependencies } = await (validator ??= load());
-        for (const file of [path, ...dependencies]) this.addWatchFile(file);
+        const { module, files } = await (validator ??= load());
+        for (const file of files) this.addWatchFile(file);
         const json = JSON.stringify(module.parseDashboardYaml(text));
         return { code: `export default JSON.parse(${JSON.stringify(json)});`, map: null };
       },
@@ -82,9 +106,9 @@ function prerender(): Plugin {
       async handler(html, { path, bundle }) {
         // Storybook builds its own pages with this config.
         if (path !== '/index.html' || !bundle) return;
-        const { module } = await runnerImport<typeof import('./src/prerender/pages')>(
-          join(root, 'src/prerender/pages.tsx'),
-          { root, base, plugins: [dashboardSpecs()], logLevel: 'warn' },
+        const { module } = await loadModule<typeof import('./src/prerender/pages')>(
+          'src/prerender/pages.tsx',
+          { base, plugins: [dashboardSpecs()] },
         );
         let pages = '';
         for (const spec of module.specs)
