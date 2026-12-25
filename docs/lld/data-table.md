@@ -91,7 +91,12 @@ Default; hover row; focused header; sorted asc/desc (header [icon](icon.md) `Arr
 `ArrowDown` at sm, `ArrowUpDown` when unsorted, in `table.sort.icon`; decorative, `aria-sort`
 carries the state); loading (Skeleton `table`); empty / filtered
 / error (EmptyState); overflow: horizontal scroll inside a focusable region; > `limit` rows
-behind "Show all"; > 500 rows virtualised.
+behind "Show all", which draws the rest in steps.
+
+**Show all** draws 100 more rows with the click, then keeps adding a step (100 rows, or a quarter of
+the rows drawn if that is more) until every row is in the table. The steps are React transitions, so
+a click or a scroll goes first. The step grows because each one lays out the whole table again. A
+sort covers all rows: it redraws down to the scroll position at once, then steps to the rest.
 
 ## Token map
 
@@ -117,18 +122,25 @@ Native `table` with `caption` and `th scope`. Sortable headers follow the APG so
 example (button in `th`, `aria-sort`). Conditional colours never carry meaning alone (values are
 printed).
 
+After "Show all", every row is in the DOM, so find-in-page, screen reader table navigation and
+copy reach all of them. That is why the rows are not virtualised: this table is the text alternative
+for every chart. While the steps run (about 0.3 s for 1,900 rows, 2.5 s for 19,000), find-in-page
+covers the rows drawn so far.
+
 ## Motion
 
 None.
 
 ## Dependencies and bundle
 
-No grid library at first (~4 kB). Virtualisation (> 500 rows) needs a dependency, decided with
-`pick-ui-library` when needed.
+No grid library (~4 kB). Rejected for long tables: virtualisation (hides rows from find-in-page and
+screen readers) and `content-visibility` (size containment does not apply to table rows; measured, no
+gain).
 
 ## Test plan
 
-- **unit:** sort stability, formats, conditional mapping. **interaction:** sort by keyboard.
+- **unit:** sort stability, formats, conditional mapping. **interaction:** sort by keyboard;
+  "Show all" draws in steps, ends with every row, and a sort then orders all of them.
 - **a11y:** caption, scope, aria-sort. **break-ui:** 0 rows, 10k rows, 40 columns, RTL, nulls.
 
 ## Open questions

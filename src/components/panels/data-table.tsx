@@ -1,10 +1,11 @@
 /**
  * Data table (docs/lld/data-table.md). Native table with a caption, sortable headers per the APG
  * sortable-table example (a button in each th, aria-sort on the sorted one), numbers in tabular
- * numerals aligned to the end, and a "Show all" step after `limit` rows.
+ * numerals aligned to the end, and a "Show all" step after `limit` rows, which draws the rest in
+ * growing steps so that no click waits for every row.
  */
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { memo, startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import type { DataTableProps, TableColumn, TableSort } from '../../../docs/lld/data-table.props';
 import type { Row } from '../../data/transforms';
 import { cn } from '../../lib/cn';
@@ -72,6 +73,38 @@ function Cell({ col, value, numeric }: { col: TableColumn; value: unknown; numer
   return <>{value === null || value === undefined ? '' : String(value)}</>;
 }
 
+const cellPad = 'px-(--table-cell-padding-x) py-(--table-cell-padding-y)';
+
+/**
+ * Rows drawn after the next step. Every step lays out the whole table again, so the step grows with
+ * the table; with a fixed step the total work would grow with the square of the row count.
+ */
+const nextStep = (drawn: number) => drawn + Math.max(100, Math.ceil(drawn / 4));
+
+/** Memoised: a step renders only the rows it adds. */
+const TableRow = memo(function TableRow({
+  row,
+  columns,
+  numeric,
+}: {
+  row: Row;
+  columns: TableColumn[];
+  numeric: Record<string, boolean>;
+}) {
+  return (
+    <tr className="border-0 border-b-(length:--border-width-hairline) border-solid border-(color:--table-row-border) hover:bg-(--table-row-hover-bg)">
+      {columns.map((col) => {
+        const end = (col.align ?? (numeric[col.field] ? 'end' : 'start')) === 'end';
+        return (
+          <td key={col.field} className={cn(cellPad, end ? 'text-end' : 'text-start')}>
+            <Cell col={col} value={row[col.field]} numeric={!!numeric[col.field]} />
+          </td>
+        );
+      })}
+    </tr>
+  );
+});
+
 /**
  * Rows and columns with sorting, number formats and conditional formats; also the text alternative
  * for every chart.
@@ -87,26 +120,41 @@ export function DataTable({
 }: DataTableProps) {
   const [sort, setSort] = useState<TableSort | undefined>(initialSort);
   const [showAll, setShowAll] = useState(false);
+  /** How many rows "Show all" has drawn so far. */
+  const [drawn, setDrawn] = useState(limit);
+  const scroller = useRef<HTMLDivElement>(null);
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
   const numeric = useMemo(
     () => Object.fromEntries(columns.map((c) => [c.field, isNumeric(c, rows)])),
     [columns, rows],
   );
 
-  if (!rows.length) return <EmptyState variant="empty" title="No rows to show" size="compact" />;
-  const visible = showAll ? sorted : sorted.slice(0, limit);
+  // Draw the rest after "Show all": a transition per step, so clicks and scrolling come first.
+  useEffect(() => {
+    if (showAll && drawn < rows.length) startTransition(() => setDrawn(nextStep));
+  }, [showAll, drawn, rows.length]);
 
-  const toggle = (field: string) =>
+  if (!rows.length) return <EmptyState variant="empty" title="No rows to show" size="compact" />;
+  const visible = sorted.slice(0, showAll ? drawn : limit);
+
+  const toggle = (field: string) => {
+    // Every row moves: draw again from the rows down to the scroll position, then step to the rest.
+    const el = scroller.current;
+    if (showAll && el) {
+      const seen = (el.scrollTop + el.clientHeight) / el.scrollHeight;
+      setDrawn((n) => Math.min(n, nextStep(Math.ceil(seen * visible.length))));
+    }
     setSort((s) =>
       s?.field === field
         ? { field, order: s.order === 'asc' ? 'desc' : 'asc' }
         : { field, order: numeric[field] ? 'desc' : 'asc' },
     );
+  };
 
-  const cellPad = 'px-(--table-cell-padding-x) py-(--table-cell-padding-y)';
   return (
     <div className="flex h-full flex-col gap-(--space-stack-xs)">
       <div
+        ref={scroller}
         role="region"
         // Distinct from the panel region's name (axe landmark-unique).
         aria-label={`${caption} table`}
@@ -160,26 +208,21 @@ export function DataTable({
           </thead>
           <tbody>
             {visible.map((row, i) => (
-              <tr
-                key={i}
-                className="border-0 border-b-(length:--border-width-hairline) border-solid border-(color:--table-row-border) hover:bg-(--table-row-hover-bg)"
-              >
-                {columns.map((col) => {
-                  const end = (col.align ?? (numeric[col.field] ? 'end' : 'start')) === 'end';
-                  return (
-                    <td key={col.field} className={cn(cellPad, end ? 'text-end' : 'text-start')}>
-                      <Cell col={col} value={row[col.field]} numeric={!!numeric[col.field]} />
-                    </td>
-                  );
-                })}
-              </tr>
+              <TableRow key={i} row={row} columns={columns} numeric={numeric} />
             ))}
           </tbody>
         </table>
       </div>
       {sorted.length > limit && (
         <div>
-          <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setShowAll((v) => !v);
+              setDrawn(nextStep(limit));
+            }}
+          >
             {showAll ? `Show first ${limit}` : `Show all ${sorted.length.toLocaleString()} rows`}
           </Button>
         </div>
