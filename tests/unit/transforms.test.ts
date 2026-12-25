@@ -248,6 +248,27 @@ describe('buildPlotlyFigure', () => {
     expect(layout.showlegend).toBe(true);
   });
 
+  it('keeps every row in its own group, in row order, with the series sorted by name', () => {
+    const scatter: PlotlyPanel = {
+      ...panel,
+      trace: { type: 'scatter', x: 'orders', y: 'revenue', groupBy: 'region', mode: 'markers' },
+    };
+    const interleaved = [
+      { region: 'West', orders: 3, revenue: 30 },
+      { region: 'East', orders: 9, revenue: 90 },
+      { region: 'West', orders: 1, revenue: 10 },
+      { region: null, orders: 5, revenue: 50 },
+      { region: 'East', orders: 2, revenue: 20 },
+      { region: 'West', orders: 3, revenue: 30 },
+    ];
+    const { data } = buildPlotlyFigure(scatter, interleaved);
+    expect(data).toMatchObject([
+      { name: 'East', x: [9, 2], y: [90, 20] },
+      { name: 'null', x: [5], y: [50] },
+      { name: 'West', x: [3, 1, 3], y: [30, 10, 30] },
+    ]);
+  });
+
   it('labels up to 4 scatter series directly at their rightmost point instead of a legend', () => {
     const scatter: PlotlyPanel = {
       ...panel,
