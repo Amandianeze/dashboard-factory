@@ -103,6 +103,20 @@ a {
 .chart-fill[data-theme] {
   background: var(--panel-bg);
 }
+/* …and says so when the wait is long. A short wait shows nothing, so a fast machine never flickers.
+   Screen readers get aria-busy instead. */
+.chart-fill[aria-busy]::after {
+  content: 'Updating…' / '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  padding-inline: var(--space-inline-xs);
+  background: var(--panel-bg);
+  color: var(--panel-status-text);
+  font: var(--panel-status-typography-font);
+  /* raw-ok: motion.duration.slow, written out: this is a wait, so reduced motion must not zero it */
+  animation: skeleton-wait 320ms step-end;
+}
 .chart-fill > .vl-host.vega-embed {
   display: block;
   width: 100%;

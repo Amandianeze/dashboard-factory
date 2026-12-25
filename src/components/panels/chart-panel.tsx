@@ -2,7 +2,7 @@
  * Chart panel (docs/lld/chart-panel.md): a chart with its text alternative. The plot is one image,
  * described by a generated summary; the Table toggle swaps in a DataTable of the rows it drew.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ChartPanelProps } from '../../../docs/lld/chart-panel.props';
 import { sourceData, summarize, type ChartData } from '../../data/chartData';
 import { useDrawTurn } from '../../hooks/useDrawTurn';
@@ -77,7 +77,8 @@ function ChartBody({
   const theme = useTheme();
   const latest = useMemo(() => ({ panel, dataset, rows, theme }), [panel, dataset, rows, theme]);
   // Engines are slow to redraw, so they take turns; D3 charts are plain React and never wait.
-  const shown = useDrawTurn(latest, panel.renderer !== 'd3');
+  const chart = useRef<HTMLDivElement>(null);
+  const shown = useDrawTurn(latest, chart, panel.renderer !== 'd3');
   const busy = shown !== latest || undefined;
 
   // undefined until the engine draws; null when what it drew can't be read.
@@ -93,6 +94,7 @@ function ChartBody({
     <>
       {/* Stays mounted and sized under the table, so the rows follow filters and resizes. */}
       <div
+        ref={chart}
         role="img"
         aria-labelledby={`panel-${id}-title`}
         aria-describedby={summary ? `panel-${id}-summary` : undefined}
