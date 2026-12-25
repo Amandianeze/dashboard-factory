@@ -74,6 +74,15 @@ flowchart LR
   the build; they stay visible on the index page (`NavCard`) with their validation errors.
 - `src/App.tsx` handles hash routing: `#/` (dashboard index), `#/d/<id>` (`DashboardView`), and
   `#/foundations` (`FoundationsPage`, displaying all themes, type scale, and density spacing).
+- **First screen without JavaScript:** the `prerender()` plugin in `vite.config.ts` renders each
+  dashboard's title, filters and KPI numbers with the app's components (`src/prerender/pages.tsx`)
+  into one `<template>` per dashboard in `index.html`. An inline script
+  (`src/prerender/showPage.ts`) shows the one named in the hash and preloads its data. Controls stay
+  disabled until `src/main.tsx` has the live data and replaces the page in one step (no hydration).
+  If the app's script fails, the page becomes an error. Only builds do this, not `pnpm run dev`. A
+  dashboard with a `source: 'api'` dataset is skipped, because its numbers would be stale. Each page
+  adds about 1 kB (gzip) to `index.html`; past `PAGES_BUDGET` the build warns and the rest start
+  with the loading view.
 - `src/data/useDatasets.ts` loads every declared dataset in parallel (`${BASE_URL}data/<path>` for
   `source: 'fixture'`, or `ds.endpoint` for the Phase 3 `source: 'api'` stub).
 - `src/dashboard/DashboardView.tsx` owns one `FilterState` (`Record<string, string[] | IntervalValue>`)
@@ -164,7 +173,8 @@ flowchart LR
   `data-theme` and `data-density` on `<html>` and exposes resolved values via `useTheme()`. Theme
   precedence: `?theme=` URL query → saved `localStorage` choice from `ThemePicker` → system
   `prefers-contrast` / `prefers-color-scheme` → `light`. Density: `?density=` URL query →
-  `comfortable`. `theme` and `density` props on the provider override both (Storybook uses them). Tailwind v4
+  `comfortable`. The rule is in `src/theme/choice.ts`; a build also inlines it in `<head>`, so the
+  first paint has the right theme. `theme` and `density` props on the provider override both (Storybook uses them). Tailwind v4
   (`src/theme/tailwind.css`) loads **utilities only** with no default theme or preflight
   ([ADR-003](adr/ADR-003-primitives-and-icons.md), Phase 5 amendment); components reference CSS
   variables directly, verified by `tests/unit/tailwind-classes.test.ts` and

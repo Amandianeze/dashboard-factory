@@ -61,14 +61,17 @@ main.dashboard
 
 ## Props and variants
 
-`DashboardTemplateProps { spec, actions? }`. Rows come from `spec.layout.rows` (height in px,
+`DashboardTemplateProps { spec, actions?, snapshot? }`. Rows come from `spec.layout.rows` (height in px,
 cells with `span`). `actions` are page-level controls from the app shell (the theme picker), passed
-to the title band; an embedding host leaves them out. No variants.
+to the title band; an embedding host leaves them out. `snapshot` is the rows the build knew, for the
+prerendered page (see Loading). No variants.
 
 ## States
 
 - **Loading:** the full layout of busy panel frames, each with the Skeleton preset for its
   renderer, and one polite status ("Loading Revenue overview"). Gate 3 deprecation 6 is retired.
+  With `snapshot`, the KPI numbers and filter options come from it. The panels stay busy and every
+  control stays disabled until the live data replaces it all.
 - **Error:** dataset load failure as a red line with `role="alert"` (→ empty-state `error`).
 - **Empty dashboard:** impossible; the schema needs at least one row.
 

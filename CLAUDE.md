@@ -56,6 +56,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
     tokens/**/*.tokens.json       ← design tokens (DTCG): primitive → semantic → component (ADR-001)
     scripts/tokens/               ← resolver, validators, build, engine adapters (VL/Flint/Plotly)
     src/theme/generated/          ← generated: tokens.css, themes.ts, engines.ts (never edit)
+    src/prerender/                ← first screen made at build time (vite.config.ts prerender()); shown until live data is here
     src/theme/ThemeProvider.tsx   ← active theme/density (?theme=dark|hc, system preference)
     src/data/transforms.ts        ← pure filter/aggregate helpers (unit-tested)
     scripts/                      ← deterministic codegen + validation (no model judgment)

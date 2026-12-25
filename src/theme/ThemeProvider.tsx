@@ -16,9 +16,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { applyToPage, initial, store, systemTheme } from './choice';
 import {
-  DENSITIES,
-  THEMES,
   densities,
   themes,
   type DensityName,
@@ -36,44 +35,6 @@ export interface ThemeState {
   picked: ThemeName | null;
   /** Pick a theme (saved in this browser), or null to follow the system again. */
   setTheme: (theme: ThemeName | null) => void;
-}
-
-const STORAGE_KEY = 'factory.theme';
-
-// Storage can throw (private windows, blocked site data); the picker then lasts for the visit.
-function stored(): string | null {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-function store(theme: ThemeName | null) {
-  try {
-    if (theme) window.localStorage.setItem(STORAGE_KEY, theme);
-    else window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Not saved; the choice still applies until reload.
-  }
-}
-
-const fromList = <T extends string>(list: readonly T[], v: string | null): T | undefined =>
-  list.find((x) => x === v);
-
-function systemTheme(): ThemeName {
-  if (typeof window === 'undefined' || !window.matchMedia) return 'light';
-  if (window.matchMedia('(prefers-contrast: more)').matches) return 'hc';
-  if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
-  return 'light';
-}
-
-function initial(): { theme: ThemeName; density: DensityName; explicit: boolean } {
-  if (typeof window === 'undefined')
-    return { theme: 'light', density: 'comfortable', explicit: false };
-  const params = new URLSearchParams(window.location.search);
-  const theme = fromList(THEMES, params.get('theme')) ?? fromList(THEMES, stored());
-  const density = fromList(DENSITIES, params.get('density')) ?? 'comfortable';
-  return { theme: theme ?? systemTheme(), density, explicit: !!theme };
 }
 
 const state = (
@@ -108,11 +69,7 @@ export function ThemeProvider({
   const density = forcedDensity ?? choice.density;
   const explicit = choice.explicit || forcedTheme !== undefined;
 
-  useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = theme;
-    root.dataset.density = density;
-  }, [theme, density]);
+  useEffect(() => applyToPage({ theme, density }), [theme, density]);
 
   const setTheme = useCallback((picked: ThemeName | null) => {
     store(picked);
