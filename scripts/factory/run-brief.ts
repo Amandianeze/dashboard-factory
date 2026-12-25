@@ -133,7 +133,12 @@ console.error(
 const exitCode = await new Promise<number>((done) => {
   const child = spawn(bin, args, {
     cwd: ROOT,
-    env: { ...process.env, FACTORY_TELEMETRY: telemetry },
+    // By default subagents run in the background, and the main agent goes on before they finish.
+    env: {
+      ...process.env,
+      FACTORY_TELEMETRY: telemetry,
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const file = createWriteStream(transcriptPath);
