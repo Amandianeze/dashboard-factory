@@ -8,7 +8,8 @@ description: How to run, read and update the Playwright screenshot baselines saf
 Baselines live in `tests/e2e/dashboards.spec.ts-snapshots/` as `<dashboard>--<panel>-chromium-linux.png`
 plus one full-page `<dashboard>-chromium-linux.png`. They are **Linux** renders. A macOS run looks for
 `-darwin` files that do not exist and fails, and font rendering differs anyway, so produce and
-compare baselines in the Playwright Docker image, never from the host. Baselines are write-protected
+compare baselines in the Playwright Docker image, never from the host. On a Linux host a plain run
+skips the comparison and says so; that is not a pass for a visual change. Baselines are write-protected
 from Edit/Write; the only legitimate way to change them is the Playwright command below.
 
 ## Run e2e in Docker (matches the baselines)
@@ -35,7 +36,8 @@ rendering in the pinned container is deterministic, so any failing pixel is a re
 
 ## When a screenshot test fails
 
-1. Open `test-results/<test>/…-actual.png`, `…-expected.png` and `…-diff.png` (Read them).
+1. Open `test-results/<test>/…-actual.png`, `…-expected.png` and `…-diff.png` (Read them). One run
+   reports every panel that changed.
 2. Decide with evidence: does the diff match the change you were asked to make?
    - Intended (new panel, moved legend you changed on purpose): update that dashboard only.
    - Unintended (collapsed chart, shifted legend, different numbers): it is a regression. Fix the

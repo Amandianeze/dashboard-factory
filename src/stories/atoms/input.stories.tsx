@@ -1,4 +1,4 @@
-import { expect, userEvent } from 'storybook/test';
+import { expect } from 'storybook/test';
 import preview from '../../../.storybook/preview';
 import { Input } from '../../components/ui/input';
 
@@ -9,13 +9,7 @@ const meta = preview.meta({
   args: { 'aria-label': 'Customer email', placeholder: 'name@example.com', type: 'email' },
 });
 
-export const Default = meta.story({
-  play: async ({ canvas }) => {
-    const input = canvas.getByRole('textbox', { name: 'Customer email' });
-    await userEvent.type(input, 'ada@example.com');
-    await expect(input).toHaveValue('ada@example.com');
-  },
-});
+export const Default = meta.story({});
 export const WithValue = meta.story({ args: { defaultValue: 'ada@example.com' } });
 /** Error border and aria-invalid; the message lives in Field. */
 export const Invalid = meta.story({

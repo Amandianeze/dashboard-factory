@@ -32,14 +32,14 @@ for (const spec of specs) {
     expect(errors).toEqual([]);
 
     // Per-panel baselines: small layout regressions (a moved legend, a collapsed chart) are a
-    // large share of one panel's pixels but vanish inside a full-page diff.
+    // large share of one panel's pixels but vanish inside a full-page diff. Soft, so one run reports
+    // every image that changed instead of stopping at the first.
     for (const id of Object.keys(spec.panels))
-      await expect(page.getByTestId(`panel-${id}`), `panel ${id} visual`).toHaveScreenshot(
-        `${spec.id}--${id}.png`,
-        { animations: 'disabled' },
-      );
+      await expect
+        .soft(page.getByTestId(`panel-${id}`), `panel ${id} visual`)
+        .toHaveScreenshot(`${spec.id}--${id}.png`, { animations: 'disabled' });
     // Full page for humans reviewing PRs.
-    await expect(page).toHaveScreenshot(`${spec.id}.png`, {
+    await expect.soft(page).toHaveScreenshot(`${spec.id}.png`, {
       fullPage: true,
       animations: 'disabled',
     });

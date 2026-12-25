@@ -11,6 +11,8 @@ import { defineConfig } from 'vite';
 const root = dirname(fileURLToPath(import.meta.url));
 
 const unitTests = 'tests/unit/**/*.test.ts';
+/** Only there to stop a hang: at the default 5 s, tests that compile every dashboard failed on a busy laptop. */
+const unitTimeout = 20_000;
 /** A module mock only reaches modules no earlier file has loaded, so these files need a fresh worker. */
 const mockedTests = globSync(unitTests, { cwd: root }).filter((file) =>
   readFileSync(join(root, file), 'utf8').includes('vi.mock('),
@@ -52,12 +54,18 @@ export default defineConfig({
           include: [unitTests],
           exclude: mockedTests,
           environment: 'node',
+          testTimeout: unitTimeout,
           isolate: false,
         },
       },
       {
         extends: true,
-        test: { name: 'unit-mocked', include: mockedTests, environment: 'node' },
+        test: {
+          name: 'unit-mocked',
+          include: mockedTests,
+          environment: 'node',
+          testTimeout: unitTimeout,
+        },
       },
       {
         // Every story is a test: it must render, pass its play function and pass axe (a11y).

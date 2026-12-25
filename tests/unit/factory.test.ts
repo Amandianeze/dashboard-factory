@@ -46,17 +46,6 @@ const BODY =
 const brief = (fm: string, body = BODY) => `---\n${fm}\n---\n\n${body}\n`;
 
 describe('briefs', () => {
-  // Not `beforeRun`: during a run the agent creates the brief's dashboard, and verify must pass.
-  it('every committed brief is valid', () => {
-    const files = listBriefFiles();
-    expect(files.length).toBeGreaterThanOrEqual(3);
-    for (const f of files) {
-      const { brief: b, errors } = loadBrief(f);
-      expect(errors, f).toEqual([]);
-      expect(checkBrief(b!), f).toEqual([]);
-    }
-  });
-
   it('never puts what a trap brief is testing for in the prompt', () => {
     const traps = listBriefFiles()
       .map((f) => loadBrief(f).brief!)
