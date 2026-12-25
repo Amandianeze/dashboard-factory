@@ -313,6 +313,26 @@ try {
 
   let alertCount = 0;
 
+  // Every panel is on the page already: wait until all are drawn, then let them settle once.
+  for (const panelId of targetPanels) {
+    const panel = spec.panels[panelId]!;
+    const el = page.getByTestId(`panel-${panelId}`);
+    await el.waitFor({ timeout: 10_000 });
+    const drawn =
+      panel.renderer === 'kpi'
+        ? '.kpi-value'
+        : panel.renderer === 'table'
+          ? 'table'
+          : 'svg, canvas';
+    await el
+      .locator('.panel-body')
+      .locator(drawn)
+      .first()
+      .waitFor({ timeout: 15_000 })
+      .catch(() => logs.push(`${panelId}: nothing matching "${drawn}" was drawn within 15s`));
+  }
+  await page.waitForTimeout(300);
+
   for (const panelId of targetPanels) {
     const panel = spec.panels[panelId]!;
     const suffix = isDefaultSurface ? '' : `--${cli.theme}-${cli.viewport.raw}`;
@@ -332,20 +352,7 @@ try {
     }
 
     const el = page.getByTestId(`panel-${panelId}`);
-    await el.waitFor({ timeout: 10_000 });
     const bodyLoc = el.locator('.panel-body');
-    const drawn =
-      panel.renderer === 'kpi'
-        ? '.kpi-value'
-        : panel.renderer === 'table'
-          ? 'table'
-          : 'svg, canvas';
-    await bodyLoc
-      .locator(drawn)
-      .first()
-      .waitFor({ timeout: 15_000 })
-      .catch(() => logs.push(`${panelId}: nothing matching "${drawn}" was drawn within 15s`));
-    await page.waitForTimeout(300);
 
     const box = await el.boundingBox();
     const body = await bodyLoc.boundingBox();
