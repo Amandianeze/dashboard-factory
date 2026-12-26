@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DatasetSpec } from '../spec/types';
+import { currentPictures, noteData, type ChartPictures } from './chartPictures';
 import { fetchOrTake } from './earlyRequests';
 import type { Row } from './transforms';
 
@@ -7,7 +8,9 @@ export async function loadDataset(ds: DatasetSpec, signal?: AbortSignal): Promis
   const url = ds.source === 'fixture' ? `${import.meta.env.BASE_URL}data/${ds.path}` : ds.endpoint;
   const res = await fetchOrTake(url, signal);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const body: unknown = await res.json();
+  const text = await res.text();
+  noteData(url, text);
+  const body: unknown = JSON.parse(text);
   if (!Array.isArray(body)) throw new Error(`${url}: expected an array of rows`);
   return body as Row[];
 }
@@ -15,7 +18,7 @@ export async function loadDataset(ds: DatasetSpec, signal?: AbortSignal): Promis
 type State =
   | { status: 'loading' }
   | { status: 'error'; error: string }
-  | { status: 'ready'; data: Record<string, Row[]> };
+  | { status: 'ready'; data: Record<string, Row[]>; pictures?: ChartPictures };
 
 type Datasets = Record<string, DatasetSpec>;
 
@@ -33,7 +36,9 @@ const preloaded = new WeakMap<Datasets, State>();
 
 export async function preloadDatasets(datasets: Datasets, signal: AbortSignal) {
   const state = await loadAll(datasets, signal);
-  if (!signal.aborted) preloaded.set(datasets, state);
+  if (signal.aborted) return;
+  const pictures = currentPictures();
+  preloaded.set(datasets, state.status === 'ready' ? { ...state, pictures } : state);
 }
 
 export function useDatasets(datasets: Datasets): State {

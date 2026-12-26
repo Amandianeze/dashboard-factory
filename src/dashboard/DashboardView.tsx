@@ -18,6 +18,7 @@ import { EmptyState } from '../components/ui/empty-state';
 import { Skeleton, type SkeletonProps } from '../components/ui/skeleton';
 import type { PanelSpec } from '../spec/types';
 import { TitleBand } from '../components/ui/title-band';
+import { useTheme } from '../theme/ThemeProvider';
 import { FilterBar } from './FilterBar';
 
 export type { DashboardTemplateProps };
@@ -30,6 +31,7 @@ export type { DashboardTemplateProps };
  */
 export function DashboardView({ spec, actions, snapshot }: DashboardTemplateProps) {
   const datasets = useDatasets(spec.datasets);
+  const { theme } = useTheme();
   const intervals = useMemo(() => resolveIntervals(spec), [spec]);
   const [filterState, setFilterState] = useState<FilterState>({});
   // Silent until the first change: on load the page itself is the news.
@@ -67,6 +69,12 @@ export function DashboardView({ spec, actions, snapshot }: DashboardTemplateProp
       ]),
     );
   }, [datasets, spec, filterState, intervals]);
+
+  // The pictures show every row, in one theme.
+  const pictures =
+    datasets.status === 'ready' && !filtersChanged && datasets.pictures?.theme === theme
+      ? datasets.pictures.charts
+      : undefined;
 
   const announcement = filtersChanged
     ? filterAnnouncement(
@@ -115,7 +123,13 @@ export function DashboardView({ spec, actions, snapshot }: DashboardTemplateProp
                         rows={snapshot[panel.dataset] ?? []}
                       />
                     ) : (
-                      <Skeleton variant={SKELETON[panel.renderer] ?? 'chart'} count={5} />
+                      <>
+                        <Skeleton variant={SKELETON[panel.renderer] ?? 'chart'} count={5} />
+                        {/* showPage.ts puts the chart's picture here. */}
+                        {snapshot && (
+                          <div className="chart-picture" data-picture={id} aria-hidden />
+                        )}
+                      </>
                     )}
                   </PanelFrame>
                 );
@@ -163,6 +177,7 @@ export function DashboardView({ spec, actions, snapshot }: DashboardTemplateProp
                       dataset={spec.datasets[panel.dataset]}
                       rows={rowsShown}
                       brush={brushFor(id)}
+                      picture={pictures?.[id]}
                       empty={noRows}
                     />
                   );

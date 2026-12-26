@@ -6,7 +6,7 @@ atomicLevel: organism
 biLevel: visual
 status: beta
 renderEngine: react
-composes: [panel-frame, legend, axis, data-table, button, empty-state]
+composes: [panel-frame, legend, axis, data-table, button, empty-state, skeleton]
 source:
   - src/components/panels/chart-panel.tsx
   - src/data/chartData.ts
@@ -15,6 +15,7 @@ source:
   - src/renderers/VegaLiteChart.tsx
   - src/renderers/VegaView.tsx
   - src/renderers/vegaLiteSpec.ts
+  - src/prerender/drawPictures.tsx
   - src/renderers/FlintChart.tsx
   - src/renderers/D3Chart.tsx
   - src/renderers/PlotlyChart.tsx
@@ -32,6 +33,7 @@ tokens:
     chart.selection.fill,
     chart.selection.fill-opacity,
     chart.selection.stroke,
+    chart.picture.opacity,
   ]
 newTokens: []
 props: ./chart-panel.props.ts
@@ -78,7 +80,7 @@ ADR-002 picks for its family. **Use it** for any chart. **Don't use it** for a s
 
 ## Props and variants
 
-`ChartPanelProps { id, span, panel, dataset, rows, brush?, empty? }`. `panel.renderer` picks the adapter: `VegaLiteChart`,
+`ChartPanelProps { id, span, panel, dataset, rows, brush?, picture?, empty? }`. `panel.renderer` picks the adapter: `VegaLiteChart`,
 `FlintChart`, `D3Chart` (by `component` in `src/components/d3/charts.ts`), `PlotlyChart`. No
 visual variants; engine choice is the variant.
 
@@ -89,7 +91,11 @@ brushed periods once per drag.
 
 ## States
 
-- **Loading:** engines load lazily; the cell is blank until the chunk arrives (→ Skeleton `chart`).
+- **Loading:** engines load lazily; the cell shows the Skeleton `chart` until the chart is drawn.
+  Over it lies the `picture`, if there is one: the same chart as the build drew it, faded
+  (`chart.picture.opacity`), hidden from assistive technology and the pointer. It shows only in a
+  panel within 15% of a size it was drawn for (1440 and 400 px screens). The dashboard drops it when
+  the data changed since the build, or at the first filter, range or theme change. Plotly has none.
 - **Empty:** EmptyState `empty` or `filtered` in place of the chart; no Table toggle.
 - **Table:** the chart stays mounted, invisible, under the table so both follow filters.
 - **Error:** frame error boundary, which also holds the summary and table; Vega compile and runtime errors surface there.
@@ -110,6 +116,7 @@ brushed periods once per drag.
 | Series        | colour       | `color.data.categorical.1–10` (via the engine themes) |
 | Status text   | colour       | `panel.status.text`                                   |
 | Brush         | fill, edge   | `chart.selection.fill`, `.fill-opacity`, `.stroke`    |
+| Picture       | opacity      | `chart.picture.opacity`                               |
 
 Engines read these through `src/theme/generated/engines.ts`, never directly.
 
@@ -160,6 +167,8 @@ Plotly basic 385 kB; D3 is in the main bundle. A page loads only the engines its
 ## Test plan
 
 - **unit:** spec builders (`vegaLiteSpec.ts`, `flintSpec.ts`, `plotlyFigure.ts`) are pure and tested.
+- **pictures:** each one is compared with its live chart (marks, labels, colours, places) and must go
+  when it is no longer true (`tests/e2e/chart-pictures.spec.ts`).
 - **visual:** per-panel baselines; the same dataset per engine in Storybook (Phase 5).
 - **a11y:** summary present; table view opened by keyboard in each engine's story and dashboard.
 - **break-ui:** zero rows, filtered to zero, 10k rows (render-performance budget), long category labels.

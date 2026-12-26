@@ -30,28 +30,25 @@ export function PlotlyChart({
   const figure = useMemo(() => buildPlotlyFigure(panel, rows, theme), [panel, rows, theme]);
 
   useEffect(() => {
-    onData?.(plotlyChartData(panel, figure));
-  }, [panel, figure, onData]);
-
-  useEffect(() => {
     const el = plotRef.current;
     if (!el || !size.width || !size.height) return;
     let cancelled = false;
     loadPlotly()
-      .then((Plotly) => {
+      .then(async (Plotly) => {
         if (cancelled) return;
-        return Plotly.react(
+        await Plotly.react(
           el,
           figure.data,
           { ...figure.layout, width: size.width, height: size.height },
           { displayModeBar: false, responsive: false },
         );
+        if (!cancelled) onData?.(plotlyChartData(panel, figure));
       })
       .catch((e: unknown) => !cancelled && setError(String(e)));
     return () => {
       cancelled = true;
     };
-  }, [figure, size.width, size.height]);
+  }, [panel, figure, size.width, size.height, onData]);
 
   useEffect(() => {
     const el = plotRef.current;

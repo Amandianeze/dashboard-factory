@@ -9,6 +9,7 @@ import { cn } from '../../lib/cn';
 import { PanelRenderer } from '../../renderers/PanelRenderer';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
+import { Skeleton } from '../ui/skeleton';
 import { DataTable } from './data-table';
 import { PanelFrame } from './panel-frame';
 
@@ -19,7 +20,16 @@ export type { ChartPanelProps };
  *
  * @import import { ChartPanel } from '../../components/panels/chart-panel';
  */
-export function ChartPanel({ id, span, panel, dataset, rows, brush, empty }: ChartPanelProps) {
+export function ChartPanel({
+  id,
+  span,
+  panel,
+  dataset,
+  rows,
+  brush,
+  picture,
+  empty,
+}: ChartPanelProps) {
   const [showTable, setShowTable] = useState(false);
   const hasRows = rows.length > 0;
 
@@ -54,6 +64,7 @@ export function ChartPanel({ id, span, panel, dataset, rows, brush, empty }: Cha
           dataset={dataset}
           rows={rows}
           brush={brush}
+          picture={picture}
           showTable={showTable}
         />
       ) : (
@@ -70,8 +81,9 @@ function ChartBody({
   dataset,
   rows,
   brush,
+  picture,
   showTable,
-}: Pick<ChartPanelProps, 'id' | 'panel' | 'dataset' | 'rows' | 'brush'> & { showTable: boolean }) {
+}: Omit<ChartPanelProps, 'span' | 'empty'> & { showTable: boolean }) {
   // undefined until the engine draws; null when what it drew can't be read.
   const [drawn, setDrawn] = useState<ChartData | null>();
 
@@ -98,6 +110,18 @@ function ChartBody({
           brush={brush}
         />
       </div>
+      {drawn === undefined && (
+        <>
+          <Skeleton variant="chart" />
+          {picture && !showTable && (
+            <div
+              className="chart-picture"
+              aria-hidden
+              dangerouslySetInnerHTML={{ __html: picture }}
+            />
+          )}
+        </>
+      )}
       {summary && (
         <p id={`panel-${id}-summary`} hidden>
           {panel.description ? `${panel.description} ` : ''}

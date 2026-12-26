@@ -8,6 +8,7 @@
 
 /** px taken from the chart's width, and px added to (or, negative, taken from) its plot height. */
 export type Fit = { trimWidth: number; growHeight: number };
+type Box = { width: number; height: number };
 export const NO_FIT: Fit = { trimWidth: 0, growHeight: 0 };
 
 /** Narrowest band (heatmap column) a fit will go to: about a short category label at 11px. */
@@ -32,6 +33,23 @@ export function continuousSize(spec: Compiled, dim: 'width' | 'height'): number 
   if (spec[dim] !== undefined) return undefined;
   const v = spec.config?.view?.[dim === 'width' ? 'continuousWidth' : 'continuousHeight'];
   return typeof v === 'number' ? v : undefined;
+}
+
+/** Rebuilds with a new fit a chart gets at most. */
+export const MAX_FITS = 3;
+
+/**
+ * The fit to rebuild with after `fit` drew a chart of size `drawn` in `box`: wider than the box, trim
+ * the width; shorter or taller, change the plot's height. Undefined when it fits or can't be adjusted.
+ */
+export function nextFit(spec: object, fit: Fit, drawn: Box, box: Box): Fit | undefined {
+  const over = drawn.width - box.width;
+  const under = box.height - drawn.height;
+  const next = { ...fit };
+  if (over >= 1 && canTrimWidth(spec)) next.trimWidth += Math.ceil(over);
+  if (Math.abs(under) >= 2 && canFitHeight(spec)) next.growHeight += Math.floor(under);
+  const same = next.trimWidth === fit.trimWidth && next.growHeight === fit.growHeight;
+  return same ? undefined : next;
 }
 
 /** Whether a rebuild could make the chart narrower. */

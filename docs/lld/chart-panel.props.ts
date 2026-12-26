@@ -19,6 +19,11 @@ export interface ChartPanelProps {
   rows: Row[];
   /** Set when the panel is an interaction source: people brush its x axis (vega-lite only). */
   brush?: PanelBrush;
+  /**
+   * The build's picture of the chart (HTML from src/prerender/drawPictures.tsx), shown until the
+   * engine has drawn. Pass it only while it matches the rows and the theme.
+   */
+  picture?: string;
   /** Shown in place of the chart when `rows` is empty; default: EmptyState `empty`. */
   empty?: ReactNode;
 }

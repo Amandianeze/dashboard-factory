@@ -22,7 +22,7 @@ test('brushing the trend filters the other panels, and the From/To inputs follow
   const from = weeks.getByRole('textbox', { name: 'From' });
   const to = weeks.getByRole('textbox', { name: 'To' });
   await expect(revenue).toHaveText(ALL_REVENUE);
-  const plot = (await trend.locator('svg').first().boundingBox())!;
+  const plot = (await trend.locator('.vl-host svg').boundingBox())!;
 
   // Drag across the middle of the plot.
   const y = plot.y + plot.height / 2;

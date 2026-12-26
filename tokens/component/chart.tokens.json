@@ -66,6 +66,13 @@
         "$value": 0.7
       }
     },
+    "picture": {
+      "opacity": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "The build's picture of a chart, shown until the live chart is drawn; 1 = full colour"
+      }
+    },
     "legend": {
       "gradient-length": {
         "$type": "dimension",
