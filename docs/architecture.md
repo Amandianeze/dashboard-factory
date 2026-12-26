@@ -80,7 +80,9 @@ flowchart LR
   (`src/prerender/showPage.ts`) shows the one named in the hash and requests its data, which the
   app takes over (`src/data/earlyRequests.ts`). Controls stay disabled until
   `src/main.tsx` has the live data and replaces the page in one step (no hydration). If the app's
-  script fails, the page becomes an error. Only builds do this, not `pnpm run dev`. A
+  script fails, the page becomes an error. If the data takes half as long again as the page took to
+  start (at least a second), the built numbers go and the app shows its loading view. Only builds do
+  this, not `pnpm run dev`; without `prerender()` in `plugins`, the page starts empty, as before. A
   dashboard with a `source: 'api'` dataset is skipped, because its numbers would be stale. Each page
   adds about 1 kB (gzip) to `index.html`; past `PAGES_BUDGET` the build warns and the rest start
   with the loading view.

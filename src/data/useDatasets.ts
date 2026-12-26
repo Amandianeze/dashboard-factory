@@ -83,12 +83,19 @@ const loadAll = (datasets: Datasets, signal: AbortSignal): Promise<State> =>
     (e: unknown) => ({ status: 'error', error: String(e) }),
   );
 
-/** What main.tsx loaded before the app started; the first view of the dashboard takes it. */
+/**
+ * What main.tsx loaded before the app started; the first view of the dashboard takes it. Data that
+ * is not here by `late` is left to that view, which joins the load still on its way (loadRows).
+ */
 const preloaded = new WeakMap<Datasets, State>();
 
-export async function preloadDatasets(datasets: Datasets, signal: AbortSignal) {
-  const state = await loadAll(datasets, signal);
-  if (!signal.aborted) preloaded.set(datasets, state);
+export async function preloadDatasets(
+  datasets: Datasets,
+  signal: AbortSignal,
+  late: Promise<undefined>,
+) {
+  const state = await Promise.race([loadAll(datasets, signal), late]);
+  if (state && !signal.aborted) preloaded.set(datasets, state);
 }
 
 /** A dashboard's rows; ready at once when all of them are kept. */

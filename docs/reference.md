@@ -204,7 +204,9 @@ Configured in `playwright.config.ts`:
   - `themes.spec.ts` — renders every dashboard in `dark` and `hc` themes, diffs `#/foundations`, and
     tests `ThemePicker` persistence and system fallback.
   - `first-paint.spec.ts` — checks the prerendered page before, while and after the app replaces it,
-    in every theme, and when the app or its data fails.
+    in every theme, with Back and Forward, and when the app or its data fails or hangs. Also runs in
+    Firefox, WebKit and emulated phones (iPhone, Pixel); a machine without one of those browsers
+    skips its tests and says so, except in CI.
 - **Baselines:** Committed baselines are Linux renders (`*-chromium-linux.png`), generated in CI's
   `mcr.microsoft.com/playwright:v1.64.1-noble` image with `fonts-inter` installed. On macOS,
   `--update-snapshots` writes gitignored `*-darwin.png` files; update committed Linux baselines in
