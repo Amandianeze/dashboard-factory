@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { D3FormatString } from './d3Format';
+import { flintFieldRefs, INTERVAL_TIME_UNITS } from './runtime';
 import { WholeNumber } from './wholeNumber';
 import { TablePanel as TablePanelFields } from '../../docs/lld/data-table.props';
 import { KpiComparison } from '../../docs/lld/kpi-value.props';
@@ -101,16 +102,6 @@ export const InteractionSpec = z
   })
   .strict();
 export type InteractionSpec = z.infer<typeof InteractionSpec>;
-
-/**
- * Vega-Lite x time units a brushed axis may use, and the period each bins to. UTC only: local
- * units would bin differently per viewer, while the data and filters work in UTC.
- */
-export const INTERVAL_TIME_UNITS = {
-  utcyearmonthdate: 'day',
-  utcyearweek: 'week',
-  utcyearmonth: 'month',
-} as const;
 
 /* -------------------------------------------------------------------- panels */
 
@@ -290,16 +281,7 @@ export function vegaLiteFieldRefs(spec: Record<string, unknown>): {
   return { used: [...used], derived: [...derived] };
 }
 
-/** Field names referenced by Flint encodings (bare strings, `{ field }`, or arrays of either). */
-export function flintFieldRefs(encodings: Record<string, unknown>): string[] {
-  const refs = (e: unknown): string[] => {
-    if (typeof e === 'string') return [e];
-    if (Array.isArray(e)) return e.flatMap(refs);
-    if (e && typeof e === 'object' && 'field' in e && typeof e.field === 'string') return [e.field];
-    return [];
-  };
-  return [...new Set(Object.values(encodings).flatMap(refs))];
-}
+export { flintFieldRefs };
 
 /** A spec-supplied name looked up among own keys only, so "constructor" is not a dataset. */
 const own = <T>(record: Record<string, T>, key: string): T | undefined =>

@@ -39,7 +39,8 @@ Never build a dashboard by hand-writing a page; write or change its spec.
 
     dashboards/*.dashboard.yaml   ← specs (source of truth)
     src/spec/schema.ts            ← Zod schema + cross-reference checks (the contract)
-    src/spec/validate.ts          ← schema + D3 chart props validation, YAML parsing
+    src/spec/validate.ts          ← schema + D3 chart props validation, YAML parsing (run by Vite at build time)
+    src/spec/runtime.ts           ← what the browser needs of the contract (no Zod in the bundle)
     docs/lld/<id>.md              ← catalog items: front matter is the contract; body per _template.md
     docs/lld/<id>.props.ts        ← the item's props interface (components import it)
     docs/adr/                     ← ADR-001 tokens · 002 chart layer · 003 primitives/icons · 004 distribution · 005 versioning · 006 backend/semantic
@@ -47,7 +48,8 @@ Never build a dashboard by hand-writing a page; write or change its spec.
     src/components/{ui,panels}/   ← catalog components (Base UI + cva; Tailwind utilities over token vars; no shadcn)
     src/stories/<level>/<id>.stories.tsx ← one story file per built item (CSF Factories); coverage-checked
     docs/taxonomy.md              ← UI ladder × BI ladder, panel kinds, gap and deprecation lists
-    src/components/d3/charts.ts   ← D3 chart contracts (props schema, field props), no React
+    src/components/d3/charts.ts   ← D3 chart contracts (props schema, field props), no React, not in the bundle
+    src/components/d3/chartRows.ts← the rows each D3 chart draws (chartData), no Zod
     src/components/d3/registry.tsx← chart name → React component (TS enforces completeness)
     src/renderers/                ← PanelRenderer switch; one adapter per renderer
     DESIGN.md                     ← design contract: generated front matter + curated prose
@@ -69,7 +71,7 @@ Never build a dashboard by hand-writing a page; write or change its spec.
    heatmap, bullet, waterfall, bump, slope, ridgeline, …). Compiles to Vega-Lite; formats come
    from the dataset's `semantics`. Read the `flint` skill's known limits first.
 4. **d3** only for bespoke visuals Vega-Lite and Flint can't express. Must be a catalog component.
-   Adding one = catalog entry (propsSchema + fieldProps + chartData) + component + registry entry + test.
+   Adding one = catalog entry (propsSchema + fieldProps) + chartData in `chartRows.ts` + component + registry entry + test.
 5. **plotly** only for scientific/interactive needs (zoom/pan on dense scatter). Limited to the
    basic bundle (`scatter`, `bar`); asking for more trace types is an architecture decision.
 

@@ -3,7 +3,7 @@ import type { ChartAssemblyInput } from 'flint-chart';
 import { assembleVegaLite } from 'flint-chart/vegalite';
 import type { TopLevelSpec } from 'vega-lite';
 import type { Row } from '../data/transforms';
-import { flintFieldRefs } from '../spec/schema';
+import { flintFieldRefs } from '../spec/runtime';
 import {
   bandStep,
   continuousSize,

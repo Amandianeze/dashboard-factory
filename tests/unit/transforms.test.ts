@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RankedBarsProps, rankRows } from '../../src/components/d3/charts';
+import { rankRows } from '../../src/components/d3/chartRows';
+import { RankedBarsProps } from '../../src/components/d3/charts';
 import {
   aggregate,
   applyFilters,

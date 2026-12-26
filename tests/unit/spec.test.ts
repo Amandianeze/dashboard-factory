@@ -5,7 +5,7 @@ import { parse, stringify } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { checkSpecFile, designDonts, listSpecFiles, loadFixture } from '../../scripts/lib/specs';
 import type { Row } from '../../src/data/transforms';
-import { validateDashboard } from '../../src/spec/validate';
+import { parseDashboardYaml, validateDashboard } from '../../src/spec/validate';
 
 const files = listSpecFiles();
 const example = () =>
@@ -498,5 +498,24 @@ describe('fixture rows (every row, not a sample)', () => {
   it('still names a field that no row has', () => {
     const errors = errorsWith((rows) => rows.forEach((r) => delete r.orders));
     expect(errors).toEqual(['datasets.sales.fields.orders: missing from fixture rows']);
+  });
+});
+
+describe('a spec as the browser gets it (JSON written by the build)', () => {
+  it.each(files)('%s survives JSON, defaults included', (file) => {
+    const result = parseDashboardYaml(readFileSync(file, 'utf8'));
+    expect(result.ok).toBe(true);
+    expect(JSON.parse(JSON.stringify(result))).toStrictEqual(result);
+  });
+
+  it('rejects a value JSON would change, and says where', () => {
+    const s = example();
+    s.panels.trend.spec.encoding.y.scale = { domain: [0, 'BIG'] };
+    const yaml = (value: string) => stringify(s).replace('BIG', value);
+    expect(parseDashboardYaml(yaml('100')).ok).toBe(true);
+    for (const value of ['.inf', '.nan'])
+      expect(parseDashboardYaml(yaml(value)).errors).toEqual([
+        expect.stringMatching(/^panels\.trend\.spec\.encoding\.y\.scale\.domain\.1: /),
+      ]);
   });
 });

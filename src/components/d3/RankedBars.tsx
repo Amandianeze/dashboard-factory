@@ -9,7 +9,8 @@ import { format, scaleBand, scaleLinear } from 'd3';
 import { useMemo } from 'react';
 import { useTheme } from '../../theme/ThemeProvider';
 import { EmptyState } from '../ui/empty-state';
-import { rankRows, type RankedBarsProps } from './charts';
+import { rankRows } from './chartRows';
+import type { RankedBarsProps } from './charts';
 import type { D3ChartProps } from './registry';
 
 const label = {
