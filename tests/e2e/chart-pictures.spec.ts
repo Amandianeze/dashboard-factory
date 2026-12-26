@@ -241,16 +241,19 @@ test.describe('never pass for a live chart', () => {
     }
   });
 
-  test('are only extra: without them, or late, the page works as before', async ({ page }) => {
+  test('are only extra: without them the page works as before', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route(PICTURES, (route) => route.abort('connectionfailed'));
     await page.goto(URL);
     await allLive(page);
-    await page.unroute(PICTURES);
+    expect(errors).toEqual([]);
+  });
 
+  test('stay away when they arrive after the app has started', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
     const release = await hold(page, PICTURES);
-    await page.goto('about:blank');
     await waitingForEngines(page);
     const late = page.waitForResponse(PICTURES);
     release();
@@ -267,6 +270,7 @@ test.describe('never pass for a live chart', () => {
       [1920, 3],
       [1366, 3],
       [1270, 3],
+      [1230, 0],
       [1200, 3],
       [960, 3],
       [900, 0],

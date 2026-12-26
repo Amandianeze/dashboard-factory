@@ -45,8 +45,26 @@ const letterWidth = (c: string) => {
 const { textMetrics } = vega as unknown as {
   textMetrics: { width: (item: { fontSize?: number }, text: unknown) => number };
 };
-textMetrics.width = ({ fontSize = 11 }, text) =>
-  [...String(text ?? '')].reduce((em, c) => em + letterWidth(c), 0) * fontSize;
+const textWidth = (text: string, fontSize: number) =>
+  [...text].reduce((em, c) => em + letterWidth(c), 0) * fontSize;
+textMetrics.width = ({ fontSize = 11 }, text) => textWidth(String(text ?? ''), fontSize);
+
+/** Flint chooses the time labels that fit with a canvas, and without one also takes 0.8 em. */
+function withCanvas<T>(build: () => T): T {
+  const canvas = {
+    font: '',
+    measureText: (text: string) => ({
+      width: textWidth(text, parseFloat(/\S+px/.exec(canvas.font)![0])),
+    }),
+  };
+  const page = globalThis as { document?: unknown };
+  page.document = { createElement: () => ({ getContext: () => canvas }) };
+  try {
+    return build();
+  } finally {
+    delete page.document;
+  }
+}
 
 const vegaSvg = (spec: TopLevelSpec) =>
   new vega.View(vega.parse(compile(spec).spec), { renderer: 'none' }).toSVG();
@@ -74,7 +92,7 @@ async function draw(
   if (panel.renderer !== 'flint') return undefined;
   let fit = NO_FIT;
   for (let tries = 0; ; tries++) {
-    const spec = buildFlintSpec(panel, rows, semantics, box, theme, fit);
+    const spec = withCanvas(() => buildFlintSpec(panel, rows, semantics, box, theme, fit));
     const svg = await vegaSvg(spec);
     const next = tries < MAX_FITS ? nextFit(spec, fit, sizeOf(svg), box) : undefined;
     if (!next) return svg;
