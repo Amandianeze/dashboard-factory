@@ -250,3 +250,19 @@ test('built numbers go when the data hangs, and its one request still counts', a
   expect(requests).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test('data that hung is asked for again when the visitor leaves and comes back', async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route(DATA, async (route) => {
+    if (++requests > 1) await route.continue(); // the first is never answered
+  });
+  await page.goto(URL, { waitUntil: 'commit' });
+  await expect(picker(page)).toBeEnabled(); // the app has started without the data
+  await page.evaluate(() => void (window.location.hash = '#/'));
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Revenue overview');
+  await page.evaluate(() => void (window.location.hash = '#/d/revenue-overview'));
+  await expectLive(page);
+  expect(requests).toBe(2);
+});
