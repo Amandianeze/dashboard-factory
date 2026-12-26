@@ -4,13 +4,14 @@
  * Pure data (no React) so Node validation scripts can import it. Each entry declares:
  *   - propsSchema: what a spec's `props` must look like
  *   - fieldProps:  which props name dataset fields (checked against the dataset declaration)
- *   - chartData:   the rows the chart draws, for its table view and summary (required)
+ *   - chartData:   the rows the chart draws, for its table view and summary (from chartRows.ts)
  * The React implementation lives in registry.tsx under the same key.
  */
 import { z } from 'zod';
-import { exactFormat, fieldLabel, type ChartData } from '../../data/chartData';
-import { groupAggregate, type Row } from '../../data/transforms';
+import type { ChartData } from '../../data/chartData';
+import type { Row } from '../../data/transforms';
 import { D3FormatString } from '../../spec/d3Format';
+import { d3ChartData, type D3ChartName } from './chartRows';
 
 export interface CatalogEntry<S extends z.ZodTypeAny = z.ZodTypeAny> {
   description: string;
@@ -33,40 +34,12 @@ export const RankedBarsProps = z
   .strict();
 export type RankedBarsProps = z.infer<typeof RankedBarsProps>;
 
-/** The bars, in drawing order: aggregated, non-finite dropped, largest first, top `limit`. */
-export function rankRows(rows: Row[], props: RankedBarsProps): { key: string; value: number }[] {
-  const { category, value, aggregate, limit } = props;
-  return groupAggregate(rows, [category], value, aggregate)
-    .map((r) => ({ key: String(r[category]), value: Number(r[value]) }))
-    .filter((r) => Number.isFinite(r.value))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, limit);
-}
-
 export const d3Charts = {
   RankedBars: define({
     description:
       'Horizontal bars ranking categories by an aggregated value, largest first. Use for top-N comparisons.',
     propsSchema: RankedBarsProps,
     fieldProps: ['category', 'value'],
-    chartData: (rows, props) => ({
-      from: 'plotted',
-      columns: [
-        { field: 'key', label: fieldLabel(props.category), measure: false },
-        {
-          field: 'value',
-          label:
-            props.aggregate === 'count'
-              ? 'Count'
-              : fieldLabel(`${props.aggregate} of ${props.value}`),
-          measure: true,
-          format: exactFormat(props.valueFormat),
-        },
-      ],
-      rows: rankRows(rows, props),
-    }),
+    chartData: d3ChartData.RankedBars,
   }),
-} satisfies Record<string, CatalogEntry>;
-
-export type D3ChartName = keyof typeof d3Charts;
-export const isD3ChartName = (name: string): name is D3ChartName => Object.hasOwn(d3Charts, name);
+} satisfies Record<D3ChartName, CatalogEntry>;

@@ -1,11 +1,10 @@
-import { parseDashboardYaml, type ValidationResult } from '../spec/validate';
+import type { ValidationResult } from '../spec/validate';
 
-/** Every dashboards/*.dashboard.yaml is bundled and validated at load time. */
-const files = import.meta.glob('/dashboards/*.dashboard.yaml', {
-  query: '?raw',
+/** Every dashboards/*.dashboard.yaml, already parsed and validated by Vite (vite.config.ts). */
+const files = import.meta.glob<ValidationResult>('/dashboards/*.dashboard.yaml', {
   import: 'default',
   eager: true,
-}) as Record<string, string>;
+});
 
 export interface DashboardEntry {
   file: string;
@@ -13,5 +12,5 @@ export interface DashboardEntry {
 }
 
 export const dashboards: DashboardEntry[] = Object.entries(files)
-  .map(([path, text]) => ({ file: path.split('/').pop()!, result: parseDashboardYaml(text) }))
+  .map(([path, result]) => ({ file: path.split('/').pop()!, result }))
   .sort((a, b) => a.file.localeCompare(b.file));

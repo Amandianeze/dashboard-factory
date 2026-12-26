@@ -1,6 +1,6 @@
 /** Pure data helpers shared by every renderer. Keep these framework-free and unit-tested. */
 import { max, min, utcFormat } from 'd3';
-import { INTERVAL_TIME_UNITS } from '../spec/schema';
+import { INTERVAL_TIME_UNITS } from '../spec/runtime';
 import type { DashboardSpec, FilterSpec, KpiPanel } from '../spec/types';
 
 export type Row = Record<string, unknown>;

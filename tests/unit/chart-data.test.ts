@@ -2,7 +2,8 @@ import { View, parse } from 'vega';
 import { compile, type TopLevelSpec } from 'vega-lite';
 import { describe, expect, it } from 'vitest';
 import { checkSpecFile, listSpecFiles, loadFixture } from '../../scripts/lib/specs';
-import { d3Charts, isD3ChartName } from '../../src/components/d3/charts';
+import { isD3ChartName } from '../../src/components/d3/chartRows';
+import { d3Charts } from '../../src/components/d3/charts';
 import {
   exactFormat,
   fieldLabel,

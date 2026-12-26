@@ -13,9 +13,9 @@ them, never the other way round (do not edit a spec to dodge work unless asked).
 1. Read `DESIGN.md`, `catalog.json`, the `d3-react` skill, and `src/components/d3/RankedBars.tsx`
    as the reference.
 2. Add a chart entry in `src/components/d3/charts.ts`: a strict Zod `propsSchema` with defaults,
-   `fieldProps` listing every prop that names a dataset field, a `chartData` function returning the
-   plotted rows/columns for `ChartPanel`'s text summary and Table fallback, and a one-line
-   `description` that says when to use it.
+   `fieldProps` listing every prop that names a dataset field, and a one-line `description` that
+   says when to use it. Its `chartData` function goes in `src/components/d3/chartRows.ts` (no Zod
+   there): the plotted rows/columns for `ChartPanel`'s text summary and Table fallback.
 3. Implement `src/components/d3/<Name>.tsx`: React renders the SVG, D3 computes scales/shapes/
    formats. Accept `D3ChartProps<Props>`; size to `width`/`height`; handle empty data with
    `EmptyState`; give the `<svg>` `role="img"` and an `aria-label`; add `<title>` tooltips; use

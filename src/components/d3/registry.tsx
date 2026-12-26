@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react';
 import type { z } from 'zod';
 import type { Row } from '../../data/transforms';
-import { d3Charts, type D3ChartName } from './charts';
+import type { D3ChartName } from './chartRows';
+import type { d3Charts } from './charts';
 import { RankedBars } from './RankedBars';
 
 export interface D3ChartProps<P> {

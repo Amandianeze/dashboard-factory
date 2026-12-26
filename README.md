@@ -30,7 +30,7 @@ The Linux baselines need Inter: in that container, run
    match the component catalog, format strings are valid.
 3. `pnpm run spec:validate` also checks fixture data has the declared fields and compiles every
    Vega-Lite panel.
-4. The app bundles every spec, validates it at load, and renders each panel through
+4. Vite validates every spec when it bundles the app, which renders each panel through
    `PanelRenderer` (kpi / vega-lite / d3 / plotly). Vega and Plotly are lazy-loaded chunks.
 5. All styling derives from the DTCG tokens in `tokens/` (generated into `src/theme/generated/`).
 
