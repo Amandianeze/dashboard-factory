@@ -80,18 +80,22 @@ flowchart LR
   (`src/prerender/showPage.ts`) shows the one named in the hash and requests its data, which the
   app takes over (`src/data/earlyRequests.ts`). Controls stay disabled until
   `src/main.tsx` has the live data and replaces the page in one step (no hydration). If the app's
-  script fails, the page becomes an error. Only builds do this, not `pnpm run dev`. A
+  script fails, the page becomes an error. If the data takes half as long again as the page took to
+  start (at least a second), the built numbers go and the app shows its loading view. Only builds do
+  this, not `pnpm run dev`; without `prerender()` in `plugins`, the page starts empty, as before. A
   dashboard with a `source: 'api'` dataset is skipped, because its numbers would be stale. Each page
   adds about 1 kB (gzip) to `index.html`; past `PAGES_BUDGET` the build warns and the rest start
   with the loading view.
 - **Chart pictures:** `src/prerender/drawPictures.tsx` also draws each Vega-Lite, Flint and D3 chart as
-  an SVG, with the live charts' own spec builders and components, for a full page and a phone. They go
-  in one file per dashboard and theme (4–9 kB gzip), which `showPage.ts` fetches at low priority and
+  an SVG, with the live charts' own spec builders and components, for a full page, a tablet and a phone. They
+  go in one file per dashboard and theme (5–13 kB gzip), which `showPage.ts` fetches at low priority and
   puts over the placeholders. The app keeps them until its own charts are drawn, unless the data
   changed since the build (`src/data/chartPictures.ts`). A chart past `PICTURES_BUDGET` has no picture
   and the build warns. `tests/e2e/chart-pictures.spec.ts` compares every picture with its live chart.
 - `src/data/useDatasets.ts` loads every declared dataset in parallel (`${BASE_URL}data/<path>` for
-  `source: 'fixture'`, or `ds.endpoint` for the Phase 3 `source: 'api'` stub).
+  `source: 'fixture'`, or `ds.endpoint` for the Phase 3 `source: 'api'` stub). Fixture rows stay in
+  memory until the page reloads, so going back to a dashboard draws at once; `api` rows are always
+  asked for again. Each visit gets its own copy of the rows, because Vega writes on the ones it draws.
 - `src/dashboard/DashboardView.tsx` owns one `FilterState` (`Record<string, string[] | IntervalValue>`)
   shared across `filters` and `interactions`. `applyFilters()` (`src/data/transforms.ts`) filters
   rows per panel before rendering, so any panel on the same dataset can be filtered regardless of

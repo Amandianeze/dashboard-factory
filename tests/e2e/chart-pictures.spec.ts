@@ -2,10 +2,12 @@
  * Until a chart is drawn, its panel shows a picture of it that the build made. The picture must look
  * like the live chart (first half) and never pass for one that is not true (second half).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { checkSpecFile, listSpecFiles } from '../../scripts/lib/specs';
+import { test } from './every-browser';
 
 const APP = '**/assets/index-*.js';
+const DATA = '**/data/sales_daily.json';
 const ENGINES = /\/assets\/(embed|flintSpec|plotly)/;
 const PICTURES = /\/assets\/[\w-]+\.(light|dark|hc)-[\w-]+\.json$/;
 const URL = '/#/d/revenue-overview';
@@ -68,6 +70,7 @@ test.describe('look like the live charts', () => {
     // The sizes the build draws for, and one the pictures are stretched to.
     for (const [width, query, tolerance] of [
       [1440, '?theme=light', 2],
+      [1080, '?theme=light', 2],
       [400, '?theme=hc', 2],
       [1280, '?theme=dark&density=compact', 8],
     ] as const)
@@ -110,6 +113,14 @@ test.describe('never pass for a live chart', () => {
     await started(page);
     return release;
   }
+  async function drag(page: Page, chart: Locator) {
+    await chart.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = (await chart.boundingBox())!;
+    await page.mouse.move(x + 0.4 * width, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + 0.7 * width, y + height / 2, { steps: 4 });
+    await page.mouse.up();
+  }
   const placeholder = (page: Page, panel: string) =>
     page.getByTestId(`panel-${panel}`).getByTestId('skeleton');
 
@@ -143,11 +154,7 @@ test.describe('never pass for a live chart', () => {
         - button "Table view of Weekly revenue by region"
         - img "Weekly revenue by region"
     `);
-    const { x, y } = (await pictures(page, 'trend').boundingBox())!;
-    await page.mouse.move(x + 300, y + 100);
-    await page.mouse.down();
-    await page.mouse.move(x + 500, y + 100);
-    await page.mouse.up();
+    await drag(page, pictures(page, 'trend'));
     await expect(page.getByRole('textbox', { name: 'From' })).toHaveValue('');
 
     release();
@@ -191,18 +198,14 @@ test.describe('never pass for a live chart', () => {
     const plot = page.getByTestId('panel-trend').locator('.vl-host svg');
     await expect(plot).toBeVisible();
     await expect(pictures(page, 'heatmap')).toHaveCount(1);
-    const { x, y } = (await plot.boundingBox())!;
-    await page.mouse.move(x + 300, y + 100);
-    await page.mouse.down();
-    await page.mouse.move(x + 500, y + 100, { steps: 4 });
-    await page.mouse.up();
+    await drag(page, plot);
     await expect(page.getByRole('textbox', { name: 'From' })).not.toHaveValue('');
     await expect(pictures(page, 'heatmap')).toHaveCount(0);
     await expect(placeholder(page, 'heatmap')).toBeVisible();
   });
 
   test('go when the data changed since the build', async ({ page }) => {
-    await page.route('**/data/sales_daily.json', async (route) => {
+    await page.route(DATA, async (route) => {
       const rows = (await (await route.fetch()).json()) as { revenue: number }[];
       rows[0]!.revenue += 1;
       await route.fulfill({ json: rows });
@@ -212,10 +215,21 @@ test.describe('never pass for a live chart', () => {
     for (const id of ['trend', 'heatmap']) await expect(placeholder(page, id)).toBeVisible();
   });
 
+  test('go with the built numbers when the data hangs, and stay away', async ({ page }) => {
+    const answer = await hold(page, DATA);
+    await waitingForEngines(page);
+    await expect(page.locator('.kpi-value')).toHaveCount(0);
+    await expect(page.locator('.chart-picture')).toHaveCount(0);
+    answer();
+    await expect(page.locator('.kpi-value').first()).toBeVisible();
+    for (const id of ['trend', 'heatmap']) await expect(placeholder(page, id)).toBeVisible();
+    await expect(page.locator('.chart-picture')).toHaveCount(0);
+  });
+
   test('go when the app, the data or an engine fails', async ({ page }) => {
     for (const [request, message] of [
       [APP, "The page didn't start"],
-      ['**/data/sales_daily.json', "The data didn't load"],
+      [DATA, "The data didn't load"],
       [ENGINES, 'This panel failed to render'],
     ] as const) {
       await page.route(request, (route) => route.abort('connectionfailed'));
@@ -253,7 +267,9 @@ test.describe('never pass for a live chart', () => {
       [1920, 3],
       [1366, 3],
       [1270, 3],
-      [1000, 0],
+      [1200, 3],
+      [960, 3],
+      [900, 0],
       [600, 0],
       [440, 3],
       [360, 3],

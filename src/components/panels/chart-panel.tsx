@@ -2,11 +2,13 @@
  * Chart panel (docs/lld/chart-panel.md): a chart with its text alternative. The plot is one image,
  * described by a generated summary; the Table toggle swaps in a DataTable of the rows it drew.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ChartPanelProps } from '../../../docs/lld/chart-panel.props';
 import { sourceData, summarize, type ChartData } from '../../data/chartData';
+import { useDrawTurn } from '../../hooks/useDrawTurn';
 import { cn } from '../../lib/cn';
 import { PanelRenderer } from '../../renderers/PanelRenderer';
+import { ThemeContext, useTheme } from '../../theme/ThemeProvider';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { Skeleton } from '../ui/skeleton';
@@ -84,12 +86,19 @@ function ChartBody({
   picture,
   showTable,
 }: Omit<ChartPanelProps, 'span' | 'empty'> & { showTable: boolean }) {
+  const theme = useTheme();
+  const latest = useMemo(() => ({ panel, dataset, rows, theme }), [panel, dataset, rows, theme]);
+  // Engines are slow to redraw, so they take turns; D3 charts are plain React and never wait.
+  const chart = useRef<HTMLDivElement>(null);
+  const shown = useDrawTurn(latest, chart, panel.renderer !== 'd3');
+  const busy = shown !== latest || undefined;
+
   // undefined until the engine draws; null when what it drew can't be read.
   const [drawn, setDrawn] = useState<ChartData | null>();
 
   const data = useMemo(
-    () => (drawn === null ? sourceData(rows, dataset?.fields ?? {}) : drawn),
-    [drawn, rows, dataset],
+    () => (drawn === null ? sourceData(shown.rows, shown.dataset?.fields ?? {}) : drawn),
+    [drawn, shown],
   );
   const summary = useMemo(() => data && summarize(data), [data]);
 
@@ -97,18 +106,23 @@ function ChartBody({
     <>
       {/* Stays mounted and sized under the table, so the rows follow filters and resizes. */}
       <div
+        ref={chart}
         role="img"
         aria-labelledby={`panel-${id}-title`}
         aria-describedby={summary ? `panel-${id}-summary` : undefined}
+        aria-busy={busy}
+        data-theme={busy && shown.theme.theme}
         className={cn('chart-fill', showTable && 'invisible')}
       >
-        <PanelRenderer
-          panel={panel}
-          dataset={dataset}
-          rows={rows}
-          onData={setDrawn}
-          brush={brush}
-        />
+        <ThemeContext value={shown.theme}>
+          <PanelRenderer
+            panel={shown.panel}
+            dataset={shown.dataset}
+            rows={shown.rows}
+            onData={setDrawn}
+            brush={brush}
+          />
+        </ThemeContext>
       </div>
       {drawn === undefined && (
         <>
@@ -129,7 +143,7 @@ function ChartBody({
         </p>
       )}
       {showTable && data && (
-        <div className="chart-fill">
+        <div className="chart-fill" aria-busy={busy}>
           <DataTable columns={data.columns} rows={data.rows} caption={panel.title} />
         </div>
       )}

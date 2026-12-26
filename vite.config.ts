@@ -90,8 +90,9 @@ async function inlineScript(file: string) {
  * build renders them with the app's components (src/prerender/pages.tsx) into one <template> per
  * dashboard, and src/prerender/showPage.ts shows the one in the address, which only the browser
  * knows. It also fetches the build's pictures of the charts, a file per dashboard and theme
- * (src/prerender/drawPictures.tsx). Styles are inlined for the same reason. A dashboard that can't be rendered, or no longer
- * fits the budget, starts with the loading view instead: never a reason to fail the build.
+ * (src/prerender/drawPictures.tsx). Styles are inlined for the same reason. A dashboard that can't be
+ * rendered, or no longer fits the budget, starts with the loading view instead: never a reason to
+ * fail the build.
  */
 function prerender(): Plugin {
   let base = '/';
@@ -155,8 +156,7 @@ export default defineConfig({
     include: [
       'vega-embed',
       'vega-lite',
-      'flint-chart',
-      'flint-chart/validate',
+      'flint-chart/vegalite',
       'plotly.js-basic-dist-min',
       '@base-ui/react/button',
       '@base-ui/react/input',

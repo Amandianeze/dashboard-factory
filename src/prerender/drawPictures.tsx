@@ -20,6 +20,8 @@ import { ThemeProvider } from '../theme/ThemeProvider';
 const SCREENS = [
   // raw-ok: {layout.container.max}
   { width: 1440, stacked: false },
+  // raw-ok: tablets on their side and small laptop windows, 945 to 1215 px
+  { width: 1080, stacked: false },
   // raw-ok: the middle of the usual phones, 360 to 440 px
   { width: 400, stacked: true },
 ];

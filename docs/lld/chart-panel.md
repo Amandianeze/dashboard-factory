@@ -94,8 +94,15 @@ brushed periods once per drag.
 - **Loading:** engines load lazily; the cell shows the Skeleton `chart` until the chart is drawn.
   Over it lies the `picture`, if there is one: the same chart as the build drew it, faded
   (`chart.picture.opacity`), hidden from assistive technology and the pointer. It shows only in a
-  panel within 15% of a size it was drawn for (1440 and 400 px screens). The dashboard drops it when
+  panel within 15% of a size it was drawn for (1440, 1080 and 400 px screens). The dashboard drops it when
   the data changed since the build, or at the first filter, range or theme change. Plotly has none.
+- **Waiting to redraw:** after a filter, brush or theme change, engine charts redraw one per frame
+  (`useDrawTurn`), so the click paints first. Until its turn a chart keeps its old drawing, summary
+  and table (hover and brush still work), on the panel colour of the theme it was drawn in. It is
+  `aria-busy`, and after 320 ms a corner label says "Updating…" (`panel.status.*`); shorter waits
+  show nothing. While changes keep coming, a chart that has waited 1 s goes first, so none is left
+  behind. A chart never redraws under a pressed pointer. The first draw, resizes, D3 charts and the
+  empty state never wait.
 - **Empty:** EmptyState `empty` or `filtered` in place of the chart; no Table toggle.
 - **Table:** the chart stays mounted, invisible, under the table so both follow filters.
 - **Error:** frame error boundary, which also holds the summary and table; Vega compile and runtime errors surface there.
@@ -114,7 +121,7 @@ brushed periods once per drag.
 | Gridlines     | stroke       | `chart.grid`                                          |
 | Plot inset    | padding      | `chart.padding`, `chart.inset.*`                      |
 | Series        | colour       | `color.data.categorical.1–10` (via the engine themes) |
-| Status text   | colour       | `panel.status.text`                                   |
+| Status text   | font, colour | `panel.status.typography`, `panel.status.text`        |
 | Brush         | fill, edge   | `chart.selection.fill`, `.fill-opacity`, `.stroke`    |
 | Picture       | opacity      | `chart.picture.opacity`                               |
 
@@ -128,8 +135,9 @@ strings in specs, Flint `semantics` on the dataset (one format source is open, A
 
 ## Responsive and density
 
-The adapter measures its cell (`useElementSize`) and redraws on resize. Below the stack breakpoint
-rows lose their fixed height; charts keep `layout.panel.stacked-min-height`.
+The adapter measures its cell (`useElementSize`) and redraws once a resize pauses; until then the
+cell clips the old drawing. Vega-Lite charts follow the window by themselves. Below the stack
+breakpoint rows lose their fixed height; charts keep `layout.panel.stacked-min-height`.
 
 ## Accessibility
 

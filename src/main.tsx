@@ -16,8 +16,8 @@ const root = document.getElementById('root')!;
 /**
  * A prerendered dashboard stays on screen until its live data is here, then the app replaces it in
  * one step: no hydration, so numbers that changed since the build can't clash. If the data fails,
- * the app starts with that error; if it takes too long or the visitor moves on, the app starts
- * loading by itself.
+ * the app starts with that error. If it is late, or the visitor moves on, the app starts without it,
+ * so numbers from the build never stay for long.
  */
 async function liveData() {
   const id = currentId();
@@ -26,9 +26,12 @@ async function liveData() {
   const ctrl = new AbortController();
   const stop = () => ctrl.abort();
   window.addEventListener('hashchange', stop, { once: true });
-  const timer = setTimeout(stop, 30_000);
-  await preloadDatasets(entry.spec.datasets, ctrl.signal);
-  clearTimeout(timer);
+  // Half as long again as the page took to get here, so it fits the connection: the data was asked
+  // for together with this script. At least a second, for a script that came from the cache.
+  const late = new Promise<undefined>((resolve) =>
+    setTimeout(resolve, Math.max(1000, performance.now() / 2)),
+  );
+  await preloadDatasets(entry.spec.datasets, ctrl.signal, late);
   window.removeEventListener('hashchange', stop);
 }
 

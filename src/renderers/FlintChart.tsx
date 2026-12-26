@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { TopLevelSpec } from 'vega-lite';
 import type { OnChartData } from '../data/chartData';
 import type { Row } from '../data/transforms';
@@ -52,7 +53,8 @@ export function FlintChart({
       .then(({ buildFlintSpec }) => {
         if (cancelled) return;
         const spec = buildFlintSpec(panel, rows, semantics, { width, height }, theme, fit);
-        setBuilt({ spec, width, height, fit });
+        // flushSync here and in onRendered: a chart that doesn't fit is redrawn before it paints.
+        flushSync(() => setBuilt({ spec, width, height, fit }));
       })
       .catch((e: unknown) => !cancelled && setError(String(e)));
     return () => {
@@ -67,10 +69,12 @@ export function FlintChart({
         return;
       const fit = nextFit(built.spec, built.fit, drawn, built);
       if (!fit) return;
-      setState((s) =>
-        s.tries >= MAX_FITS
-          ? s
-          : { fit, tries: s.tries + 1, width: built.width, height: built.height },
+      flushSync(() =>
+        setState((s) =>
+          s.tries >= MAX_FITS
+            ? s
+            : { fit, tries: s.tries + 1, width: built.width, height: built.height },
+        ),
       );
     },
     [built],

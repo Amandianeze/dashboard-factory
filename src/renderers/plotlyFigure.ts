@@ -46,7 +46,9 @@ export function buildPlotlyFigure(
   if (groupBy) {
     for (const r of rows) {
       const k = String(r[groupBy]);
-      groups.set(k, [...(groups.get(k) ?? []), r]);
+      const g = groups.get(k);
+      if (g) g.push(r);
+      else groups.set(k, [r]);
     }
   } else groups.set('', rows);
 

@@ -2,8 +2,12 @@
  * The first screen comes from HTML made at build time, before the app's JavaScript arrives. It must
  * never pass for the live page: no dead controls, no stale numbers, no silent failure, no flash of
  * another theme. Each test holds or breaks a request to look at the page in between.
+ *
+ * Runs in every project of playwright.config.ts. The phones there are emulated: the engine, screen
+ * size and touch of a phone, not its processor or its browser app.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from './every-browser';
 
 const APP = '**/assets/index-*.js';
 const DATA = '**/data/sales_daily.json';
@@ -12,6 +16,18 @@ const BUILT_REVENUE = '$3,496,113';
 
 const revenue = (page: Page) => page.getByTestId('panel-revenue_total').locator('.kpi-value');
 const picker = (page: Page) => page.getByRole('combobox', { name: 'Theme' });
+
+/** A finger on a phone, a mouse elsewhere. `force`: don't wait until the control is ready. */
+const press = (control: Locator, force = false) =>
+  test.info().project.use.hasTouch ? control.tap({ force }) : control.click({ force });
+
+/** The live page: controls work, nothing is loading, and the numbers are those of the data now. */
+async function expectLive(page: Page) {
+  await expect(page.getByRole('button', { name: 'East', exact: true })).toBeEnabled();
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(page.locator('#root[data-prerendered]')).toHaveCount(0);
+  await expect(revenue(page)).toHaveText(BUILT_REVENUE);
+}
 
 /** Keeps the app's script back until the returned function is called. */
 async function holdApp(page: Page) {
@@ -48,10 +64,12 @@ test('shows title, filters and KPI numbers before the app, with every control no
   await expect(
     page.locator('main').locator('button:enabled, select:enabled, input:enabled, a'),
   ).toHaveCount(0);
+  await press(east, true); // too early: does nothing, now or later
 
   release();
-  // Waits until the chip is enabled: the first click that can land, works.
-  await east.click();
+  await expect(east).toBeEnabled();
+  await expect(east).toHaveAttribute('aria-pressed', 'false');
+  await press(east);
   await expect(east).toHaveAttribute('aria-pressed', 'true');
   await expect(revenue(page)).not.toHaveText(BUILT_REVENUE);
   expect(dataRequests).toHaveLength(1);
@@ -106,20 +124,25 @@ for (const { name, query = '', saved, system, theme, picked, density = 'comforta
     const release = await holdApp(page);
     await page.goto(`/${query}#/d/revenue-overview`, { waitUntil: 'commit' });
     const html = page.locator('html');
-    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    // The card, not the body: WebKit's phone mode paints the body right but reports it transparent.
+    const colours = () =>
+      page.getByTestId('panel-revenue_total').evaluate((card) => {
+        const { color, backgroundColor } = getComputedStyle(card);
+        return { color, backgroundColor };
+      });
 
     await expect(revenue(page)).toBeVisible();
     await expect(html).toHaveAttribute('data-theme', theme);
     await expect(html).toHaveAttribute('data-density', density);
     await expect(picker(page)).toHaveValue(picked);
-    const before = await background();
+    const before = await colours();
 
     release();
     await expect(picker(page)).toBeEnabled();
     await expect(html).toHaveAttribute('data-theme', theme);
     await expect(html).toHaveAttribute('data-density', density);
     await expect(picker(page)).toHaveValue(picked);
-    expect(await background()).toBe(before);
+    expect(await colours()).toEqual(before);
     expect(errors).toEqual([]);
   });
 
@@ -165,5 +188,65 @@ test('only a known dashboard is shown early, and the address is followed before 
   await expect(page.getByRole('alert')).toContainText('No dashboard with id “nope”');
   await go('#/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboards');
+  expect(errors).toEqual([]);
+});
+
+test('Back and Forward move between dashboards, before the app and after it', async ({ page }) => {
+  const errors = consoleErrors(page);
+  const release = await holdApp(page);
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.locator('#root[data-prerendered]')).toBeAttached();
+  await page.evaluate(() => void (window.location.hash = '#/d/revenue-overview'));
+  await expect(revenue(page)).toHaveText(BUILT_REVENUE);
+  await page.evaluate(() => window.history.back());
+  await expect(page.locator('#root > *')).toHaveCount(0);
+  await page.evaluate(() => window.history.forward());
+  await expect(revenue(page)).toHaveText(BUILT_REVENUE);
+
+  release();
+  await expectLive(page);
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboards');
+  await page.goForward();
+  await expectLive(page);
+  expect(errors).toEqual([]);
+});
+
+// Playwright switches the browser's back/forward cache off, so these load the page again.
+for (const [when, hold] of [
+  ['live', undefined],
+  ['waiting for its data', DATA],
+  ['waiting for the app', APP],
+] as const)
+  test(`Back returns to a working page that was left while ${when}`, async ({ page }) => {
+    if (hold) await page.route(hold, () => {});
+    await page.goto(URL, { waitUntil: 'commit' });
+    await (hold ? expect(revenue(page)).toHaveText(BUILT_REVENUE) : expectLive(page));
+    await page.goto('/?theme=light#/foundations', { waitUntil: 'commit' }); // another document
+    if (hold) await page.unroute(hold);
+    const errors = consoleErrors(page);
+    await page.goBack();
+    await expectLive(page);
+    expect(errors).toEqual([]);
+  });
+
+test('built numbers go when the data hangs, and its one request still counts', async ({ page }) => {
+  const errors = consoleErrors(page);
+  let requests = 0;
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(DATA, async (route) => {
+    requests++;
+    await held;
+    await route.continue();
+  });
+  await page.goto(URL, { waitUntil: 'commit' });
+  await expect(revenue(page)).toHaveText(BUILT_REVENUE);
+  // Follows the connection: here the script is quick, so the shortest limit applies.
+  await expect(page.locator('.kpi-value')).toHaveCount(0);
+  await expect(picker(page)).toBeEnabled();
+  answer();
+  await expectLive(page);
+  expect(requests).toBe(1);
   expect(errors).toEqual([]);
 });
