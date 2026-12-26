@@ -1,3 +1,4 @@
+import { userInfo } from 'node:os';
 import { defineConfig, devices } from '@playwright/test';
 
 // On Linux only the pinned image, which sets this path, has the fonts of the committed baselines:
@@ -22,6 +23,10 @@ const FIRST_PAINT = 'first-paint.spec.ts';
 const CHROMIUM = process.env.PW_CHROMIUM_PATH
   ? { executablePath: process.env.PW_CHROMIUM_PATH }
   : {};
+
+// Firefox refuses to start as root when $HOME is another user's, as in GitHub's containers.
+const FIREFOX =
+  process.getuid?.() === 0 ? { env: { ...process.env, HOME: userInfo().homedir } } : {};
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -49,7 +54,11 @@ export default defineConfig({
         launchOptions: CHROMIUM,
       },
     },
-    { name: 'firefox', testMatch: FIRST_PAINT, use: devices['Desktop Firefox'] },
+    {
+      name: 'firefox',
+      testMatch: FIRST_PAINT,
+      use: { ...devices['Desktop Firefox'], launchOptions: FIREFOX },
+    },
     { name: 'webkit', testMatch: FIRST_PAINT, use: devices['Desktop Safari'] },
     { name: 'iphone', testMatch: FIRST_PAINT, use: devices['iPhone 17'] },
     {
