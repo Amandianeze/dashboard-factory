@@ -24,15 +24,14 @@ async function liveData() {
   const entry = dashboards.find(({ result }) => result.ok && result.spec.id === id)?.result;
   if (!entry?.ok) return;
   const ctrl = new AbortController();
-  const stop = () => ctrl.abort();
-  window.addEventListener('hashchange', stop, { once: true });
+  // Also after the app has started: a load that hangs must not be there when the visitor comes back.
+  window.addEventListener('hashchange', () => ctrl.abort(), { once: true });
   // Half as long again as the page took to get here, so it fits the connection: the data was asked
   // for together with this script. At least a second, for a script that came from the cache.
   const late = new Promise<undefined>((resolve) =>
     setTimeout(resolve, Math.max(1000, performance.now() / 2)),
   );
   await preloadDatasets(entry.spec.datasets, ctrl.signal, late);
-  window.removeEventListener('hashchange', stop);
 }
 
 function start() {
