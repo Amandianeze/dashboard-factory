@@ -90,6 +90,13 @@ brushed periods once per drag.
 ## States
 
 - **Loading:** engines load lazily; the cell is blank until the chunk arrives (→ Skeleton `chart`).
+- **Waiting to redraw:** after a filter, brush or theme change, engine charts redraw one per frame
+  (`useDrawTurn`), so the click paints first. Until its turn a chart keeps its old drawing, summary
+  and table (hover and brush still work), on the panel colour of the theme it was drawn in. It is
+  `aria-busy`, and after 320 ms a corner label says "Updating…" (`panel.status.*`); shorter waits
+  show nothing. While changes keep coming, a chart that has waited 1 s goes first, so none is left
+  behind. A chart never redraws under a pressed pointer. The first draw, resizes, D3 charts and the
+  empty state never wait.
 - **Empty:** EmptyState `empty` or `filtered` in place of the chart; no Table toggle.
 - **Table:** the chart stays mounted, invisible, under the table so both follow filters.
 - **Error:** frame error boundary, which also holds the summary and table; Vega compile and runtime errors surface there.
@@ -108,7 +115,7 @@ brushed periods once per drag.
 | Gridlines     | stroke       | `chart.grid`                                          |
 | Plot inset    | padding      | `chart.padding`, `chart.inset.*`                      |
 | Series        | colour       | `color.data.categorical.1–10` (via the engine themes) |
-| Status text   | colour       | `panel.status.text`                                   |
+| Status text   | font, colour | `panel.status.typography`, `panel.status.text`        |
 | Brush         | fill, edge   | `chart.selection.fill`, `.fill-opacity`, `.stroke`    |
 
 Engines read these through `src/theme/generated/engines.ts`, never directly.
