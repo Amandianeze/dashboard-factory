@@ -25,16 +25,17 @@ Fixtures are ~2k rows, which hides cost. Check budgets before real data arrives.
 - **Filter change re-embeds every Vega panel.** `DashboardView` builds new row arrays for all panels,
   `buildVegaLiteSpec` makes a new spec, and `VegaLiteChart` tears down and rebuilds the view. A
   fix is to embed once and push new rows through the Vega view (`view.change('source_0', …)` or a
-  named data source) instead. Do this only with a test or timing evidence.
+  named data source) instead. Do this only with a test or timing evidence. The redraws take turns,
+  one per frame (`src/hooks/useDrawTurn.ts`), so the click paints first; each one still costs its time.
 - **Filters only change panels they apply to.** Memoize per panel so unaffected panels keep the
   same `rows` reference (reference equality is what prevents the re-embed).
-- **`plotlyFigure.ts` grouping** builds a new array per row (`[...(groups.get(k) ?? []), r]`);
-  use `push` for linear time.
 - **Whole-project `tsc` on every edit** (`post-edit` hook) will dominate as the repo grows.
 
 ## Rules of thumb
 
 - Aggregate once, as early as possible, in a pure unit-tested function in `src/data/transforms.ts`.
+- Group rows with `push` into one array per key, as `groupAggregate` does. Copying the group for
+  every row (`[...group, r]`) is O(n²).
 - Keep `useMemo` dependencies stable (do not create arrays/objects inline as deps).
 - Never read or write the DOM in a render path for D3 components; compute in `useMemo`.
 - Don't ship rows the panel won't draw: a ranked top-10 needs aggregates, not 100k rows.
