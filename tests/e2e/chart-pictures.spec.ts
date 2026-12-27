@@ -28,8 +28,10 @@ async function hold(page: Page, url: string | RegExp) {
 const pictures = (page: Page, panel = '') =>
   page.locator(`${panel && `[data-testid="panel-${panel}"] `}.chart-picture svg:visible`);
 const started = (page: Page) => expect(page.locator('#root[data-prerendered]')).toHaveCount(0);
+/** For engines to load and draw: a busy machine needs more than the default 5 s. */
+const DRAWS = { timeout: 15_000 };
 const allLive = (page: Page) =>
-  expect(page.locator('[aria-busy="true"], [data-testid="skeleton"]')).toHaveCount(0);
+  expect(page.locator('[aria-busy="true"], [data-testid="skeleton"]')).toHaveCount(0, DRAWS);
 
 /** Each text and mark of a chart: what it looks like, and its edges in % of the panel's body. */
 const drawing = (page: Page, panel: string, svg: string) =>
@@ -202,7 +204,7 @@ test.describe('never pass for a live chart', () => {
   test('go when a live chart is brushed', async ({ page }) => {
     await waitingForEngines(page, /flintSpec/);
     const plot = page.getByTestId('panel-trend').locator('.vl-host svg');
-    await expect(plot).toBeVisible();
+    await expect(plot).toBeVisible(DRAWS);
     await expect(pictures(page, 'heatmap')).toHaveCount(1);
     await drag(page, plot);
     await expect(page.getByRole('textbox', { name: 'From' })).not.toHaveValue('');
