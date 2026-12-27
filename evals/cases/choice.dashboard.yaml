@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../dashboards/dashboard.schema.json
-# Golden case: each panel but `sorted` breaks one choice.* rule (docs/factory/eval.md §2).
+# Golden case: each panel but `sorted` and `range` breaks one choice.* rule (docs/factory/eval.md §2).
 version: 1
 id: choice
 title: Choice rules
@@ -20,6 +20,8 @@ layout:
         - { panel: zero, span: 4 }
         - { panel: unsorted, span: 4 }
         - { panel: sorted, span: 4 }
+    - cells:
+        - { panel: range, span: 12 }
 panels:
   pie:
     title: Revenue share by region
@@ -81,3 +83,14 @@ panels:
         tooltip:
           - { field: region, type: nominal }
           - { field: revenue, aggregate: sum, type: quantitative, format: '$,.0f' }
+  range:
+    title: Daily revenue range by region, low to high
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark: bar
+      encoding:
+        y: { field: region, type: nominal, sort: -x }
+        x: { field: revenue, aggregate: min, type: quantitative, scale: { zero: false } }
+        x2: { field: revenue, aggregate: max }

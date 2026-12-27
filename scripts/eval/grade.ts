@@ -179,7 +179,9 @@ export function gradeSpec(spec: DashboardSpec, data: Record<string, Row[]>): Fin
             domain.length === 2 &&
             domain.every((d) => typeof d === 'number') &&
             (Math.min(...domain) > 0 || Math.max(...domain) < 0);
-          if (def.type === 'quantitative' && (scale?.zero === false || excludesZero))
+          // A range bar (x to x2 field) has no baseline: its length is the difference.
+          const isRange = typeof channel(encoding, `${axis}2`)?.field === 'string';
+          if (def.type === 'quantitative' && !isRange && (scale?.zero === false || excludesZero))
             add('choice.bar-zero', id, `${path}.encoding.${axis}.scale does not start at 0`);
         }
 

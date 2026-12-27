@@ -126,6 +126,14 @@ describe('choice.bar-zero', () => {
     expect(grade({ p: bar(x, { ...REV, scale: { domain: [0, 100] } }) })).toEqual([]);
     expect(grade({ p: bar(x, REV) })).toEqual([]);
   });
+  it('allows a range bar, whose length is x2 minus x', () => {
+    const low = { field: 'revenue', type: 'quantitative', scale: { zero: false } };
+    const y = { field: 'region', type: 'nominal', sort: '-x' };
+    const range = (x2: Record<string, unknown>) => vl({ mark: 'bar', encoding: { y, x: low, x2 } });
+    expect(grade({ p: range({ field: 'revenue' }) })).toEqual([]);
+    // A constant end is a truncated baseline, not a range.
+    expect(grade({ p: range({ datum: 10 }) })).toEqual(['choice.bar-zero@p']);
+  });
   it('ignores lines', () => {
     expect(
       grade({
