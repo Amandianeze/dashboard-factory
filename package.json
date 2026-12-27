@@ -23,6 +23,7 @@
     "factory:run": "tsx scripts/factory/run-brief.ts",
     "factory:report": "tsx scripts/factory/report.ts",
     "factory:collect": "tsx scripts/factory/collect.ts",
+    "factory:langfuse": "tsx scripts/factory/langfuse.ts",
     "spec:schema": "tsx scripts/export-schema.ts",
     "new:dashboard": "tsx scripts/new-dashboard.ts",
     "import:powerbi": "tsx scripts/powerbi/cli.ts",
@@ -66,6 +67,10 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@google/design.md": "0.4.0",
+    "@langfuse/client": "^6.2.0",
+    "@langfuse/otel": "^6.2.0",
+    "@opentelemetry/api": "~1.9.1",
+    "@opentelemetry/sdk-trace-node": "^2.12.2",
     "@playwright/test": "^1.64.1",
     "@storybook/addon-a11y": "10.6.8",
     "@storybook/addon-docs": "10.6.8",
