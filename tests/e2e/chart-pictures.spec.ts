@@ -106,10 +106,16 @@ test.describe('look like the live charts', () => {
 });
 
 test.describe('never pass for a live chart', () => {
-  /** The app has started and its engines are held back, so only the D3 chart is live. */
+  /**
+   * The app has started and its engines are held back, so only the D3 chart is live. It starts after
+   * the pictures are shown: it ignores later ones, and a slow machine can bring them later.
+   */
   async function waitingForEngines(page: Page, engines: string | RegExp = ENGINES) {
+    const releaseApp = await hold(page, APP);
     const release = await hold(page, engines);
-    await page.goto(URL);
+    await page.goto(URL, { waitUntil: 'commit' });
+    await expect(pictures(page)).toHaveCount(DRAWN.length);
+    releaseApp();
     await started(page);
     return release;
   }
@@ -254,7 +260,9 @@ test.describe('never pass for a live chart', () => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const release = await hold(page, PICTURES);
-    await waitingForEngines(page);
+    await hold(page, ENGINES);
+    await page.goto(URL);
+    await started(page);
     const late = page.waitForResponse(PICTURES);
     release();
     await (await late).finished();
