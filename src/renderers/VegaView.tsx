@@ -2,17 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { View } from 'vega';
 import type { TopLevelSpec } from 'vega-lite';
 import type { OnChartData } from '../data/chartData';
+import { engines } from './engines';
 import { brushRange, hideBrushMarks, withBrushRange } from './vegaLiteSpec';
-
-/** Lazy-load Vega and the code that reads it, fetched only by dashboards that use them. */
-const load = () =>
-  Promise.all([import('vega-embed'), import('./vegaChartData')]).then(([embed, reader]) => ({
-    embed: embed.default,
-    vega: embed.vega,
-    read: reader.vegaChartData,
-  }));
-let loading: ReturnType<typeof load> | undefined;
-const loadVega = () => (loading ??= load());
 
 export type RenderedSize = { width: number; height: number };
 
@@ -82,7 +73,8 @@ export function VegaView({
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);
     }
-    loadVega()
+    engines
+      .vega()
       .then(async ({ embed, vega, read }) => {
         if (cancelled) return;
         const drawn = brushName ? withBrushRange(spec, brushName, brushRef.current?.range) : spec;
