@@ -89,17 +89,25 @@ async function inlineScript(file: string) {
  * index.html shows a dashboard's title, filters and KPI numbers before any JavaScript arrives: the
  * build renders them with the app's components (src/prerender/pages.tsx) into one <template> per
  * dashboard, and src/prerender/showPage.ts shows the one in the address, which only the browser
- * knows. Styles are inlined for the same reason. A dashboard that can't be rendered, or no longer
- * fits the budget, starts with the loading view instead: never a reason to fail the build.
+ * knows. It also fetches the build's pictures of the charts, a file per dashboard and theme
+ * (src/prerender/drawPictures.tsx). Styles are inlined for the same reason. A dashboard that can't be
+ * rendered, or no longer fits the budget, starts with the loading view instead: never a reason to
+ * fail the build.
  */
 function prerender(): Plugin {
   let base = '/';
   let publicDir = '';
+  let emit: (name: string, source: string) => string;
   return {
     name: 'prerender',
     apply: 'build',
     configResolved(config) {
       ({ base, publicDir } = config);
+    },
+    // Vite calls transformIndexHtml after this, with a context that can't emit files.
+    generateBundle() {
+      emit = (name, source) =>
+        base + this.getFileName(this.emitFile({ type: 'asset', name, source }));
     },
     transformIndexHtml: {
       order: 'post',
@@ -113,8 +121,11 @@ function prerender(): Plugin {
         let pages = '';
         for (const spec of module.specs)
           try {
-            const page = module.renderPage(spec, (file) =>
-              JSON.parse(readFileSync(join(publicDir, 'data', file), 'utf8')),
+            const page = await module.renderPage(
+              spec,
+              (file) => readFileSync(join(publicDir, 'data', file), 'utf8'),
+              emit,
+              (message) => this.warn(message),
             );
             if (!page) continue;
             if (pages.length + page.length <= PAGES_BUDGET) pages += page;

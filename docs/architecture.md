@@ -86,6 +86,12 @@ flowchart LR
   dashboard with a `source: 'api'` dataset is skipped, because its numbers would be stale. Each page
   adds about 1 kB (gzip) to `index.html`; past `PAGES_BUDGET` the build warns and the rest start
   with the loading view.
+- **Chart pictures:** `src/prerender/drawPictures.tsx` also draws each Vega-Lite, Flint and D3 chart as
+  an SVG, with the live charts' own spec builders and components, for a full page, a tablet and a phone. They
+  go in one file per dashboard and theme (5–13 kB gzip), which `showPage.ts` fetches at low priority and
+  puts over the placeholders. The app keeps them until its own charts are drawn, unless the data
+  changed since the build (`src/data/chartPictures.ts`). A chart past `PICTURES_BUDGET` has no picture
+  and the build warns. `tests/e2e/chart-pictures.spec.ts` compares every picture with its live chart.
 - `src/data/useDatasets.ts` loads every declared dataset in parallel (`${BASE_URL}data/<path>` for
   `source: 'fixture'`, or `ds.endpoint` for the Phase 3 `source: 'api'` stub). A dropped connection
   or a 5xx is tried again twice (`retry()` in `src/lib/loading.ts`) before the page shows an error.

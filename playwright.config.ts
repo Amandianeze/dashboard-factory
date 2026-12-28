@@ -17,7 +17,7 @@ if (!process.env.SCREENSHOTS) {
 
 // The first screen depends on what a browser does by itself (inline script, history, error events),
 // so its tests also run in the other engines and on emulated phones. Everything else: Chromium only.
-const FIRST_PAINT = 'first-paint.spec.ts';
+const FIRST_SCREEN = ['first-paint.spec.ts', 'chart-pictures.spec.ts'];
 
 // Optional: point at a preinstalled Chromium (sandboxed CI, offline machines).
 const CHROMIUM = process.env.PW_CHROMIUM_PATH
@@ -56,14 +56,14 @@ export default defineConfig({
     },
     {
       name: 'firefox',
-      testMatch: FIRST_PAINT,
+      testMatch: FIRST_SCREEN,
       use: { ...devices['Desktop Firefox'], launchOptions: FIREFOX },
     },
-    { name: 'webkit', testMatch: FIRST_PAINT, use: devices['Desktop Safari'] },
-    { name: 'iphone', testMatch: FIRST_PAINT, use: devices['iPhone 17'] },
+    { name: 'webkit', testMatch: FIRST_SCREEN, use: devices['Desktop Safari'] },
+    { name: 'iphone', testMatch: FIRST_SCREEN, use: devices['iPhone 17'] },
     {
       name: 'pixel',
-      testMatch: FIRST_PAINT,
+      testMatch: FIRST_SCREEN,
       use: { ...devices['Pixel 8'], launchOptions: CHROMIUM },
     },
   ],

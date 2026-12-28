@@ -6,7 +6,8 @@
  * Runs in every project of playwright.config.ts. The phones there are emulated: the engine, screen
  * size and touch of a phone, not its processor or its browser app.
  */
-import { expect, test as base, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from './every-browser';
 
 const APP = '**/assets/index-*.js';
 const DATA = '**/data/sales_daily.json';
@@ -15,34 +16,6 @@ const BUILT_REVENUE = '$3,496,113';
 
 const revenue = (page: Page) => page.getByTestId('panel-revenue_total').locator('.kpi-value');
 const picker = (page: Page) => page.getByRole('combobox', { name: 'Theme' });
-
-/**
- * A machine without Firefox or WebKit, or without the libraries they need, skips their tests and
- * says why. CI has them all, so there a browser that doesn't start fails the tests.
- */
-const test = base.extend<{ skipWithoutBrowser: void }, { noBrowser: string }>({
-  noBrowser: [
-    async ({ playwright, browserName, launchOptions }, use) => {
-      let reason = '';
-      if (!process.env.CI && browserName !== 'chromium')
-        try {
-          await (await playwright[browserName].launch(launchOptions)).close();
-        } catch (e) {
-          reason = `${browserName} doesn't start on this machine`;
-          console.log(`SKIPPED: ${reason}. ${String(e).split('\n')[0]}`);
-        }
-      await use(reason);
-    },
-    { scope: 'worker' },
-  ],
-  skipWithoutBrowser: [
-    async ({ noBrowser }, use, testInfo) => {
-      testInfo.skip(!!noBrowser, noBrowser);
-      await use();
-    },
-    { auto: true },
-  ],
-});
 
 /** A finger on a phone, a mouse elsewhere. `force`: don't wait until the control is ready. */
 const press = (control: Locator, force = false) =>

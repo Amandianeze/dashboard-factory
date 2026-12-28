@@ -3,6 +3,7 @@
  * shows the dashboard the build rendered for this address, while its data is already on the way.
  */
 import { currentId } from '../dashboard/route';
+import type { ChartPictures } from '../data/chartPictures';
 import { requestEarly } from '../data/earlyRequests';
 import { initial, THEME_LABELS } from '../theme/choice';
 
@@ -15,10 +16,27 @@ function show() {
   const page = template(`page-${currentId()}`);
   root.replaceChildren(...(page ? [page.content.cloneNode(true)] : []));
   requestEarly(page?.dataset.preload!.split(' ') ?? []);
+  globalThis.chartPictures = undefined;
   if (!page) return;
   const { theme, explicit } = initial();
   const picker = root.querySelector<HTMLSelectElement>('.dashboard-header-actions select');
   if (picker && explicit) picker.value = THEME_LABELS[theme];
+  const pictures = page.getAttribute(`data-pictures-${theme}`);
+  if (pictures) void showPictures(pictures, root.firstElementChild!);
+}
+
+/** Extra to the page, so a failure is ignored, and too late for this page or the app is too late. */
+async function showPictures(url: string, shown: Element) {
+  try {
+    const response = await fetch(url, { priority: 'low' });
+    const pictures = (await response.json()) as ChartPictures;
+    if (!waiting() || !shown.isConnected) return;
+    globalThis.chartPictures = pictures;
+    for (const slot of shown.querySelectorAll<HTMLElement>('[data-picture]'))
+      slot.innerHTML = pictures.charts[slot.dataset.picture!] ?? '';
+  } catch {
+    // The placeholders stay.
+  }
 }
 
 root.setAttribute('data-prerendered', '');

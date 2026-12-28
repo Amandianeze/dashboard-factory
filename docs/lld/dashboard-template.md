@@ -71,7 +71,8 @@ prerendered page (see Loading). No variants.
 - **Loading:** the full layout of busy panel frames, each with the Skeleton preset for its
   renderer, and one polite status ("Loading Revenue overview"). Gate 3 deprecation 6 is retired.
   With `snapshot`, the KPI numbers and filter options come from it. The panels stay busy and every
-  control stays disabled until the live data replaces it all.
+  control stays disabled until the live data replaces it all. Pictures of the charts, drawn by the
+  build, cover the chart Skeletons (see chart-panel).
 - **Error:** dataset load failure as a red line with `role="alert"` (→ empty-state `error`).
 - **Empty dashboard:** impossible; the schema needs at least one row.
 

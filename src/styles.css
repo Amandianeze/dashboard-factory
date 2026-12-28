@@ -122,6 +122,25 @@ a {
   width: 100%;
   height: 100%;
 }
+/* The build's picture of a chart, over the placeholder until the live chart is drawn. It shows only in
+   a panel close to a size it was drawn for (src/prerender/drawPictures.tsx), and the pointer passes
+   through it. */
+.chart-picture {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+.chart-picture > div {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: var(--panel-bg);
+}
+.chart-picture svg {
+  display: block;
+  opacity: var(--chart-picture-opacity);
+}
 /*
  * During a resize a chart keeps its old size (see useElementSize): don't draw over a neighbour.
  * Not in print, where charts never redraw and a clipped one would hide data.

@@ -3147,6 +3147,14 @@
           }
         },
         {
+          "name": "chart/picture/opacity",
+          "type": "FLOAT",
+          "description": "The build's picture of a chart, shown until the live chart is drawn; 1 = full colour",
+          "valuesByMode": {
+            "Value": 0.6
+          }
+        },
+        {
           "name": "chart/legend/gradient-length",
           "type": "FLOAT",
           "valuesByMode": {

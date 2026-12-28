@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { retry } from '../lib/loading';
 import type { DatasetSpec } from '../spec/types';
+import { currentPictures, noteData, type ChartPictures } from './chartPictures';
 import { fetchOrTake } from './earlyRequests';
 import type { Row } from './transforms';
 
@@ -10,7 +11,10 @@ export async function loadDataset(ds: DatasetSpec, signal?: AbortSignal): Promis
   const { status, body } = await retry(async () => {
     const res = await fetchOrTake(url, signal);
     if (res.status >= 500) throw new Error(`${url}: HTTP ${res.status}`);
-    return { status: res.status, body: res.ok ? ((await res.json()) as unknown) : undefined };
+    if (!res.ok) return { status: res.status, body: undefined };
+    const text = await res.text();
+    noteData(url, text);
+    return { status: res.status, body: JSON.parse(text) as unknown };
   }, signal);
   if (body === undefined) throw new Error(`${url}: HTTP ${status}`);
   if (!Array.isArray(body)) throw new Error(`${url}: expected an array of rows`);
@@ -75,7 +79,7 @@ function keptRows(datasets: Record<string, DatasetSpec>): Record<string, Row[]> 
 type State =
   | { status: 'loading' }
   | { status: 'error'; error: string }
-  | { status: 'ready'; data: Record<string, Row[]> };
+  | { status: 'ready'; data: Record<string, Row[]>; pictures?: ChartPictures };
 
 type Datasets = Record<string, DatasetSpec>;
 
@@ -100,25 +104,30 @@ export async function preloadDatasets(
   late: Promise<undefined>,
 ) {
   const state = await Promise.race([loadAll(datasets, signal), late]);
-  if (state && !signal.aborted) preloaded.set(datasets, state);
+  if (!state || signal.aborted) return;
+  const pictures = currentPictures();
+  preloaded.set(datasets, state.status === 'ready' ? { ...state, pictures } : state);
 }
 
-/** A dashboard's rows; ready at once when all of them are kept. */
+/** A dashboard's rows; ready at once when main.tsx loaded them or all of them are kept. */
 export function useDatasets(datasets: Datasets): State {
-  const kept = useMemo<State | undefined>(() => {
+  const ready = useMemo<State | undefined>(() => {
+    const loaded = preloaded.get(datasets);
+    if (loaded) return loaded;
     const data = keptRows(datasets);
     return data && { status: 'ready', data };
   }, [datasets]);
-  const [state, setState] = useState<State>(() => preloaded.get(datasets) ?? { status: 'loading' });
+  const [state, setState] = useState<State>({ status: 'loading' });
   useEffect(() => {
-    // Only once: a later visit loads what is not kept again.
-    if (preloaded.delete(datasets) || kept) return;
+    // Only the first view: a later visit uses the kept rows, without pictures, or loads again.
+    preloaded.delete(datasets);
+    if (ready) return;
     const ctrl = new AbortController();
     setState({ status: 'loading' });
     void loadAll(datasets, ctrl.signal).then((next) => {
       if (!ctrl.signal.aborted) setState(next);
     });
     return () => ctrl.abort();
-  }, [datasets, kept]);
-  return kept ?? state;
+  }, [datasets, ready]);
+  return ready ?? state;
 }

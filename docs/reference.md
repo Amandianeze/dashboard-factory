@@ -18,7 +18,7 @@ Operational reference verified against `package.json`, `src/`, `scripts/`, `.cla
 | `src/components/d3/`                                               | D3 chart contract (`charts.ts`), the rows each chart draws (`chartRows.ts`), component map (`registry.tsx`), and bespoke charts (`RankedBars.tsx`).                                                                                                                                               |
 | `src/data/`                                                        | Dataset loader (`useDatasets.ts`), pure filter/aggregate/interval transforms (`transforms.ts`), and chart text-alternative summaries (`chartData.ts`).                                                                                                                                            |
 | `src/theme/`                                                       | `ThemeProvider.tsx`, `ThemePicker.tsx`, the theme rule (`choice.ts`), utilities-only `tailwind.css`, and `generated/` (`tokens.css`, `themes.ts`, `engines.ts`, `figma-variables.json`).                                                                                                          |
-| `src/prerender/`                                                   | First screen made at build time (`pages.tsx`) and the two inline scripts that theme and show it (`applyTheme.ts`, `showPage.ts`).                                                                                                                                                                 |
+| `src/prerender/`                                                   | First screen made at build time (`pages.tsx`, chart pictures in `drawPictures.tsx`) and the two inline scripts that theme and show it (`applyTheme.ts`, `showPage.ts`).                                                                                                                           |
 | `src/foundations/`                                                 | `#/foundations` page rendering all themes, palettes, type scale, and density spacing.                                                                                                                                                                                                             |
 | `src/stories/`                                                     | 26 CSF Factories story files (`atoms/`, `molecules/`, `organisms/`, `templates/`), one per built catalog item; 132 stories in all.                                                                                                                                                                |
 | `scripts/`                                                         | Deterministic codegen, validation, fixture generation, Power BI importer (`powerbi/`), token build (`tokens/`), catalog/LLD (`catalog/`, `lld/`), `DESIGN.md` (`design-md/`), code inventory (`inventory/`), and factory runner (`factory/`).                                                     |
@@ -194,7 +194,7 @@ Configured in `playwright.config.ts`:
   in `CI`), viewport `1440×1000`, `toHaveScreenshot: { maxDiffPixels: 0, threshold: 0.05 }`.
 - On Linux outside the pinned image, screenshots are not compared (the fonts differ) and the run says
   so; everything else is still checked.
-- Runs 5 suites in `tests/e2e/`:
+- Runs 6 suites in `tests/e2e/`:
   - `dashboards.spec.ts` — loads every valid dashboard, verifies every panel draws with zero alerts
     or console errors, and compares per-panel + full-page screenshots against baselines.
   - `chart-alternatives.spec.ts` — verifies every `chart-panel` has an accessible summary and a
@@ -209,6 +209,8 @@ Configured in `playwright.config.ts`:
     in every theme, with Back and Forward, and when the app or its data fails or hangs. Also runs in
     Firefox, WebKit and emulated phones (iPhone, Pixel); a machine without one of those browsers
     skips its tests and says so, except in CI.
+  - `chart-pictures.spec.ts` — compares the build's picture of each chart with the live chart, and
+    checks that a picture goes when it is no longer true. Runs in the same browsers.
 - **Baselines:** Committed baselines are Linux renders (`*-chromium-linux.png`), generated in CI's
   `mcr.microsoft.com/playwright:v1.64.1-noble` image with `fonts-inter` installed. On macOS,
   `--update-snapshots` writes gitignored `*-darwin.png` files; update committed Linux baselines in

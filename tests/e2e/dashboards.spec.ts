@@ -25,6 +25,10 @@ for (const spec of specs) {
       const el = page.getByTestId(`panel-${id}`);
       await expect(el, `panel ${id}`).toBeVisible();
       await expect(el.getByRole('alert'), `panel ${id} error`).toHaveCount(0);
+      // Until then the panel may show the build's picture of the chart.
+      await expect(el.getByTestId('skeleton'), `panel ${id} loads`).toHaveCount(0, {
+        timeout: 15_000,
+      });
       const drawn =
         panel.renderer === 'kpi'
           ? el.locator('.kpi-value')

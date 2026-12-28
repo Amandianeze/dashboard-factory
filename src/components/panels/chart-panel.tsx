@@ -11,6 +11,7 @@ import { PanelRenderer } from '../../renderers/PanelRenderer';
 import { ThemeContext, useTheme } from '../../theme/ThemeProvider';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
+import { Skeleton } from '../ui/skeleton';
 import { DataTable } from './data-table';
 import { PanelFrame } from './panel-frame';
 
@@ -21,7 +22,16 @@ export type { ChartPanelProps };
  *
  * @import import { ChartPanel } from '../../components/panels/chart-panel';
  */
-export function ChartPanel({ id, span, panel, dataset, rows, brush, empty }: ChartPanelProps) {
+export function ChartPanel({
+  id,
+  span,
+  panel,
+  dataset,
+  rows,
+  brush,
+  picture,
+  empty,
+}: ChartPanelProps) {
   const [showTable, setShowTable] = useState(false);
   const hasRows = rows.length > 0;
 
@@ -56,6 +66,7 @@ export function ChartPanel({ id, span, panel, dataset, rows, brush, empty }: Cha
           dataset={dataset}
           rows={rows}
           brush={brush}
+          picture={picture}
           showTable={showTable}
         />
       ) : (
@@ -72,8 +83,9 @@ function ChartBody({
   dataset,
   rows,
   brush,
+  picture,
   showTable,
-}: Pick<ChartPanelProps, 'id' | 'panel' | 'dataset' | 'rows' | 'brush'> & { showTable: boolean }) {
+}: Omit<ChartPanelProps, 'span' | 'empty'> & { showTable: boolean }) {
   const theme = useTheme();
   const latest = useMemo(() => ({ panel, dataset, rows, theme }), [panel, dataset, rows, theme]);
   // Engines are slow to redraw, so they take turns; D3 charts are plain React and never wait.
@@ -112,6 +124,18 @@ function ChartBody({
           />
         </ThemeContext>
       </div>
+      {drawn === undefined && (
+        <>
+          <Skeleton variant="chart" />
+          {picture && !showTable && (
+            <div
+              className="chart-picture"
+              aria-hidden
+              dangerouslySetInnerHTML={{ __html: picture }}
+            />
+          )}
+        </>
+      )}
       {summary && (
         <p id={`panel-${id}-summary`} hidden>
           {panel.description ? `${panel.description} ` : ''}

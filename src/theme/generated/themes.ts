@@ -243,6 +243,9 @@ export type ResolvedTheme = {
       readonly 'point-diameter': number;
       readonly 'point-opacity': number;
     };
+    readonly picture: {
+      readonly opacity: number;
+    };
     readonly legend: {
       readonly 'gradient-length': number;
     };
@@ -752,6 +755,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       baseline: '#6b6b66',
       selection: { fill: '#8b8b85', 'fill-opacity': 0.15, stroke: '#6b6b66' },
       mark: { 'bar-radius': 2, 'line-width': 2, 'point-diameter': 6, 'point-opacity': 0.7 },
+      picture: { opacity: 0.6 },
       legend: { 'gradient-length': 160 },
       padding: 4,
       inset: { left: 56, right: 12, top: 8, 'top-legend': 36, bottom: 44 },
@@ -1233,6 +1237,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       baseline: '#a3a39d',
       selection: { fill: '#73736e', 'fill-opacity': 0.15, stroke: '#a3a39d' },
       mark: { 'bar-radius': 2, 'line-width': 2, 'point-diameter': 6, 'point-opacity': 0.7 },
+      picture: { opacity: 0.6 },
       legend: { 'gradient-length': 160 },
       padding: 4,
       inset: { left: 56, right: 12, top: 8, 'top-legend': 36, bottom: 44 },
@@ -1714,6 +1719,7 @@ export const themes: Record<ThemeName, ResolvedTheme> = {
       baseline: '#1d1d1b',
       selection: { fill: '#6b6b66', 'fill-opacity': 0.15, stroke: '#1d1d1b' },
       mark: { 'bar-radius': 2, 'line-width': 2, 'point-diameter': 6, 'point-opacity': 0.7 },
+      picture: { opacity: 0.6 },
       legend: { 'gradient-length': 160 },
       padding: 4,
       inset: { left: 56, right: 12, top: 8, 'top-legend': 36, bottom: 44 },
