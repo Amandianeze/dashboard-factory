@@ -8,6 +8,7 @@ import { TooltipGroup } from './components/ui/tooltip';
 import { dashboards } from './dashboard/registry';
 import { currentId } from './dashboard/route';
 import { preloadDatasets } from './data/useDatasets';
+import { preloadEngines } from './renderers/engines';
 import { PanelErrorBoundary } from './renderers/PanelRenderer';
 import { ThemeProvider } from './theme/ThemeProvider';
 
@@ -31,7 +32,9 @@ async function liveData() {
   const late = new Promise<undefined>((resolve) =>
     setTimeout(resolve, Math.max(1000, performance.now() / 2)),
   );
-  await preloadDatasets(entry.spec.datasets, ctrl.signal, late);
+  const data = preloadDatasets(entry.spec.datasets, ctrl.signal, late);
+  preloadEngines(entry.spec);
+  await data;
 }
 
 function start() {
