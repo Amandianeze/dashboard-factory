@@ -234,20 +234,18 @@ test.describe('never pass for a live chart', () => {
     await expect(page.locator('.chart-picture')).toHaveCount(0);
   });
 
-  test('go when the app, the data or an engine fails', async ({ page }) => {
-    for (const [request, message] of [
-      [APP, "The page didn't start"],
-      [DATA, "The data didn't load"],
-      [ENGINES, 'This panel failed to render'],
-    ] as const) {
+  // A page each: WebKit gives a second visit the engines it already has.
+  for (const [what, request, message] of [
+    ['the app', APP, "The page didn't start"],
+    ['the data', DATA, "The data didn't load"],
+    ['an engine', ENGINES, 'This panel failed to render'],
+  ] as const)
+    test(`go when ${what} fails`, async ({ page }) => {
       await page.route(request, (route) => route.abort('connectionfailed'));
-      await page.goto('about:blank');
       await page.goto(URL);
       await expect(page.getByRole('alert').first()).toContainText(message);
       await expect(page.locator('.chart-picture')).toHaveCount(0);
-      await page.unroute(request);
-    }
-  });
+    });
 
   test('are only extra: without them the page works as before', async ({ page }) => {
     const errors: string[] = [];
@@ -263,7 +261,8 @@ test.describe('never pass for a live chart', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     const release = await hold(page, PICTURES);
     await hold(page, ENGINES);
-    await page.goto(URL);
+    // WebKit's load event waits for the engines.
+    await page.goto(URL, { waitUntil: 'commit' });
     await started(page);
     const late = page.waitForResponse(PICTURES);
     release();
