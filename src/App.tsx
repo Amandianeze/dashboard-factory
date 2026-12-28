@@ -4,10 +4,10 @@ import { NavCard } from './components/ui/nav-card';
 import { TitleBand } from './components/ui/title-band';
 import { DashboardView } from './dashboard/DashboardView';
 import { dashboards } from './dashboard/registry';
+import { currentId } from './dashboard/route';
 import { FoundationsPage } from './foundations/FoundationsPage';
 import { ThemePicker } from './theme/ThemePicker';
 
-const currentId = () => /^#\/d\/([^/]+)/.exec(window.location.hash)?.[1];
 const currentPage = () => (window.location.hash === '#/foundations' ? 'foundations' : undefined);
 
 export function App() {

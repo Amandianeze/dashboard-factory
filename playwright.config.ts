@@ -1,3 +1,4 @@
+import { userInfo } from 'node:os';
 import { defineConfig, devices } from '@playwright/test';
 
 // On Linux only the pinned image, which sets this path, has the fonts of the committed baselines:
@@ -13,6 +14,19 @@ if (!process.env.SCREENSHOTS) {
   if (!compare)
     console.log('Screenshots are NOT compared here: see the visual-baselines skill for Docker.');
 }
+
+// The first screen depends on what a browser does by itself (inline script, history, error events),
+// so its tests also run in the other engines and on emulated phones. Everything else: Chromium only.
+const FIRST_PAINT = 'first-paint.spec.ts';
+
+// Optional: point at a preinstalled Chromium (sandboxed CI, offline machines).
+const CHROMIUM = process.env.PW_CHROMIUM_PATH
+  ? { executablePath: process.env.PW_CHROMIUM_PATH }
+  : {};
+
+// Firefox refuses to start as root when $HOME is another user's, as in GitHub's containers.
+const FIREFOX =
+  process.getuid?.() === 0 ? { env: { ...process.env, HOME: userInfo().homedir } } : {};
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -37,11 +51,20 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         // After the spread: the device preset brings its own 1280x720 viewport.
         viewport: { width: 1440, height: 1000 },
-        // Optional: point at a preinstalled Chromium (sandboxed CI, offline machines).
-        launchOptions: process.env.PW_CHROMIUM_PATH
-          ? { executablePath: process.env.PW_CHROMIUM_PATH }
-          : {},
+        launchOptions: CHROMIUM,
       },
+    },
+    {
+      name: 'firefox',
+      testMatch: FIRST_PAINT,
+      use: { ...devices['Desktop Firefox'], launchOptions: FIREFOX },
+    },
+    { name: 'webkit', testMatch: FIRST_PAINT, use: devices['Desktop Safari'] },
+    { name: 'iphone', testMatch: FIRST_PAINT, use: devices['iPhone 17'] },
+    {
+      name: 'pixel',
+      testMatch: FIRST_PAINT,
+      use: { ...devices['Pixel 8'], launchOptions: CHROMIUM },
     },
   ],
   webServer: {

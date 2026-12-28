@@ -60,6 +60,7 @@ intervals.
 - **Loading:** `loading` keeps the bar at its final height while the options load, so the panels
   below never move: a select filter is a disabled select (only "All"), a multiselect shows its
   legend and Skeleton `chip` placeholders, a range shows disabled inputs. The group is `aria-busy`.
+  When `data` already has the options (the prerendered page), they show, disabled.
 - **Range editing:** typing changes only the input; the range commits on blur or Enter, so a
   half-typed date never filters the dashboard. Bounds are put in order and floored to the source's
   period (a From of Wed 14 Jan with weekly bins becomes Sun 11 Jan), and the inputs show the result.

@@ -29,7 +29,7 @@ export type { DashboardTemplateProps };
  *
  * @import import { DashboardView } from '../../dashboard/DashboardView';
  */
-export function DashboardView({ spec, actions }: DashboardTemplateProps) {
+export function DashboardView({ spec, actions, snapshot }: DashboardTemplateProps) {
   const datasets = useDatasets(spec.datasets);
   // While the data is on its way (its requests go out first), not after it.
   useEffect(() => preloadEngines(spec), [spec]);
@@ -93,7 +93,7 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
           <FilterBar
             filters={spec.filters}
             intervals={intervals}
-            data={{}}
+            data={snapshot ?? {}}
             state={filterState}
             onChange={changeFilters}
             loading
@@ -111,7 +111,15 @@ export function DashboardView({ spec, actions }: DashboardTemplateProps) {
                     span={span}
                     busy
                   >
-                    <Skeleton variant={SKELETON[panel.renderer] ?? 'chart'} count={5} />
+                    {snapshot && panel.renderer === 'kpi' ? (
+                      <PanelRenderer
+                        panel={panel}
+                        dataset={spec.datasets[panel.dataset]}
+                        rows={snapshot[panel.dataset] ?? []}
+                      />
+                    ) : (
+                      <Skeleton variant={SKELETON[panel.renderer] ?? 'chart'} count={5} />
+                    )}
                   </PanelFrame>
                 );
               })}

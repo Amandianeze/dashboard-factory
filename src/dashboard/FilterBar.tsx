@@ -36,23 +36,6 @@ export function FilterBar({
   return (
     <div className="filter-bar" role="group" aria-label="Filters" aria-busy={loading || undefined}>
       {filters.map((f) => {
-        if (loading)
-          // Same height as the loaded control, so nothing below moves when the options arrive.
-          return f.type === 'select' ? (
-            <Select
-              key={f.id}
-              label={f.label}
-              options={[]}
-              value={null}
-              onChange={() => {}}
-              disabled
-            />
-          ) : (
-            <fieldset key={f.id} className="filter">
-              <legend>{f.label}</legend>
-              <Skeleton variant="chip" />
-            </fieldset>
-          );
         const options = distinctValues(data[f.dataset] ?? [], f.field);
         const selected = selectedValues(state, f.id);
         if (f.type === 'select')
@@ -63,11 +46,14 @@ export function FilterBar({
               options={options}
               value={selected[0] ?? null}
               onChange={(v) => set(f.id, v === null ? [] : [v])}
+              disabled={loading}
             />
           );
         return (
           <fieldset key={f.id} className="filter">
             <legend>{f.label}</legend>
+            {/* As tall as the chips, so nothing below moves when the options arrive. */}
+            {loading && !options.length && <Skeleton variant="chip" />}
             {options.map((o) => {
               const on = selected.includes(o);
               return (
@@ -75,6 +61,7 @@ export function FilterBar({
                   key={o}
                   label={o}
                   pressed={on}
+                  disabled={loading}
                   onPressedChange={(p) =>
                     set(f.id, p ? [...selected, o] : selected.filter((s) => s !== o))
                   }

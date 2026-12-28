@@ -68,8 +68,77 @@ function dashboardSpecs(): Plugin {
   };
 }
 
+/** All prerendered pages together, in bytes before compression; see prerender(). */
+const PAGES_BUDGET = 200_000;
+
+/** A browser script as one inline tag, for the parts of the page that can't wait for the app. */
+async function inlineScript(file: string) {
+  const { output } = (await build({
+    root,
+    configFile: false,
+    logLevel: 'warn',
+    build: {
+      write: false,
+      rolldownOptions: { input: join(root, file), output: { format: 'iife' } },
+    },
+  })) as Rolldown.RolldownOutput;
+  return `<script>${output[0].code.trim()}</script>`;
+}
+
+/**
+ * index.html shows a dashboard's title, filters and KPI numbers before any JavaScript arrives: the
+ * build renders them with the app's components (src/prerender/pages.tsx) into one <template> per
+ * dashboard, and src/prerender/showPage.ts shows the one in the address, which only the browser
+ * knows. Styles are inlined for the same reason. A dashboard that can't be rendered, or no longer
+ * fits the budget, starts with the loading view instead: never a reason to fail the build.
+ */
+function prerender(): Plugin {
+  let base = '/';
+  let publicDir = '';
+  return {
+    name: 'prerender',
+    apply: 'build',
+    configResolved(config) {
+      ({ base, publicDir } = config);
+    },
+    transformIndexHtml: {
+      order: 'post',
+      async handler(html, { path, bundle }) {
+        // Storybook builds its own pages with this config.
+        if (path !== '/index.html' || !bundle) return;
+        const { module } = await loadModule<typeof import('./src/prerender/pages')>(
+          'src/prerender/pages.tsx',
+          { base, plugins: [dashboardSpecs()] },
+        );
+        let pages = '';
+        for (const spec of module.specs)
+          try {
+            const page = module.renderPage(spec, (file) =>
+              JSON.parse(readFileSync(join(publicDir, 'data', file), 'utf8')),
+            );
+            if (!page) continue;
+            if (pages.length + page.length <= PAGES_BUDGET) pages += page;
+            else this.warn(`${spec.id} is not prerendered: the pages are over PAGES_BUDGET`);
+          } catch (e) {
+            this.warn(`${spec.id} is not prerendered: ${String(e)}`);
+          }
+        const styles = Object.values(bundle).find((f) => f.fileName.endsWith('.css'));
+        const css = styles?.type === 'asset' ? String(styles.source) : undefined;
+        if (!css) throw new Error('prerender: the build has no stylesheet');
+        const [applyTheme, showPage] = await Promise.all(
+          ['applyTheme', 'showPage'].map((f) => inlineScript(`src/prerender/${f}.ts`)),
+        );
+        return html
+          .replace('<title>', (tag) => `${applyTheme}\n    ${tag}`)
+          .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${css}</style>`)
+          .replace('<div id="root"></div>', (div) => div + pages + module.startError + showPage);
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [dashboardSpecs(), react(), tailwindcss()],
+  plugins: [dashboardSpecs(), react(), tailwindcss(), prerender()],
   // Pre-bundle the lazily imported chart engines so Vite doesn't re-optimise (and reload) in the
   // middle of a Storybook or browser test run when a story first imports one.
   optimizeDeps: {
