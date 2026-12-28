@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { retry } from '../lib/loading';
 import type { DatasetSpec } from '../spec/types';
 import { currentPictures, noteData, type ChartPictures } from './chartPictures';
 import { fetchOrTake } from './earlyRequests';
@@ -6,11 +7,16 @@ import type { Row } from './transforms';
 
 export async function loadDataset(ds: DatasetSpec, signal?: AbortSignal): Promise<Row[]> {
   const url = ds.source === 'fixture' ? `${import.meta.env.BASE_URL}data/${ds.path}` : ds.endpoint;
-  const res = await fetchOrTake(url, signal);
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const text = await res.text();
-  noteData(url, text);
-  const body: unknown = JSON.parse(text);
+  // Ask again after a dropped connection or a server error; a 4xx would only answer the same.
+  const { status, body } = await retry(async () => {
+    const res = await fetchOrTake(url, signal);
+    if (res.status >= 500) throw new Error(`${url}: HTTP ${res.status}`);
+    if (!res.ok) return { status: res.status, body: undefined };
+    const text = await res.text();
+    noteData(url, text);
+    return { status: res.status, body: JSON.parse(text) as unknown };
+  }, signal);
+  if (body === undefined) throw new Error(`${url}: HTTP ${status}`);
   if (!Array.isArray(body)) throw new Error(`${url}: expected an array of rows`);
   return body as Row[];
 }
