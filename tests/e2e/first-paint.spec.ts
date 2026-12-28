@@ -260,7 +260,8 @@ test('data that hung is asked for again when the visitor leaves and comes back',
   });
   await page.goto(URL, { waitUntil: 'commit' });
   await expect(picker(page)).toBeEnabled(); // the app has started without the data
-  await page.evaluate(() => void (window.location.hash = '#/'));
+  // Not to the list of dashboards: that one asks for the data too, to have it ready.
+  await page.evaluate(() => void (window.location.hash = '#/foundations'));
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Revenue overview');
   await page.evaluate(() => void (window.location.hash = '#/d/revenue-overview'));
   await expectLive(page);

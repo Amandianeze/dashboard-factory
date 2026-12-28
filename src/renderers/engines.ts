@@ -38,15 +38,24 @@ export const engines = {
   ),
 };
 
-const USES: Partial<Record<PanelSpec['renderer'], (keyof typeof engines)[]>> = {
+export type EngineName = keyof typeof engines;
+
+const USES: Partial<Record<PanelSpec['renderer'], EngineName[]>> = {
   'vega-lite': ['vega'],
   flint: ['vega', 'flint'],
   plotly: ['plotly'],
 };
 
-/** Start the engines a dashboard uses, and no others: first the one its first chart needs. */
+/** The engines a dashboard uses, each once: first the one its first chart needs. */
+export const enginesOf = (spec: DashboardSpec): EngineName[] => [
+  ...new Set(
+    spec.layout.rows.flatMap(({ cells }) =>
+      cells.flatMap(({ panel }) => USES[spec.panels[panel]!.renderer] ?? []),
+    ),
+  ),
+];
+
+/** Start the engines a dashboard uses, and no others. */
 export function preloadEngines(spec: DashboardSpec) {
-  for (const { cells } of spec.layout.rows)
-    for (const { panel } of cells)
-      for (const engine of USES[spec.panels[panel]!.renderer] ?? []) void engines[engine]();
+  for (const engine of enginesOf(spec)) void engines[engine]();
 }

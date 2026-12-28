@@ -16,8 +16,9 @@ if (!process.env.SCREENSHOTS) {
 }
 
 // The first screen depends on what a browser does by itself (inline script, history, error events),
-// so its tests also run in the other engines and on emulated phones. Everything else: Chromium only.
-const FIRST_SCREEN = ['first-paint.spec.ts', 'chart-pictures.spec.ts'];
+// and loading ahead on what it keeps of a download, so those tests also run in the other engines and
+// on emulated phones. Everything else: Chromium only.
+const EVERY_BROWSER = ['first-paint.spec.ts', 'chart-pictures.spec.ts', 'load-ahead.spec.ts'];
 
 // Optional: point at a preinstalled Chromium (sandboxed CI, offline machines).
 const CHROMIUM = process.env.PW_CHROMIUM_PATH
@@ -56,14 +57,14 @@ export default defineConfig({
     },
     {
       name: 'firefox',
-      testMatch: FIRST_SCREEN,
+      testMatch: EVERY_BROWSER,
       use: { ...devices['Desktop Firefox'], launchOptions: FIREFOX },
     },
-    { name: 'webkit', testMatch: FIRST_SCREEN, use: devices['Desktop Safari'] },
-    { name: 'iphone', testMatch: FIRST_SCREEN, use: devices['iPhone 17'] },
+    { name: 'webkit', testMatch: EVERY_BROWSER, use: devices['Desktop Safari'] },
+    { name: 'iphone', testMatch: EVERY_BROWSER, use: devices['iPhone 17'] },
     {
       name: 'pixel',
-      testMatch: FIRST_SCREEN,
+      testMatch: EVERY_BROWSER,
       use: { ...devices['Pixel 8'], launchOptions: CHROMIUM },
     },
   ],

@@ -31,9 +31,13 @@ export function requestEarly(urls: string[]) {
 }
 
 /** `fetch()`, but the first call for a URL takes the request that is already on the way. */
-export function fetchOrTake(url: string, signal?: AbortSignal): Promise<Response> {
+export function fetchOrTake(
+  url: string,
+  signal?: AbortSignal,
+  cache?: RequestCache,
+): Promise<Response> {
   const early = globalThis.earlyRequests?.[url];
-  if (!early) return fetch(url, { signal });
+  if (!early) return fetch(url, { signal, cache });
   delete globalThis.earlyRequests![url];
   if (signal?.aborted) early.stop();
   signal?.addEventListener('abort', early.stop, { once: true });

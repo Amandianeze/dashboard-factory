@@ -6,9 +6,12 @@ import { DashboardView } from './dashboard/DashboardView';
 import { dashboards } from './dashboard/registry';
 import { currentId } from './dashboard/route';
 import { FoundationsPage } from './foundations/FoundationsPage';
+import { loadAhead } from './renderers/loadAhead';
 import { ThemePicker } from './theme/ThemePicker';
 
 const currentPage = () => (window.location.hash === '#/foundations' ? 'foundations' : undefined);
+
+const specs = dashboards.flatMap(({ result }) => (result.ok ? [result.spec] : []));
 
 export function App() {
   const [id, setId] = useState(currentId);
@@ -25,6 +28,10 @@ export function App() {
   const entry = id
     ? dashboards.find((d) => (d.result.ok ? d.result.spec.id === id : d.file.startsWith(id)))
     : undefined;
+
+  const onList = page !== 'foundations' && !entry?.result.ok;
+  // Its cleanup runs before the effects of the dashboard that replaces the list.
+  useEffect(() => (onList ? loadAhead(specs) : undefined), [onList]);
 
   if (page === 'foundations') return <FoundationsPage />;
   if (entry?.result.ok)
