@@ -1,10 +1,11 @@
 /**
- * Renders each dashboard's first screen at build time (vite.config.ts), with the app's own
- * components: the title, the filters (disabled), the KPI numbers and, in files of their own, pictures
- * of the charts.
+ * Renders the list and each dashboard's first screen at build time (vite.config.ts), with the app's
+ * own components: the title, the filters (disabled), the KPI numbers and, in files of their own,
+ * pictures of the charts.
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { EmptyState } from '../components/ui/empty-state';
+import { DashboardList } from '../dashboard/DashboardList';
 import { DashboardView } from '../dashboard/DashboardView';
 import { dashboards } from '../dashboard/registry';
 import { fingerprint, type ChartPictures } from '../data/chartPictures';
@@ -46,6 +47,11 @@ export async function renderPage(
   }
   return `<template ${attributes}>${html}</template>`;
 }
+
+export const renderList = () =>
+  `<template id="dashboard-list">${renderToStaticMarkup(
+    <DashboardList actions={<ThemePicker disabled />} />,
+  )}</template>`;
 
 export const specs = dashboards.flatMap((d) => (d.result.ok ? [d.result.spec] : []));
 
