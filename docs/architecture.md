@@ -100,6 +100,12 @@ flowchart LR
   Fixture rows stay in memory until the page reloads, so going back to a dashboard draws at once;
   `api` rows are always asked for again. Each visit gets its own copy of the rows, because Vega
   writes on the ones it draws.
+- **Loading ahead:** while the visitor reads the index page, `src/renderers/loadAhead.ts` loads the
+  fixture rows of the listed dashboards, then their chart engines, one at a time and only when the
+  browser is idle. Opening a dashboard stops it. Engines only go into the browser's cache and do not
+  run, so the page never blocks and Safari has no failed `import()` to remember. The `engineFiles()`
+  plugin in `vite.config.ts` names their files in `index.html`; the dev server loads only rows ahead.
+  Nothing is loaded with data saver on or on a 2G connection, and `api` rows never are.
 - `src/dashboard/DashboardView.tsx` owns one `FilterState` (`Record<string, string[] | IntervalValue>`)
   shared across `filters` and `interactions`. `applyFilters()` (`src/data/transforms.ts`) filters
   rows per panel before rendering, so any panel on the same dataset can be filtered regardless of

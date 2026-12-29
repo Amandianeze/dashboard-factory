@@ -154,8 +154,65 @@ function prerender(): Plugin {
   };
 }
 
+/** The modules that src/renderers/engines.ts imports for each engine. */
+const ENGINES = {
+  vega: /\/(vega-embed\/.*|vegaChartData\.ts)$/,
+  flint: /\/flintSpec\.ts$/,
+  plotly: /\/plotly\.js-basic-dist-min\/.*$/,
+};
+
+/**
+ * Names each engine's files in index.html, with what they import and the app has not loaded yet, for
+ * src/renderers/loadAhead.ts: only the build knows them, and the app can only `import()` an engine.
+ */
+function engineFiles(): Plugin {
+  let base = '/';
+  return {
+    name: 'engine-files',
+    apply: 'build',
+    configResolved(config) {
+      base = config.base;
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, { path, bundle, chunk: app }) {
+        // Storybook builds its own pages with this config.
+        if (path !== '/index.html' || !bundle || !app) return;
+        const chunk = (file: string) => {
+          const output = bundle[file];
+          return output?.type === 'chunk' ? output : undefined;
+        };
+        const withImports = (files: string[], found = new Set<string>()) => {
+          for (const file of files) {
+            if (found.has(file)) continue;
+            found.add(file);
+            withImports(chunk(file)?.imports ?? [], found);
+          }
+          return found;
+        };
+        const loaded = withImports([app.fileName]);
+        const files = Object.entries(ENGINES).map(([engine, module]) => {
+          const entries = app.dynamicImports.filter((file) =>
+            module.test(chunk(file)?.facadeModuleId ?? ''),
+          );
+          const missing = [...withImports(entries)].filter((file) => !loaded.has(file));
+          return [engine, missing.map((file) => base + file)];
+        });
+        return [
+          {
+            tag: 'script',
+            attrs: { type: 'application/json', id: 'engine-files' },
+            children: JSON.stringify(Object.fromEntries(files)),
+            injectTo: 'body',
+          },
+        ];
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [dashboardSpecs(), react(), tailwindcss(), prerender()],
+  plugins: [dashboardSpecs(), react(), tailwindcss(), prerender(), engineFiles()],
   // Pre-bundle the lazily imported chart engines so Vite doesn't re-optimise (and reload) in the
   // middle of a Storybook or browser test run when a story first imports one.
   optimizeDeps: {

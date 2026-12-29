@@ -5,11 +5,15 @@ import { currentPictures, noteData, type ChartPictures } from './chartPictures';
 import { fetchOrTake } from './earlyRequests';
 import type { Row } from './transforms';
 
-export async function loadDataset(ds: DatasetSpec, signal?: AbortSignal): Promise<Row[]> {
+export async function loadDataset(
+  ds: DatasetSpec,
+  signal?: AbortSignal,
+  cache?: RequestCache,
+): Promise<Row[]> {
   const url = ds.source === 'fixture' ? `${import.meta.env.BASE_URL}data/${ds.path}` : ds.endpoint;
   // Ask again after a dropped connection or a server error; a 4xx would only answer the same.
   const { status, body } = await retry(async () => {
-    const res = await fetchOrTake(url, signal);
+    const res = await fetchOrTake(url, signal, cache);
     if (res.status >= 500) throw new Error(`${url}: HTTP ${res.status}`);
     if (!res.ok) return { status: res.status, body: undefined };
     const text = await res.text();
@@ -39,8 +43,12 @@ const fixtures = new Map<string, Fixture>();
 const copy = (rows: Row[]): Row[] => rows.map((r) => ({ ...r }));
 
 /** A dataset's rows. Loads of one fixture share a request, dropped when nobody waits for it. */
-export async function loadRows(ds: DatasetSpec, signal: AbortSignal): Promise<Row[]> {
-  if (ds.source !== 'fixture') return loadDataset(ds, signal);
+export async function loadRows(
+  ds: DatasetSpec,
+  signal: AbortSignal,
+  cache?: RequestCache,
+): Promise<Row[]> {
+  if (ds.source !== 'fixture') return loadDataset(ds, signal, cache);
   const { path } = ds;
   let fixture = fixtures.get(path);
   if (!fixture) {
@@ -49,7 +57,7 @@ export async function loadRows(ds: DatasetSpec, signal: AbortSignal): Promise<Ro
       if (fixtures.get(path) === started) fixtures.delete(path);
     };
     const started: Fixture = {
-      load: loadDataset(ds, ctrl.signal),
+      load: loadDataset(ds, ctrl.signal, cache),
       waiting: 0,
       leave() {
         if (--started.waiting || started.rows) return;
