@@ -49,7 +49,8 @@ at the top. **Don't use it** for panel titles (panel-frame) or section headings.
 ## Props and variants
 
 `TitleBandProps { title, description?, actions? }`. Used by `DashboardView` and the index page
-(`.dashboard-header`). `actions` holds page-level controls (the app's theme picker).
+(`.dashboard-header`). `actions` holds page-level controls (the app's theme picker, disabled until
+the app has started).
 
 ## States
 

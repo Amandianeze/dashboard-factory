@@ -68,7 +68,8 @@ errors. **Use it** in link grids. **Don't use it** as a panel (panel-frame).
 ## States
 
 Default; hover and focus-visible (none today: only the browser default link focus); error (lists
-validation errors in `panel.status.error`).
+validation errors in `panel.status.error`). The build draws the cards too, so the link works before
+the app has started (`src/prerender/`).
 
 ## Token map
 

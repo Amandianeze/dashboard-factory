@@ -72,13 +72,15 @@ flowchart LR
 - `src/dashboard/registry.ts` eagerly imports the validated result of every
   `dashboards/*.dashboard.yaml` via Vite's `import.meta.glob`. Invalid specs don't fail
   the build; they stay visible on the index page (`NavCard`) with their validation errors.
-- `src/App.tsx` handles hash routing: `#/` (dashboard index), `#/d/<id>` (`DashboardView`), and
+- `src/App.tsx` handles hash routing: `#/` (`DashboardList`), `#/d/<id>` (`DashboardView`), and
   `#/foundations` (`FoundationsPage`, displaying all themes, type scale, and density spacing).
-- **First screen without JavaScript:** the `prerender()` plugin in `vite.config.ts` renders each
-  dashboard's title, filters and KPI numbers with the app's components (`src/prerender/pages.tsx`)
-  into one `<template>` per dashboard in `index.html`. An inline script
+- **First screen without JavaScript:** the `prerender()` plugin in `vite.config.ts` renders the
+  dashboard index, and each dashboard's title, filters and KPI numbers, with the app's components
+  (`src/prerender/pages.tsx`) into one `<template>` per page in `index.html`. An inline script
   (`src/prerender/showPage.ts`) shows the one named in the hash and requests its data, which the
-  app takes over (`src/data/earlyRequests.ts`). Controls stay disabled until
+  app takes over (`src/data/earlyRequests.ts`). The cards on the index are plain links, so they work
+  before the app, and a link that has the focus keeps it when the app takes over. `#/foundations` and
+  an unknown dashboard id stay empty until the app starts. Controls stay disabled until
   `src/main.tsx` has the live data and replaces the page in one step (no hydration). If the app's
   script fails, the page becomes an error. If the data takes half as long again as the page took to
   start (at least a second), the built numbers go and the app shows its loading view. Only builds do

@@ -86,13 +86,13 @@ async function inlineScript(file: string) {
 }
 
 /**
- * index.html shows a dashboard's title, filters and KPI numbers before any JavaScript arrives: the
- * build renders them with the app's components (src/prerender/pages.tsx) into one <template> per
- * dashboard, and src/prerender/showPage.ts shows the one in the address, which only the browser
- * knows. It also fetches the build's pictures of the charts, a file per dashboard and theme
- * (src/prerender/drawPictures.tsx). Styles are inlined for the same reason. A dashboard that can't be
- * rendered, or no longer fits the budget, starts with the loading view instead: never a reason to
- * fail the build.
+ * index.html shows the list of dashboards, or a dashboard's title, filters and KPI numbers, before
+ * any JavaScript arrives: the build renders them with the app's components (src/prerender/pages.tsx)
+ * into a <template> for the list and one per dashboard, and src/prerender/showPage.ts shows the one in
+ * the address, which only the browser knows. It also fetches the build's pictures of the charts, a
+ * file per dashboard and theme (src/prerender/drawPictures.tsx). Styles are inlined for the same
+ * reason. A page that can't be rendered, or no longer fits the budget, starts without this instead:
+ * never a reason to fail the build.
  */
 function prerender(): Plugin {
   let base = '/';
@@ -119,20 +119,26 @@ function prerender(): Plugin {
           { base, plugins: [dashboardSpecs()] },
         );
         let pages = '';
-        for (const spec of module.specs)
+        const add = async (name: string, render: () => string | Promise<string | undefined>) => {
           try {
-            const page = await module.renderPage(
+            const page = await render();
+            if (!page) return;
+            if (pages.length + page.length <= PAGES_BUDGET) pages += page;
+            else this.warn(`${name} is not prerendered: the pages are over PAGES_BUDGET`);
+          } catch (e) {
+            this.warn(`${name} is not prerendered: ${String(e)}`);
+          }
+        };
+        await add('the list', module.renderList);
+        for (const spec of module.specs)
+          await add(spec.id, () =>
+            module.renderPage(
               spec,
               (file) => readFileSync(join(publicDir, 'data', file), 'utf8'),
               emit,
               (message) => this.warn(message),
-            );
-            if (!page) continue;
-            if (pages.length + page.length <= PAGES_BUDGET) pages += page;
-            else this.warn(`${spec.id} is not prerendered: the pages are over PAGES_BUDGET`);
-          } catch (e) {
-            this.warn(`${spec.id} is not prerendered: ${String(e)}`);
-          }
+            ),
+          );
         const styles = Object.values(bundle).find((f) => f.fileName.endsWith('.css'));
         const css = styles?.type === 'asset' ? String(styles.source) : undefined;
         if (!css) throw new Error('prerender: the build has no stylesheet');

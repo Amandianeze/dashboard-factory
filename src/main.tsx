@@ -1,4 +1,5 @@
 import { StrictMode } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './theme/generated/tokens.css';
@@ -39,6 +40,14 @@ async function liveData() {
 
 function start() {
   root.removeAttribute('data-prerendered');
+  // The links of a prerendered list work, so one can have the focus: give it to the app's own.
+  const focused = root.querySelector('a:focus')?.getAttribute('href');
+  if (!focused) return render();
+  flushSync(render);
+  root.querySelector<HTMLElement>(`a[href="${focused}"]`)?.focus({ preventScroll: true });
+}
+
+function render() {
   createRoot(root).render(
     <StrictMode>
       <ThemeProvider>

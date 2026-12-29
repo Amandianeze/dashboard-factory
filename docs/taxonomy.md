@@ -50,7 +50,7 @@ Design in report and model development_). The source is the front matter of `doc
 | -------------------------- | -------------------------------------------- | --------------------------------------------------- |
 | Revenue overview           | `dashboards/revenue-overview.dashboard.yaml` | dashboard-template; 3 × kpi-card, 4 × chart-panel   |
 | S&P 500 today              | `dashboards/sp500-today.dashboard.yaml`      | dashboard-template; 6 × kpi-card, 1 × chart-panel   |
-| Dashboard index            | `src/App.tsx`                                | title-band, nav-card                                |
+| Dashboard index            | `src/dashboard/DashboardList.tsx`            | title-band, nav-card                                |
 | Foundations (token review) | `src/foundations/FoundationsPage.tsx`        | not a product page; moves into Storybook in Phase 5 |
 
 There are no BI report templates yet. The first is a multi-page app (home, help, domain reports)
