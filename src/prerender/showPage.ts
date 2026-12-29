@@ -1,8 +1,9 @@
 /**
  * Inlined after #root by vite.config.ts. Until the app starts, #root (marked `data-prerendered`)
- * shows the dashboard the build rendered for this address, while its data is already on the way.
+ * shows what the build rendered for this address: a dashboard, while its data is already on the way,
+ * or the list. Foundations and an unknown dashboard stay empty.
  */
-import { currentId } from '../dashboard/route';
+import { currentId, isFoundations } from '../dashboard/route';
 import type { ChartPictures } from '../data/chartPictures';
 import { requestEarly } from '../data/earlyRequests';
 import { initial, THEME_LABELS } from '../theme/choice';
@@ -13,9 +14,10 @@ const template = (id: string) => document.getElementById(id) as HTMLTemplateElem
 
 function show() {
   if (!waiting()) return;
-  const page = template(`page-${currentId()}`);
+  const id = currentId();
+  const page = isFoundations() ? null : template(id ? `page-${id}` : 'dashboard-list');
   root.replaceChildren(...(page ? [page.content.cloneNode(true)] : []));
-  requestEarly(page?.dataset.preload!.split(' ') ?? []);
+  requestEarly(page?.dataset.preload?.split(' ') ?? []);
   globalThis.chartPictures = undefined;
   if (!page) return;
   const { theme, explicit } = initial();

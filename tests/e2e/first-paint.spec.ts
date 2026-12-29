@@ -7,6 +7,7 @@
  * size and touch of a phone, not its processor or its browser app.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
+import { listSpecFiles } from '../../scripts/lib/specs';
 import { test } from './every-browser';
 
 const APP = '**/assets/index-*.js';
@@ -16,6 +17,8 @@ const BUILT_REVENUE = '$3,496,113';
 
 const revenue = (page: Page) => page.getByTestId('panel-revenue_total').locator('.kpi-value');
 const picker = (page: Page) => page.getByRole('combobox', { name: 'Theme' });
+const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+const card = (page: Page, id: string) => page.locator(`.nav-card a[href="#/d/${id}"]`);
 
 /** A finger on a phone, a mouse elsewhere. `force`: don't wait until the control is ready. */
 const press = (control: Locator, force = false) =>
@@ -156,12 +159,13 @@ for (const [how, breakApp] of [
       ),
   ],
 ] as const)
-  test(`says so when the app's script ${how}`, async ({ page }) => {
-    await breakApp(page);
-    await page.goto(URL);
-    await expect(page.getByRole('alert')).toContainText("The page didn't start");
-    await expect(page.locator('.kpi-value')).toHaveCount(0);
-  });
+  for (const url of [URL, '/'])
+    test(`says so when the app's script ${how}: ${url}`, async ({ page }) => {
+      await breakApp(page);
+      await page.goto(url);
+      await expect(page.getByRole('alert')).toContainText("The page didn't start");
+      await expect(page.locator('.kpi-value, .nav-card')).toHaveCount(0);
+    });
 
 test('a failed data request ends in an error, not in the built numbers', async ({ page }) => {
   await page.route(DATA, (route) => route.abort('connectionfailed'));
@@ -170,17 +174,70 @@ test('a failed data request ends in an error, not in the built numbers', async (
   await expect(page.locator('.kpi-value')).toHaveCount(0);
 });
 
-test('only a known dashboard is shown early, and the address is followed before the app', async ({
+test('the list is there before the app, and a card opens its dashboard', async ({ page }) => {
+  const errors = consoleErrors(page);
+  const release = await holdApp(page);
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(heading(page)).toHaveText('Dashboards');
+  await expect(page.locator('.nav-card')).toHaveCount(listSpecFiles().length);
+  await expect(picker(page)).toBeDisabled();
+  await press(card(page, 'revenue-overview'));
+  await expect(revenue(page)).toHaveText(BUILT_REVENUE);
+  await expect(page.locator('.nav-card')).toHaveCount(0);
+
+  release();
+  await expectLive(page);
+  await page.goBack();
+  await expect(card(page, 'revenue-overview')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('nothing moves when the app takes over the list, and focus and scroll stay', async ({
+  page,
+}) => {
+  const errors = consoleErrors(page);
+  await page.setViewportSize({ width: 390, height: 300 }); // short enough to scroll
+  const release = await holdApp(page);
+  await page.goto('/', { waitUntil: 'commit' });
+  const last = card(page, 'sp500-today');
+  await last.focus();
+  await page.evaluate(() => window.scrollTo(0, 120));
+  // Where everything is, on the screen: also tells whether the page scrolled.
+  const boxes = () =>
+    page.locator('#root *').evaluateAll((all) =>
+      all.map((e) => {
+        const { x, y, width, height } = e.getBoundingClientRect();
+        return [e.tagName, x, y, width, height].join(' ');
+      }),
+    );
+  const before = await boxes();
+  expect(await page.evaluate(() => window.scrollY)).toBe(120);
+
+  release();
+  await expect(picker(page)).toBeEnabled();
+  expect(await boxes()).toEqual(before);
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(heading(page)).toHaveText('S&P 500 today');
+  expect(errors).toEqual([]);
+});
+
+test('only a page the build knows is shown early, and the address is followed before the app', async ({
   page,
 }) => {
   const errors = consoleErrors(page);
   const release = await holdApp(page);
-  await page.goto('/', { waitUntil: 'commit' });
+  await page.goto('/#/d/nope', { waitUntil: 'commit' });
   await expect(page.locator('#root[data-prerendered]')).toBeAttached();
   await expect(page.locator('#root > *')).toHaveCount(0);
   const go = (hash: string) => page.evaluate((h) => void (window.location.hash = h), hash);
   await go('#/d/revenue-overview');
   await expect(revenue(page)).toHaveText(BUILT_REVENUE);
+  await go('#/foundations');
+  await expect(page.locator('#root > *')).toHaveCount(0);
+  await go('#/');
+  await expect(heading(page)).toHaveText('Dashboards');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await go('#/d/nope');
   await expect(page.locator('#root > *')).toHaveCount(0);
 
@@ -195,11 +252,11 @@ test('Back and Forward move between dashboards, before the app and after it', as
   const errors = consoleErrors(page);
   const release = await holdApp(page);
   await page.goto('/', { waitUntil: 'commit' });
-  await expect(page.locator('#root[data-prerendered]')).toBeAttached();
+  await expect(heading(page)).toHaveText('Dashboards');
   await page.evaluate(() => void (window.location.hash = '#/d/revenue-overview'));
   await expect(revenue(page)).toHaveText(BUILT_REVENUE);
   await page.evaluate(() => window.history.back());
-  await expect(page.locator('#root > *')).toHaveCount(0);
+  await expect(heading(page)).toHaveText('Dashboards');
   await page.evaluate(() => window.history.forward());
   await expect(revenue(page)).toHaveText(BUILT_REVENUE);
 
