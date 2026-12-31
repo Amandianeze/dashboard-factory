@@ -77,13 +77,15 @@ export const ShowsAllRowsInSteps = meta.story({
     const last = args.rows.at(-1)!.order;
     const table = canvas.getByRole<HTMLTableElement>('table');
     const cells = () => [...table.tBodies[0]!.rows].map((r) => r.cells[0]!.textContent);
+    // Drawing takes about 0.2 s, but 2 s and more on a busy machine; waitFor gives up after 1 s.
+    const allDrawn = () => waitFor(() => expect(cells()).toHaveLength(600), { timeout: 10_000 });
     const drawn: number[] = [];
     const observer = new MutationObserver(() => drawn.push(cells().length));
     observer.observe(table, { childList: true, subtree: true });
 
     // A native click: userEvent runs in act(), which draws every step before anything can look.
     canvas.getByRole('button', { name: 'Show all 600 rows' }).click();
-    await waitFor(() => expect(cells()).toHaveLength(600));
+    await allDrawn();
     await expect(drawn[0]).toBeLessThan(600);
     await expect(cells().at(-1)).toBe(last);
 
@@ -94,7 +96,7 @@ export const ShowsAllRowsInSteps = meta.story({
     await userEvent.click(canvas.getByRole('button', { name: 'Order' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Order' }));
     await expect(cells()[0]).toBe(last);
-    await waitFor(() => expect(cells()).toHaveLength(600));
+    await allDrawn();
     await expect(cells().at(-1)).toBe(first);
     await expect(region.scrollTop).toBe(scrolledTo);
 
