@@ -276,11 +276,16 @@ for (const [when, hold] of [
   ['waiting for the app', APP],
 ] as const)
   test(`Back returns to a working page that was left while ${when}`, async ({ page }) => {
-    if (hold) await page.route(hold, () => {});
+    let left = false;
+    if (hold)
+      await page.route(hold, async (route) => {
+        if (left) await route.continue(); // never answered on the page that is left
+      });
     await page.goto(URL, { waitUntil: 'commit' });
     await (hold ? expect(revenue(page)).toHaveText(BUILT_REVENUE) : expectLive(page));
-    await page.goto('/?theme=light#/foundations', { waitUntil: 'commit' }); // another document
-    if (hold) await page.unroute(hold);
+    left = true;
+    // Another document. Loaded, not only committed: Chromium refuses goBack() while it swaps pages.
+    await page.goto('/?theme=light#/foundations');
     const errors = consoleErrors(page);
     await page.goBack();
     await expectLive(page);
