@@ -121,6 +121,14 @@ describe.each(THEMES)('Vega-Lite theme (%s)', (theme) => {
     expectOnlyTokenInks(painted);
   });
 
+  it('paints a bar with the neutral style in the neutral data colour', async () => {
+    const painted = await inks({ ...bar, mark: { type: 'bar', style: 'neutral' } }, theme);
+    const marks = painted.filter((p) => p.role === 'mark' && p.marktype === 'rect');
+    expect(marks).toHaveLength(2);
+    for (const m of marks) expect(m.fill).toBe(t.color('color.data.neutral').toLowerCase());
+    expectOnlyTokenInks(painted);
+  });
+
   it('paints facet header labels and titles in the label colour', async () => {
     const spec = { ...bar, encoding: { ...bar.encoding, column: { field: 'region' } } };
     const painted = await inks(spec, theme);

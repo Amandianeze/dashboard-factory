@@ -305,9 +305,10 @@ panels:
         - transform:
             - &two_months
               filter: datum.first_month < datum.last_month
+            - filter: '!datum.is_net'
           mark: bar
           encoding:
-            y:
+            y: &change_axis
               field: start
               type: quantitative
               title: Change in revenue per day
@@ -321,7 +322,15 @@ panels:
               title: null
               legend: null
               scale:
-                domain: [Atlas, Beacon, Cobalt, Drift, Net]
+                domain: [Atlas, Beacon, Cobalt, Drift]
+        # Net is a total, not a fifth product, so it takes the neutral colour.
+        - transform:
+            - *two_months
+            - filter: datum.is_net
+          mark: { type: bar, style: neutral }
+          encoding:
+            y: *change_axis
+            y2: { field: end }
         - transform:
             - *two_months
           mark: { type: text, dy: -8 }
