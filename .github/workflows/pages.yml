@@ -23,8 +23,8 @@ jobs:
     permissions:
       contents: read
 
+  # Alongside the tests, not after them: nothing is published until `deploy`, which needs both.
   build:
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -47,7 +47,7 @@ jobs:
           path: storybook-static
 
   deploy:
-    needs: build
+    needs: [test, build]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
