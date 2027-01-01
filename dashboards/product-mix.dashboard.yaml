@@ -1,0 +1,339 @@
+# yaml-language-server: $schema=./dashboard.schema.json
+version: 1
+id: product-mix
+title: Product mix
+description: >-
+  For the product team planning next quarter's range: which products are gaining or losing their
+  place in the mix. It answers how each product's revenue share changed by month, which products
+  moved in rank between the first and last month, and how much each added to or took from the change
+  in revenue per day. Brush weeks on the trend (or type them in Weeks) to limit the other panels to
+  those weeks. Month labels show the days counted. A month needs 14 selected days to count, so August
+  (one day) is left out. April (starts on the 5th) is left out when two or more of May to July
+  count, so the default compares May with July.
+
+datasets:
+  sales:
+    source: fixture
+    path: sales_daily.json
+    description: One row per day × region × product, 2026-04-05 to 2026-08-01.
+    fields:
+      date: temporal
+      product: nominal
+      revenue: quantitative
+
+interactions:
+  - id: weeks
+    label: Weeks
+    type: interval
+    source: trend
+    field: date
+    appliesTo: [share_by_month, rank_change, revenue_change]
+
+layout:
+  rows:
+    - height: 300
+      cells:
+        - { panel: trend, span: 12 }
+    - height: 360
+      cells:
+        - { panel: share_by_month, span: 7 }
+        - { panel: rank_change, span: 5 }
+    - height: 340
+      cells:
+        - { panel: revenue_change, span: 12 }
+
+panels:
+  trend:
+    title: Weekly revenue by product (drag to pick weeks)
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      mark:
+        type: line
+      encoding:
+        x:
+          field: date
+          timeUnit: utcyearweek
+          type: temporal
+          title: null
+          axis:
+            format: 'W%U'
+        y:
+          field: revenue
+          aggregate: sum
+          type: quantitative
+          title: Revenue
+          axis:
+            format: '$~s'
+        color:
+          field: product
+          type: nominal
+          title: null
+          scale:
+            domain: [Atlas, Beacon, Cobalt, Drift]
+        tooltip:
+          - field: date
+            timeUnit: utcyearweek
+            type: temporal
+            title: Week
+          - field: product
+            type: nominal
+            title: Product
+          - field: revenue
+            aggregate: sum
+            type: quantitative
+            title: Revenue
+            format: '$,.0f'
+
+  share_by_month:
+    title: Share of revenue by month
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      transform:
+        # Month window shared by the three month panels (see the dashboard description).
+        - &to_date
+          calculate: toDate(datum.date)
+          as: day
+        - &to_month
+          calculate: utcmonth(datum.day)
+          as: month_no
+        - &count_days
+          joinaggregate:
+            - { op: distinct, field: date, as: days }
+          groupby: [month_no]
+        - &most_days
+          joinaggregate:
+            - { op: max, field: days, as: most_days }
+        # When no month has 14 days, keep the one with the most, so the panels are not blank.
+        - &drop_short_months
+          filter: datum.days >= 14 || (datum.most_days < 14 && datum.days == datum.most_days)
+        - &full_month
+          calculate: 'datum.month_no > 3 ? datum.month_no : null'
+          as: full_month_no
+        - &full_range
+          joinaggregate:
+            - { op: min, field: full_month_no, as: first_full }
+            - { op: max, field: full_month_no, as: last_full }
+        - &drop_april
+          filter: datum.month_no > 3 || !(datum.last_full > datum.first_full)
+        - &by_month_product
+          aggregate:
+            - { op: sum, field: revenue, as: total }
+            - { op: min, field: day, as: first_day }
+          groupby: [month_no, days, product]
+        - &month_label
+          calculate: "utcFormat(datum.first_day, '%b') + ' (' + datum.days + ' days)'"
+          as: month
+        - joinaggregate:
+            - { op: sum, field: total, as: month_total }
+          groupby: [month_no]
+        - calculate: datum.total / datum.month_total
+          as: share
+      encoding:
+        x:
+          field: month
+          type: nominal
+          title: null
+          sort: { field: month_no, op: min }
+          scale: { type: point, padding: 0.3 }
+          axis: { labelAngle: 0 }
+        y:
+          field: share
+          type: quantitative
+          title: Share of revenue
+          scale: { zero: false, padding: 16 }
+          axis: { format: '.0%' }
+        tooltip:
+          - { field: month, type: nominal, title: Month }
+          - { field: product, type: nominal, title: Product }
+          - { field: share, type: quantitative, title: Share, format: '.1%' }
+          - { field: total, type: quantitative, title: Revenue, format: '$,.0f' }
+      layer:
+        - mark: { type: line, point: true }
+          encoding:
+            color:
+              field: product
+              type: nominal
+              title: null
+              scale:
+                domain: [Atlas, Beacon, Cobalt, Drift]
+        - mark: { type: text, dy: -9 }
+          encoding:
+            text: { field: share, type: quantitative, format: '.1%' }
+
+  rank_change:
+    title: Rank, first vs last month
+    description: Rank 1 is the highest revenue in the month.
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      transform:
+        - *to_date
+        - *to_month
+        - *count_days
+        - *most_days
+        - *drop_short_months
+        - *full_month
+        - *full_range
+        - *drop_april
+        - *by_month_product
+        - *month_label
+        - joinaggregate:
+            - { op: min, field: month_no, as: first_month }
+            - { op: max, field: month_no, as: last_month }
+        - filter: datum.month_no == datum.first_month || datum.month_no == datum.last_month
+        - window:
+            - { op: rank, as: rank }
+          sort:
+            - { field: total, order: descending }
+          groupby: [month_no]
+      encoding:
+        x:
+          field: month
+          type: nominal
+          title: null
+          sort: { field: month_no, op: min }
+          scale: { type: point, padding: 0.6 }
+          axis: { labelAngle: 0 }
+        y:
+          field: rank
+          type: ordinal
+          title: Rank
+          sort: ascending
+        color:
+          field: product
+          type: nominal
+          title: null
+          scale:
+            domain: [Atlas, Beacon, Cobalt, Drift]
+        tooltip:
+          - { field: month, type: nominal, title: Month }
+          - { field: product, type: nominal, title: Product }
+          - { field: rank, type: ordinal, title: Rank }
+          - { field: total, type: quantitative, title: Revenue, format: '$,.0f' }
+      layer:
+        - mark: { type: line, point: true }
+        - mark: { type: text, dy: -10 }
+          encoding:
+            text: { field: product, type: nominal }
+
+  revenue_change:
+    title: Change in revenue per day, by product
+    description: >-
+      Each bar starts where the previous one ends; the last bar is the net change in total revenue
+      per day, so months with different day counts compare fairly.
+    dataset: sales
+    kind: chart-panel
+    renderer: vega-lite
+    spec:
+      transform:
+        - *to_date
+        - *to_month
+        - *count_days
+        - *most_days
+        - *drop_short_months
+        - *full_month
+        - *full_range
+        - *drop_april
+        - *by_month_product
+        - *month_label
+        - calculate: datum.total / datum.days
+          as: daily
+        - joinaggregate:
+            - { op: min, field: month_no, as: first_month }
+            - { op: max, field: month_no, as: last_month }
+        - filter: datum.month_no == datum.first_month || datum.month_no == datum.last_month
+        - calculate: 'datum.month_no == datum.last_month ? datum.daily : -datum.daily'
+          as: signed
+        - calculate: "datum.month_no == datum.first_month ? datum.month : ''"
+          as: from_label
+        - calculate: "datum.month_no == datum.last_month ? datum.month : ''"
+          as: to_label
+        - aggregate:
+            - { op: sum, field: signed, as: change }
+            - { op: max, field: from_label, as: from_month }
+            - { op: max, field: to_label, as: to_month }
+          groupby: [product, first_month, last_month]
+        # Add the net-change row here, so bars and labels draw one dataset (the Table view needs it).
+        - joinaggregate:
+            - { op: sum, field: change, as: net }
+        - calculate: "['product', 'net']"
+          as: row_kind
+        - flatten: [row_kind]
+        - calculate: "datum.row_kind == 'net' ? 1 : 0"
+          as: is_net
+        - calculate: "datum.is_net ? 'Net' : datum.product"
+          as: item
+        - calculate: 'datum.is_net ? datum.net : datum.change'
+          as: amount
+        - aggregate:
+            - { op: max, field: amount, as: amount }
+            - { op: max, field: from_month, as: from_month }
+            - { op: max, field: to_month, as: to_month }
+          groupby: [item, is_net, first_month, last_month]
+        - calculate: 'datum.is_net ? 0 : datum.amount'
+          as: step
+        - window:
+            - { op: sum, field: step, as: running }
+            - { op: row_number, as: position }
+          sort:
+            - { field: is_net, order: ascending }
+            - { field: amount, order: descending }
+        - calculate: 'datum.is_net ? 0 : datum.running - datum.amount'
+          as: start
+        - calculate: 'datum.is_net ? datum.amount : datum.running'
+          as: end
+        - calculate: max(datum.start, datum.end)
+          as: top
+      encoding:
+        x:
+          field: item
+          type: nominal
+          title: null
+          sort: { field: position, op: min }
+          axis: { labelAngle: 0 }
+        tooltip:
+          - { field: item, type: nominal, title: Product }
+          - { field: amount, type: quantitative, title: Change, format: '+$,.0f' }
+          - { field: from_month, type: nominal, title: From }
+          - { field: to_month, type: nominal, title: To }
+      layer:
+        - transform:
+            - &two_months
+              filter: datum.first_month < datum.last_month
+          mark: bar
+          encoding:
+            y:
+              field: start
+              type: quantitative
+              title: Change in revenue per day
+              # With one month selected there is no scale domain; hide the "$NaN" tick.
+              axis:
+                { format: '$~s', labelExpr: "indexof(datum.label, 'NaN') < 0 ? datum.label : ''" }
+            y2: { field: end }
+            color:
+              field: item
+              type: nominal
+              title: null
+              legend: null
+              scale:
+                domain: [Atlas, Beacon, Cobalt, Drift, Net]
+        - transform:
+            - *two_months
+          mark: { type: text, dy: -8 }
+          encoding:
+            y: { field: top, type: quantitative }
+            text: { field: amount, type: quantitative, format: '+$,.0f' }
+        - transform:
+            - filter: datum.first_month == datum.last_month
+            - aggregate:
+                - { op: count, as: months }
+          mark: { type: text }
+          encoding:
+            x: { value: { expr: width / 2 } }
+            y: { value: { expr: height / 2 } }
+            text: { value: Pick at least 14 days in each of two months. }

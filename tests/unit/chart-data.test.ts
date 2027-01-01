@@ -41,8 +41,13 @@ function panelOf(dashboardId: string, panelId: string) {
   throw new Error(`no panel ${dashboardId}/${panelId}`);
 }
 
-async function drawnBy(dashboardId: string, panelId: string): Promise<ChartData | null> {
-  const { panel, dataset, rows } = panelOf(dashboardId, panelId);
+async function drawnBy(
+  dashboardId: string,
+  panelId: string,
+  selected: (row: Row) => boolean = () => true,
+): Promise<ChartData | null> {
+  const { panel, dataset, rows: allRows } = panelOf(dashboardId, panelId);
+  const rows = allRows.filter(selected);
   const p: PanelSpec = panel;
   const size = { width: 600, height: 300 };
   switch (p.renderer) {
@@ -129,6 +134,56 @@ describe('every dashboard chart', () => {
       high,
       low,
       close,
+    });
+  });
+
+  describe('product-mix, with weeks picked', () => {
+    const between = (from: string, to: string) => (row: Row) =>
+      String(row.date) >= from && String(row.date) <= to;
+    const months = async (panelId: string, from: string, to: string) => {
+      const data = (await drawnBy('product-mix', panelId, between(from, to)))!;
+      return [...new Set(data.rows.map((row) => row.month))];
+    };
+
+    it.each(['share_by_month', 'rank_change'])(
+      '%s leaves out a month with fewer than 14 selected days',
+      async (panelId) => {
+        // 1 day of May, 30 of June, 18 of July
+        expect(await months(panelId, '2026-05-31', '2026-07-18')).toEqual([
+          'Jun (30 days)',
+          'Jul (18 days)',
+        ]);
+        // 13 and 14 days of May
+        expect(await months(panelId, '2026-05-19', '2026-06-30')).toEqual(['Jun (30 days)']);
+        expect(await months(panelId, '2026-05-18', '2026-06-30')).toEqual([
+          'May (14 days)',
+          'Jun (30 days)',
+        ]);
+      },
+    );
+
+    it.each(['share_by_month', 'rank_change'])(
+      '%s shows the month with the most days when none has 14',
+      async (panelId) => {
+        expect(await months(panelId, '2026-06-07', '2026-06-13')).toEqual(['Jun (7 days)']);
+        expect(await months(panelId, '2026-05-24', '2026-06-06')).toEqual(['May (8 days)']);
+      },
+    );
+
+    it('revenue_change compares the months that count', async () => {
+      const selected = between('2026-05-31', '2026-07-18');
+      const data = (await drawnBy('product-mix', 'revenue_change', selected))!;
+      const perDay = (month: string, days: number) =>
+        aggregate(
+          (loadFixture('sales_daily.json') as Row[]).filter(
+            (row) => selected(row) && String(row.date).startsWith(month),
+          ),
+          'revenue',
+          'sum',
+        ) / days;
+      const net = data.rows.find((row) => row.item === 'Net')!;
+      expect(net.amount).toBeCloseTo(perDay('2026-07', 18) - perDay('2026-06', 30));
+      expect(net.amount).toBeLessThan(0);
     });
   });
 });
