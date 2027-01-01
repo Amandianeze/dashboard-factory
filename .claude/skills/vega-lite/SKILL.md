@@ -52,6 +52,7 @@ created with `as` in `transform` are exempt from the dataset field check.
 - Weeks start on Sunday. Make sure the data covers whole periods or the first/last
   bucket will look like a drop.
 - Never set colors inline unless encoding meaning (e.g. a red threshold); the theme provides the
-  categorical and sequential ranges.
+  categorical and sequential ranges. For a total or "Other" bar, give it its own layer with
+  `mark: { type: bar, style: neutral }` and no `color` encoding.
 - Quote d3-format strings: `format: '$,.0f'`.
 - Interactions (`params` with selections) work within a panel; cross-panel brushing is phase 2.

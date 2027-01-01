@@ -331,8 +331,8 @@ Data-viz palettes, and when to use each:
 - **Sign** (`data-positive`, `data-negative`): up/down, gain/loss, candles. Negative is a
   magenta-red rather than a pure red so it stays distinct from positive green under colour-vision
   deficiency (accepted at Gate 1). Always pair sign colour with a sign glyph (+/−, ▲/▼).
-- **data-neutral, data-highlight, data-gridline, data-axis, data-reference-line**: "Other" and
-  missing values; the one emphasised series; and chart structure, from faint to strong.
+- **data-neutral, data-highlight, data-gridline, data-axis, data-reference-line**: "Other",
+  missing values and totals; the one emphasised series; and chart structure, from faint to strong.
 
 Dark (`[data-theme='dark']`) and high-contrast (`[data-theme='hc']`) themes redefine every colour
 above under the same names; see `tokens/semantic/` and the Foundations page (`#/foundations`).
