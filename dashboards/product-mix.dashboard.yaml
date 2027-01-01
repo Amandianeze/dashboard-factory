@@ -7,9 +7,9 @@ description: >-
   place in the mix. It answers how each product's revenue share changed by month, which products
   moved in rank between the first and last month, and how much each added to or took from the change
   in revenue per day. Brush weeks on the trend (or type them in Weeks) to limit the other panels to
-  those weeks. Month labels show the days counted. August (one day of data) is left out; April
-  (starts on the 5th) is left out when the selection has two or more of May to July, so the default
-  compares May with July.
+  those weeks. Month labels show the days counted. A month needs 14 selected days to count, so August
+  (one day) is left out. April (starts on the 5th) is left out when two or more of May to July
+  count, so the default compares May with July.
 
 datasets:
   sales:
@@ -100,8 +100,16 @@ panels:
         - &to_month
           calculate: utcmonth(datum.day)
           as: month_no
-        - &drop_august
-          filter: datum.month_no != 7
+        - &count_days
+          joinaggregate:
+            - { op: distinct, field: date, as: days }
+          groupby: [month_no]
+        - &most_days
+          joinaggregate:
+            - { op: max, field: days, as: most_days }
+        # When no month has 14 days, keep the one with the most, so the panels are not blank.
+        - &drop_short_months
+          filter: datum.days >= 14 || (datum.most_days < 14 && datum.days == datum.most_days)
         - &full_month
           calculate: 'datum.month_no > 3 ? datum.month_no : null'
           as: full_month_no
@@ -111,10 +119,6 @@ panels:
             - { op: max, field: full_month_no, as: last_full }
         - &drop_april
           filter: datum.month_no > 3 || !(datum.last_full > datum.first_full)
-        - &count_days
-          joinaggregate:
-            - { op: distinct, field: date, as: days }
-          groupby: [month_no]
         - &by_month_product
           aggregate:
             - { op: sum, field: revenue, as: total }
@@ -170,11 +174,12 @@ panels:
       transform:
         - *to_date
         - *to_month
-        - *drop_august
+        - *count_days
+        - *most_days
+        - *drop_short_months
         - *full_month
         - *full_range
         - *drop_april
-        - *count_days
         - *by_month_product
         - *month_label
         - joinaggregate:
@@ -228,11 +233,12 @@ panels:
       transform:
         - *to_date
         - *to_month
-        - *drop_august
+        - *count_days
+        - *most_days
+        - *drop_short_months
         - *full_month
         - *full_range
         - *drop_april
-        - *count_days
         - *by_month_product
         - *month_label
         - calculate: datum.total / datum.days
@@ -330,4 +336,4 @@ panels:
           encoding:
             x: { value: { expr: width / 2 } }
             y: { value: { expr: height / 2 } }
-            text: { value: Select weeks from two different months to see a change. }
+            text: { value: Pick at least 14 days in each of two months. }
