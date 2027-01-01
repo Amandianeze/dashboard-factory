@@ -64,3 +64,17 @@ named in `"spec"` (the committed dashboards are graded in place, so they cannot 
 
 Each rule has a case that fires it and stays clean otherwise. Agents must not edit `evals/` to make
 a check pass (`AGENTS.md`, "Stop and ask before"): a golden case changes only when a rule changes.
+
+## Langfuse
+
+`pnpm run factory:langfuse` sends factory runs to Langfuse Cloud. A brief is an item in the
+`factory-briefs` dataset, runs of one commit and model form one experiment, and each check, the
+cost, the turns, the first-pass panel rate and this rubric are scores on the run.
+
+```sh
+pnpm run factory:collect
+op run --env-file=<langfuse env file> -- pnpm run factory:langfuse factory-runs
+```
+
+`--dry-run` prints the scores and sends nothing. A sent run gets a `langfuse.json` file next to its
+`run.json` and is skipped after that. Delete the file to send the run again.
