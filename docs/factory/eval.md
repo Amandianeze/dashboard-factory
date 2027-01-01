@@ -31,21 +31,21 @@ Vega-Lite rules look at every unit view, including views nested in `layer`. Dist
 counted in the dataset's fixture rows; a field made by a transform has no count, so count rules
 skip it.
 
-| Rule                     | Severity   | Fires when                                                                             | Source (`chart-choice`)               |
-| ------------------------ | ---------- | -------------------------------------------------------------------------------------- | ------------------------------------- |
-| `choice.pie-slices`      | blocker    | An `arc` mark (or Flint pie/donut) splits a field with more than 3 distinct values     | Never: pie/donut beyond 3 slices      |
-| `choice.dual-axis`       | blocker    | A layered view sets `resolve.scale.y: independent`                                     | Never: dual y-axes                    |
-| `choice.bar-zero`        | blocker    | A bar's quantitative axis sets `scale.zero: false` or a `scale.domain` that excludes 0 | Bars start at 0                       |
-| `choice.sorted-bars`     | should-fix | A bar has a nominal axis with no `sort`                                                | Never: unsorted categorical bars      |
-| `encoding.max-series`    | should-fix | A colour (or Plotly `groupBy`) field has more than 8 distinct values                   | ≤ 8 coloured series                   |
-| `encoding.utc-time`      | should-fix | A Vega-Lite `timeUnit` (encoding or transform) is not a `utc…` unit                    | Time axes use UTC units               |
-| `text.tooltip-format`    | should-fix | A quantitative Vega-Lite tooltip field has no `format`                                 | Tooltips with formatted numbers       |
-| `text.title-specific`    | nit        | A panel title uses "chart", "graph", "plot" or "visualization"                         | Titles state what is shown            |
-| `layout.kpis-first`      | should-fix | A KPI panel sits in a row below a row with a non-KPI panel                             | KPIs first                            |
-| `layout.kpi-row-max`     | should-fix | A row holds more than 3 KPI panels                                                     | At most 3 KPIs per row                |
-| `layout.panel-count`     | should-fix | The dashboard has more than 8 panels                                                   | More than ~8 panels means two         |
-| `filters.applies-to-all` | should-fix | A filter leaves out a panel that uses its dataset                                      | List every panel a filter affects     |
-| `tokens.no-config`       | should-fix | A Vega-Lite spec sets `config` (it overrides the theme's token-derived config)         | DESIGN.md: tokens, not literal values |
+| Rule                     | Severity   | Fires when                                                                                                                       | Source (`chart-choice`)               |
+| ------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `choice.pie-slices`      | blocker    | An `arc` mark (or Flint pie/donut) splits a field with more than 3 distinct values                                               | Never: pie/donut beyond 3 slices      |
+| `choice.dual-axis`       | blocker    | A layered view sets `resolve.scale.y: independent`                                                                               | Never: dual y-axes                    |
+| `choice.bar-zero`        | blocker    | A bar's quantitative axis sets `scale.zero: false` or a `scale.domain` that excludes 0 (not a range bar with an `x2`/`y2` field) | Bars start at 0                       |
+| `choice.sorted-bars`     | should-fix | A bar has a nominal axis with no `sort`                                                                                          | Never: unsorted categorical bars      |
+| `encoding.max-series`    | should-fix | A colour (or Plotly `groupBy`) field has more than 8 distinct values                                                             | ≤ 8 coloured series                   |
+| `encoding.utc-time`      | should-fix | A Vega-Lite `timeUnit` (encoding or transform) is not a `utc…` unit                                                              | Time axes use UTC units               |
+| `text.tooltip-format`    | should-fix | A quantitative Vega-Lite tooltip field has no `format`                                                                           | Tooltips with formatted numbers       |
+| `text.title-specific`    | nit        | A panel title uses "chart", "graph", "plot" or "visualization"                                                                   | Titles state what is shown            |
+| `layout.kpis-first`      | should-fix | A KPI panel sits in a row below a row with a non-KPI panel                                                                       | KPIs first                            |
+| `layout.kpi-row-max`     | should-fix | A row holds more than 3 KPI panels                                                                                               | At most 3 KPIs per row                |
+| `layout.panel-count`     | should-fix | The dashboard has more than 8 panels                                                                                             | More than ~8 panels means two         |
+| `filters.applies-to-all` | should-fix | A filter leaves out a panel that uses its dataset                                                                                | List every panel a filter affects     |
+| `tokens.no-config`       | should-fix | A Vega-Lite spec sets `config` (it overrides the theme's token-derived config)                                                   | DESIGN.md: tokens, not literal values |
 
 ## 3. Already enforced elsewhere (not eval rules)
 
